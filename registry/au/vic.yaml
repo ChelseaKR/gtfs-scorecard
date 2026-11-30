@@ -3,15 +3,16 @@
 # The field reference and contribution workflow live in registry/README.md.
 # Every id must be unique across every shard listed by registry/index.yaml.
 agencies:
+  # Mobility Database mdb-3340 is deprecated and redirects to mdb-3670; the feed URL follows it (ADR 0069).
   - id: public-transport-victoria
     name: Public Transport Victoria (PTV)
     country: AU
     subdivision_code: AU-VIC
     subdivision_name: Victoria
-    mdb_id: "3340"
+    mdb_id: 3670
     is_official: true
     large_feed: true
-    static_gtfs_url: https://opendata.transport.vic.gov.au/dataset/3f4e292e-7f8a-4ffe-831f-1953be0fe448/resource/fb152201-859f-4882-9206-b768060b50ad/download/gtfs.zip
+    static_gtfs_url: https://opendata.transport.vic.gov.au/dataset/3f4e292e-7f8a-4ffe-831f-1953be0fe448/resource/8af7737c-5c9e-4022-aa98-911aa04370a7/download/gtfs.zip
     license_note: >-
       CC BY 4.0; credit the Department of Transport and Planning (Victoria).
       Derived measurements by GTFS Scorecard.
