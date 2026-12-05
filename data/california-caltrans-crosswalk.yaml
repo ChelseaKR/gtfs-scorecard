@@ -8,9 +8,9 @@
 # Do not hand-edit: record a curator decision in the script's CURATED
 # table, with its reason, and regenerate.
 schema_version: '1.0'
-directory_source: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09
-directory_month: 2026-09
-directory_retrieved_on: '2026-10-05'
+directory_source: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10
+directory_month: 2026-10
+directory_retrieved_on: '2026-12-05'
 registry_records: 248
 matched_records: 197
 uncertain_records: 6
@@ -162,8 +162,8 @@ records:
 - id: bell-gardens-trolley
   name: Bell Gardens Trolley
   status: matched
-  method: place_name
-  evidence: 'shared name: gardens'
+  method: feed_url
+  evidence: their report lists this feed URL
   caltrans_id: 36
   caltrans_name: City of Bell Gardens
 - id: bellflower-bus
@@ -282,8 +282,8 @@ records:
 - id: city-of-bell-la-campana-2249
   name: City of Bell (La Campana)
   status: matched
-  method: org_name
-  evidence: the organization names agree
+  method: feed_url
+  evidence: their report lists this feed URL
   caltrans_id: 35
   caltrans_name: City of Bell
 - id: city-of-glendale
@@ -418,8 +418,8 @@ records:
 - id: culver-city-bus
   name: Culver City Bus
   status: matched
-  method: place_name
-  evidence: 'shared name: culver'
+  method: feed_url
+  evidence: their report lists this feed URL
   caltrans_id: 87
   caltrans_name: City of Culver City
 - id: dana-point-trolley
@@ -444,8 +444,8 @@ records:
 - id: downeylink
   name: DowneyLINK
   status: matched
-  method: place_name
-  evidence: 'shared name: downey'
+  method: feed_url
+  evidence: their report lists this feed URL
   caltrans_id: 95
   caltrans_name: City of Downey
 - id: duarte-transit
@@ -490,8 +490,8 @@ records:
 - id: elk-grove-transit
   name: Elk Grove Transit
   status: matched
-  method: place_name
-  evidence: 'shared name: elk, grove'
+  method: feed_url
+  evidence: their report lists this feed URL
   caltrans_id: 105
   caltrans_name: City of Elk Grove
 - id: emery-go-round
@@ -1040,8 +1040,8 @@ records:
 - id: placer-county-transit
   name: Placer County Transit
   status: matched
-  method: feed_url
-  evidence: their report lists this feed URL
+  method: place_name
+  evidence: 'shared name: placer'
   caltrans_id: 251
   caltrans_name: Placer County
 - id: playa-vista-shuttle
@@ -1434,8 +1434,8 @@ records:
 - id: stanislaus-regional-transit-start
   name: Stanislaus Regional Transit (StaRT)
   status: matched
-  method: place_name
-  evidence: 'shared name: stanislaus'
+  method: feed_url
+  evidence: their report lists this feed URL
   caltrans_id: 484
   caltrans_name: Stanislaus Regional Transit Authority
 - id: stanislaus-regional-transit-start-2273
@@ -1661,88 +1661,88 @@ records:
 directory_only:
 - caltrans_id: 13
   name: Amtrak
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/13/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/13/index.html
 - caltrans_id: 18
   name: City of Arcata
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/18/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/18/index.html
 - caltrans_id: 48
   name: Butte County Association of Governments
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/48/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/48/index.html
 - caltrans_id: 64
   name: Chemehuevi Indian Tribe
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/64/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/64/index.html
 - caltrans_id: 70
   name: Cloverdale Transit
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/70/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/70/index.html
 - caltrans_id: 85
   name: City of Covina
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/85/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/85/index.html
 - caltrans_id: 108
   name: City of Eureka
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/108/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/108/index.html
 - caltrans_id: 138
   name: Imperial County Transportation Commission
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/138/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/138/index.html
 - caltrans_id: 139
   name: City of Inglewood
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/139/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/139/index.html
 - caltrans_id: 165
   name: Los Angeles World Airports
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/165/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/165/index.html
 - caltrans_id: 202
   name: City of San Fernando
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/202/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/202/index.html
 - caltrans_id: 231
   name: City of Ojai
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/231/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/231/index.html
 - caltrans_id: 257
   name: Presidio Trust
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/257/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/257/index.html
 - caltrans_id: 277
   name: San Diego International Airport
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/277/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/277/index.html
 - caltrans_id: 281
   name: San Francisco International Airport
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/281/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/281/index.html
 - caltrans_id: 320
   name: City of South Gate
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/320/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/320/index.html
 - caltrans_id: 331
   name: Tahoe Transportation District
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/331/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/331/index.html
 - caltrans_id: 361
   name: City of Visalia
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/361/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/361/index.html
 - caltrans_id: 367
   name: City of West Hollywood
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/367/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/367/index.html
 - caltrans_id: 381
   name: Solano Transportation Authority
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/381/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/381/index.html
 - caltrans_id: 385
   name: San Bernardino County Transportation Authority
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/385/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/385/index.html
 - caltrans_id: 386
   name: Yuma County Intergovernmental Public Transportation Authority
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/386/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/386/index.html
 - caltrans_id: 412
   name: City of Alameda
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/412/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/412/index.html
 - caltrans_id: 481
   name: City of South San Francisco
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/481/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/481/index.html
 - caltrans_id: 482
   name: Tuolumne County Transit Agency
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/482/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/482/index.html
 - caltrans_id: 487
   name: POINT
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/487/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/487/index.html
 - caltrans_id: 489
   name: City of Rancho Cordova
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/489/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/489/index.html
 - caltrans_id: 491
   name: Dumbarton Bridge Regional Operations Consortium
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/491/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/491/index.html
 - caltrans_id: 493
   name: City of Irvine
-  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/09/493/index.html
+  report_url: https://reports.dds.dot.ca.gov/gtfs_schedule/2026/10/493/index.html
