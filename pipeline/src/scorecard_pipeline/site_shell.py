@@ -253,22 +253,15 @@ STATIC_NAV_PAGES: dict[str, str | None] = {
     "data/index.html": "/data/",
     "support/index.html": "/program/",
     "fetcher/index.html": "/about/",
-    # Program report bundle (docs/program-plan.md): /bundle/ is indexable and,
-    # since the tier launched, reachable from the shared footer's "For
-    # programs" section on every page, from the home page, /about/, /data/,
-    # /support/, /tools/, and every program rollup. It sits in the For programs
-    # section (the same stop its parent /support/ fills), so the wayfinding bar
-    # says where a reader is instead of going blank. /bundle/setup/ is the
-    # post-checkout form and stays noindex and out of the sitemap: it says
-    # nothing to a reader who arrives without a Checkout Session, so an
-    # indexed one would collect search traffic it can only turn away. Both are
-    # registered here so the shared nav and footer stay in sync and the
-    # doc-stats sweep reads them.
+    # Program report bundle (docs/program-plan.md, closed by ADR 0070): /bundle/
+    # is now a noindex notice that the bundle is closed, out of the sitemap and
+    # out of the shared footer. It keeps its place in the For programs section so
+    # the wayfinding bar still says where a reader who follows an old link is.
+    # /bundle/setup/ stays noindex and out of the sitemap, as before.
     "bundle/index.html": "/program/",
     "bundle/setup/index.html": "/program/",
-    # Buy by invoice or purchase order: the same product as /bundle/ for a
-    # buyer who cannot use a card link. A request page that composes a mailto
-    # link; no checkout, no stored data, and every price read from plan.json.
+    # Purchase by invoice (closed by ADR 0070): a noindex notice, no form, no
+    # mailto link, no price.
     "invoice/index.html": "/program/",
     # The scorecard history tables (ADR 0063, docs/history-tables.md): the
     # landing page is indexable and sits under /data/, the free open-data page;
@@ -346,7 +339,6 @@ FOOTER_HTML = f"""<footer class="site-footer">
           <ul>
             <li><a href="/program/">Program pages</a></li>
             <li><a href="/program/all/">Every agency in one view</a></li>
-            <li><a href="/bundle/">Board report bundle (paid)</a></li>
             <li><a href="/support/">Get help or sponsor</a></li>
           </ul>
           <p class="footer-aside">Scoring an agency is free. A purchase buys no influence over grades, methodology, or which agencies are listed.</p>

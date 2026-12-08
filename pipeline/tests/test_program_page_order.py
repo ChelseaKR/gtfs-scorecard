@@ -54,7 +54,6 @@ def test_the_program_panel_is_still_last_and_the_watch_card_is_free(slug: str) -
     assert "/bundle/" not in card.group(0) and "paid" not in card.group(0).casefold()
     if 'id="bundle-h"' in main:
         assert main.index('id="bundle-h"') > main.index('id="members-h"')
-        assert main.index("/bundle/") > main.index('id="members-h"')
 
 
 def test_the_watch_card_wording_and_link() -> None:

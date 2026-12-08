@@ -3007,10 +3007,11 @@ def test_anomaly_note_flags_a_transient_dip_and_is_empty_when_steady() -> None:
 def test_google_gate_line_reports_coverage_status() -> None:
     from scorecard_pipeline.render_site import _google_gate_line
 
+    now = dt.datetime(2026, 9, 1, tzinfo=dt.UTC)
     ok = {"categories": {"freshness": {"details": {"last_service_date": "2027-01-01"}}}}
-    assert "Clears" in _google_gate_line(ok)
+    assert "Clears" in _google_gate_line(ok, now)
     expired = {"categories": {"freshness": {"details": {"last_service_date": "2020-01-01"}}}}
-    assert "Below" in _google_gate_line(expired)
+    assert "Below" in _google_gate_line(expired, now)
 
 
 def test_google_gate_line_answers_will_riders_see_me_for_low_grades() -> None:
@@ -3027,7 +3028,8 @@ def test_google_gate_line_answers_will_riders_see_me_for_low_grades() -> None:
             },
         }
     }
-    line = _google_gate_line(warned)
+    now = dt.datetime(2026, 9, 1, tzinfo=dt.UTC)
+    line = _google_gate_line(warned, now)
     assert "No validator errors" in line
     assert "do not remove a feed" in line
     # Real errors are named, with the pointer to the fixes below.
@@ -3040,7 +3042,7 @@ def test_google_gate_line_answers_will_riders_see_me_for_low_grades() -> None:
             },
         }
     }
-    line = _google_gate_line(errored)
+    line = _google_gate_line(errored, now)
     assert "3 validator errors" in line
 
 
@@ -3124,9 +3126,10 @@ def test_the_program_index_prints_an_average_only_when_the_cohort_supports_one()
     assert "none flagged for attention" in html
     # Alphabetical by name, so a reader can find a state without scanning 67 rows.
     assert html.index("California agencies") < html.index("Yolo County")
-    # The offer sits above the list: this page shows no agency's grade at all,
-    # which is what lets it sit there without breaking the placement rule.
-    assert html.index('href="/bundle/"') < html.index('href="/program/california/"')
+    # The free-report note sits above the list: this page shows no agency's grade
+    # at all, which is what lets it sit there without breaking the placement rule.
+    assert html.index("board one-pager") < html.index('href="/program/california/"')
+    assert 'href="/bundle/"' not in html
 
 
 def test_the_portfolio_route_falls_back_to_the_country_rollup() -> None:

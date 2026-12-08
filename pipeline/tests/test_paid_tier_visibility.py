@@ -139,15 +139,14 @@ def _program_links_from_indexable_pages(root: Path | None = None) -> tuple[set[s
 # --- the tier is findable -------------------------------------------------
 
 
-def test_the_shared_footer_reaches_the_paid_tier_and_says_it_is_paid() -> None:
-    """The footer is the only surface that reaches all ~2,000 pages at once.
-
-    It carries the word "paid" in the link text on purpose: a reader must know
-    what is on the other side before they click, not after.
-    """
+def test_the_shared_footer_no_longer_sells_the_closed_bundle() -> None:
+    """Program report bundles are closed (ADR 0070): the footer that reaches
+    every page carries no link to /bundle/ or /invoice/ and no "paid" bundle
+    label, and still says that a purchase buys no influence."""
     for footer in (FOOTER_HTML, FOOTER_HTML_WITHOUT_US_TOOLS):
-        assert _BUNDLE_HREF in footer
-        assert "Board report bundle (paid)" in footer
+        assert _BUNDLE_HREF not in footer
+        assert 'href="/invoice/"' not in footer
+        assert "Board report bundle" not in footer
         assert _INDEPENDENCE in footer
 
 
@@ -174,20 +173,24 @@ def test_the_footer_carries_no_price() -> None:
         assert f"${product['price']}" not in FOOTER_HTML
 
 
-def test_each_landing_surface_reaches_the_paid_tier() -> None:
-    """The pages a reader arrives on, or goes to when asking "who is this
-    for" and "what does it cost"."""
-    for rel in (
-        "index.html",  # the home page
-        "about/index.html",
-        "data/index.html",
-        "support/index.html",
-    ):
-        assert _BUNDLE_HREF in (_WEB / rel).read_text(), rel
+def test_no_landing_surface_offers_the_closed_bundle() -> None:
+    """The pages a reader arrives on do not send anyone to buy a bundle. About
+    and the data page may still name the closed bundle in a sentence, and say
+    where the free board report is."""
+    for rel in ("index.html", "support/index.html"):
+        text = (_WEB / rel).read_text()
+        assert _BUNDLE_HREF not in text, rel
+        assert 'href="/invoice/"' not in text, rel
+    for rel in ("about/index.html", "data/index.html"):
+        text = (_WEB / rel).read_text()
+        assert "closed" in text, rel
+        assert 'href="/invoice/"' not in text, rel
 
     # /tools/ and the program rollups are generated; assert the shipped output.
-    assert _BUNDLE_HREF in (_GOLDENS / "tools" / "index.html").read_text()
-    assert _BUNDLE_HREF in (_GOLDENS / "program" / "california" / "index.html").read_text()
+    assert _BUNDLE_HREF not in (_GOLDENS / "tools" / "index.html").read_text()
+    rollup = (_GOLDENS / "program" / "california" / "index.html").read_text()
+    assert _BUNDLE_HREF not in rollup
+    assert "Program report bundles are closed" in rollup
 
 
 def test_each_landing_surface_reaches_the_history_tables_too() -> None:
@@ -214,10 +217,10 @@ def test_each_landing_surface_reaches_the_history_tables_too() -> None:
         assert _HISTORY_HREF in head, f"{rel}: reaches the history tables only through the footer"
     tools = (_GOLDENS / "tools" / "index.html").read_text().partition(_FOOTER_TAG)[0]
     assert _HISTORY_HREF in tools, "/tools/ does not list the history tables"
-    # And the reverse: the history page reaches the bundle, for the reader who
-    # needs board reports rather than tables.
+    # The bundle is closed (ADR 0070), so the history page no longer points at it
+    # for the reader who needs board reports rather than tables.
     history = (_WEB / "data" / "history" / "index.html").read_text().partition(_FOOTER_TAG)[0]
-    assert _BUNDLE_HREF in history, "/data/history/ does not point back at the bundle"
+    assert "sold separately" not in history, "/data/history/ still offers the closed bundle"
 
 
 def test_the_tools_page_marks_every_paid_entry_and_no_free_one() -> None:
@@ -233,7 +236,7 @@ def test_the_tools_page_marks_every_paid_entry_and_no_free_one() -> None:
         assert href is not None, entry
         if '<span class="availability">Paid</span>' in entry:
             paid.add(href.group(1))
-    assert paid == {"/bundle/", "/data/history/"}
+    assert paid == {"/data/history/"}
 
 
 def test_the_history_tables_stay_out_of_the_shared_chrome_and_off_agency_pages() -> None:
@@ -265,33 +268,22 @@ def test_the_history_tables_stay_out_of_the_shared_chrome_and_off_agency_pages()
     assert swept >= 9, f"only {swept} agency pages were swept; this gate would prove little"
 
 
-def test_the_program_audience_pages_reach_the_tier_above_the_footer() -> None:
-    """A footer link is a fallback, not a path. These four generated pages are
-    where the tier's buyers arrive: someone writing feed quality into a contract
-    (/procurement/), someone reading the corpus rather than one feed (/pulse/),
-    someone comparing what this site offers (/tools/), and someone already
-    looking at a whole program at once (/program/all/).
+def test_the_program_audience_pages_say_the_bundle_is_closed_above_the_footer() -> None:
+    """The program-audience pages (/procurement/, /pulse/, /program/all/) used to
+    point at the paid bundle. They now say the board reports are free and carry
+    the independence promise, and none of them sends a reader to buy.
 
-    Split on the shared footer, so moving the body link into the footer and
-    calling it done fails here. The independence promise travels with the offer
-    on every page this repo renders, which is why it is asserted beside it.
+    Split on the shared footer, so a footer-only mention does not count.
     """
     for rel in ("procurement/index.html", "pulse/index.html", "program/all/index.html"):
         html = (_GOLDENS / rel).read_text()
         head, sep, _footer = html.partition('<footer class="site-footer">')
         assert sep, f"{rel}: no shared footer found; the split below proves nothing"
-        assert _BUNDLE_HREF in head, (
-            f"{rel}: reaches the paid tier only through the shared footer. "
-            "This page's reader is who the tier is for."
-        )
-        assert _INDEPENDENCE in head, (
-            f"{rel}: names the paid tier without the independence sentence."
-        )
+        assert _BUNDLE_HREF not in head, f"{rel}: still points at the closed bundle"
+        assert _INDEPENDENCE in head, f"{rel}: lost the independence sentence."
 
-    # /tools/ is rendered by pages_tools.py, which states the offer in its own
-    # words inside a capability list; assert the link, not this file's wording.
     tools = (_GOLDENS / "tools" / "index.html").read_text()
-    assert _BUNDLE_HREF in tools.partition('<footer class="site-footer">')[0]
+    assert _BUNDLE_HREF not in tools.partition('<footer class="site-footer">')[0]
 
 
 def test_the_reach_sweep_counts_only_a_page_own_content(tmp_path: Path) -> None:
@@ -435,60 +427,6 @@ def test_the_program_index_publishes_no_average_its_own_rollup_page_withholds() 
         )
 
 
-def test_the_a11y_gate_opens_every_page_that_names_the_paid_tier_in_its_content() -> None:
-    """Derived from the rendered pages, because a list is how one got missed.
-
-    /program/all/ rendered the same offer block as /program/california/ and only
-    the second was scanned. Every page that states the offer in its own content
-    is a purchase surface for this purpose, whether or not it renders a plan
-    grid — a11y.yml's own derived set reads `data-plan-summary`, which the
-    rollup pages do not carry.
-
-    A page that genuinely cannot be scanned may sit in `_unscannable` in the
-    same config, and must carry a reason and a review date. That is deliberately
-    not a free pass: a gap with a written reason in the file the gate reads is
-    worth more than a silently shorter list, and an entry naming a page that no
-    longer states the offer fails below rather than lingering.
-    """
-    config = json.loads((_REPO / ".pa11yci.json").read_text())
-    scanned = {
-        (entry["url"] if isinstance(entry, dict) else entry).replace("http://127.0.0.1:8080", "")
-        for entry in config["urls"]
-    }
-    assert len(scanned) > 20, "the a11y config collapsed; this test would prove nothing"
-
-    offer_pages = set()
-    for path in sorted(_GOLDENS.rglob("*.html")):
-        relative = path.relative_to(_GOLDENS)
-        if relative.parts[0] == "report":
-            continue
-        head, separator, _footer = path.read_text().partition(_FOOTER_TAG)
-        if not separator:
-            continue
-        if _BUNDLE_HREF in head:
-            offer_pages.add("/" + relative.as_posix().removesuffix("index.html"))
-    assert offer_pages, "no generated page names the paid tier; this would prove nothing"
-
-    unscannable = config.get("_unscannable", {})
-    for served, waiver in unscannable.items():
-        assert served in offer_pages or served in scanned, (
-            f"{served} is recorded as unscannable but is neither scanned nor an "
-            "offer page; delete the entry rather than leaving it to rot"
-        )
-        assert served not in scanned, f"{served} is both scanned and waived"
-        assert len(str(waiver.get("reason", ""))) > 120, (
-            f"{served}: an exemption from the a11y gate needs a reason that says "
-            "what was measured, not a label"
-        )
-        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(waiver.get("last_reviewed", ""))), served
-        assert waiver.get("review"), f"{served}: say what would let this be scanned again"
-
-    missing = offer_pages - scanned - set(unscannable)
-    assert not missing, (
-        f"these pages state the offer but the axe gate never opens them: {sorted(missing)}"
-    )
-
-
 def test_the_paid_tier_pointer_is_one_shared_string_not_four_paraphrases() -> None:
     """Two promises ("free for every agency", "buys no influence") are the whole
     basis for selling anything here, so every generated surface says them the
@@ -505,27 +443,22 @@ def test_the_paid_tier_pointer_is_one_shared_string_not_four_paraphrases() -> No
     assert _INDEPENDENCE in _BUNDLE_INDEPENDENCE
     assert "free" in _BUNDLE_FREE_NOTE
 
-    pointer = _bundle_pointer("Lead sentence?", "anchor text")
-    assert '<a href="/bundle/">anchor text</a>' in pointer
+    pointer = _bundle_pointer("Lead sentence?")
+    assert "/bundle/" not in pointer, "the bundle is closed; nothing here sends a reader to buy"
     assert _BUNDLE_FREE_NOTE in pointer
     assert _BUNDLE_INDEPENDENCE in pointer
+    assert "open-source command" in pointer
 
-    # Descriptive, and different per page: one anchor string repeated everywhere
-    # reads as a banner and tells a reader nothing about where they are going.
-    anchors = set()
-    rels = (
+    # The four generated pages that carry the pointer all say the same free thing.
+    for rel in (
         "procurement/index.html",
         "pulse/index.html",
         "program/all/index.html",
         "program/index.html",
-    )
-    for rel in rels:
+    ):
         head = (_GOLDENS / rel).read_text().partition('<footer class="site-footer">')[0]
-        anchors.update(re.findall(r'<a href="/bundle/">([^<]+)</a>', head))
-    assert len(anchors) == len(rels), anchors
-    for anchor in anchors:
-        assert len(anchor.split()) >= 4, anchor
-        assert "here" not in anchor.lower()
+        assert _BUNDLE_HREF not in head, rel
+        assert "board one-pager" in head, rel
 
 
 def test_the_app_says_what_its_static_twin_says_about_the_paid_tier() -> None:
@@ -550,7 +483,7 @@ def test_the_app_says_what_its_static_twin_says_about_the_paid_tier() -> None:
     assert app.count(_BUNDLE_INDEPENDENCE) == 1, (
         "the independence promise is written twice in app.js; it is a constant"
     )
-    assert '<a href="/bundle/">' in app
+    assert 'href="/bundle/"' not in app, "the bundle is closed; the app must not send anyone to buy"
 
     # And only on the two group views. A per-agency view in the app is the same
     # reader as /agency/<id>/, where the tier stays out of the body, and
@@ -566,13 +499,13 @@ def test_the_app_says_what_its_static_twin_says_about_the_paid_tier() -> None:
     for view in ("renderScorecard", "renderCohort"):
         assert view in bodies, f"{view} was renamed; this absence test now checks nothing"
         body = bodies[view]
-        assert "/bundle/" not in body and "bundlePointer(" not in body, (
-            f"{view} names the paid tier"
+        assert "bundlePointer(" not in body and "BUNDLE_INDEPENDENCE" not in body, (
+            f"{view} names the closed tier"
         )
     for view in ("renderPrograms", "renderProgram"):
         body = bodies[view]
-        assert "/bundle/" in body or "bundlePointer(" in body, (
-            f"{view} renders a page whose static twin names the tier, and says nothing"
+        assert "BUNDLE_INDEPENDENCE" in body or "bundlePointer(" in body, (
+            f"{view} renders a page whose static twin says the bundle is closed, and says nothing"
         )
 
 
@@ -585,7 +518,11 @@ def test_the_app_rollup_offer_reads_word_for_word_like_the_static_rollup() -> No
     `reveal` class and the template interpolation do not count as a difference
     and a changed sentence does.
     """
-    from scorecard_pipeline.render_site import _BUNDLE_INDEPENDENCE, _ROLLUP_BUNDLE_SECTION
+    from scorecard_pipeline.render_site import (
+        _BOARD_REPORT_DOC_URL,
+        _BUNDLE_INDEPENDENCE,
+        _ROLLUP_BUNDLE_SECTION,
+    )
 
     def visible(markup: str) -> str:
         return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", markup)).strip()
@@ -593,18 +530,21 @@ def test_the_app_rollup_offer_reads_word_for_word_like_the_static_rollup() -> No
     app = (_WEB / "src" / "app.js").read_text()
     start = app.index('<section aria-labelledby="bundle-h"')
     end = app.index("</section>", start) + len("</section>")
-    rendered = app[start:end].replace("${BUNDLE_INDEPENDENCE}", _BUNDLE_INDEPENDENCE)
+    rendered = (
+        app[start:end]
+        .replace("${BUNDLE_INDEPENDENCE}", _BUNDLE_INDEPENDENCE)
+        .replace("${BOARD_REPORT_DOC_URL}", _BOARD_REPORT_DOC_URL)
+    )
     assert "${" not in rendered, "an unsubstituted interpolation would compare as literal text"
 
     assert visible(rendered) == visible(_ROLLUP_BUNDLE_SECTION)
 
 
-def test_the_home_page_states_the_tier_as_a_section_not_a_passing_mention() -> None:
+def test_the_home_page_has_no_program_tier_section_for_the_closed_bundle() -> None:
     html = (_WEB / "index.html").read_text()
-    assert 'id="program-tier-h"' in html
-    assert "data-plan-summary" in html
-    assert 'src="/src/plan-summary.js"' in html
-    assert _INDEPENDENCE in html
+    assert 'id="program-tier-h"' not in html
+    assert "data-plan-summary" not in html
+    assert 'src="/src/plan-summary.js"' not in html
 
 
 # --- and it stays away from a specific agency's grade ----------------------
@@ -658,11 +598,11 @@ def test_agency_pages_name_nothing_paid_above_the_footer() -> None:
     assert swept >= 9, f"only {swept} agency pages were swept; this gate would prove little"
 
 
-def test_the_program_panel_sits_on_every_rollup_page_after_the_member_list() -> None:
-    """The panel's new home (ADR 0064): one per rollup page, after the member
-    list, with the plan's price, the counted link to /bundle/, the sample, and
-    the independence promise. /program/all/ is the rollup with fix-intent
-    search traffic; the per-program pages carry the same panel."""
+def test_the_rollup_pages_say_the_bundle_is_closed_after_the_member_list() -> None:
+    """ADR 0070 replaces the program panel (ADR 0064) with one short section on
+    every rollup page, after the member list: the board reports are free, the
+    bundle is closed, and a purchase buys no influence. No price, no counted
+    purchase link, no sample link."""
     rollups = sorted((_GOLDENS / "program").glob("*/index.html"))
     assert {p.parent.name for p in rollups} >= {"all", "california"}, (
         "the rollup goldens moved; this test would sweep nothing"
@@ -671,15 +611,13 @@ def test_the_program_panel_sits_on_every_rollup_page_after_the_member_list() -> 
         rel = path.relative_to(_GOLDENS).as_posix()
         head, sep, _footer = path.read_text().partition(_FOOTER_TAG)
         assert sep, f"{rel}: no shared footer found; the split below proves nothing"
-        panels = _PROGRAM_PANEL_RE.findall(head)
-        assert len(panels) == 1, f"{rel}: expected exactly one program panel, found {len(panels)}"
-        panel = panels[0]
-        assert 'data-measure="bundle_panel_click"' in panel, f"{rel}: the panel link is not counted"
-        assert '<a href="/bundle/sample/">' in panel, f"{rel}: the panel lost the sample"
-        assert _INDEPENDENCE in panel, f"{rel}: the panel dropped the independence promise"
-        assert ", paid once" in panel, f"{rel}: the panel quotes no plan"
+        assert head.count('id="bundle-h"') == 1, f"{rel}: expected exactly one bundle section"
+        assert "Program report bundles are closed." in head, rel
+        assert _INDEPENDENCE in head, f"{rel}: dropped the independence promise"
+        assert 'data-measure="bundle_panel_click"' not in head, rel
+        assert _BUNDLE_HREF not in head, rel
         assert head.index('id="members-h"') < head.index('id="bundle-h"'), (
-            f"{rel}: the program panel moved above the member list"
+            f"{rel}: the bundle section moved above the member list"
         )
 
 
@@ -837,7 +775,9 @@ def test_the_a11y_gate_covers_every_page_that_renders_a_purchase_surface() -> No
             served = "/" + path.relative_to(_WEB).as_posix().removesuffix("index.html")
             rendered_from_plan_json.add(served.replace("/index.html", "/"))
 
-    assert rendered_from_plan_json >= {"/", "/bundle/", "/support/"}
+    # The bundle is closed: neither the bundle page, the home page, nor /support/
+    # renders a plan any more. Whatever still does must be opened by the gate.
+    assert not rendered_from_plan_json & {"/", "/bundle/", "/support/"}
     for served in sorted(rendered_from_plan_json):
         assert served in waits, f"{served} renders a plan but the axe gate never opens it"
         assert waits[served] >= 1000, (

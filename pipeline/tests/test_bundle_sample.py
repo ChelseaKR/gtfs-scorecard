@@ -149,8 +149,9 @@ def test_sample_carries_a_banner_a_chip_and_a_footer_note(
     assert 'class="sample-banner" role="note"' in html
     assert "<strong>Sample report.</strong>" in html
     assert '<span class="sample-tag">Sample</span>' in html
-    assert "your program&rsquo;s real branding" in html
-    assert "A purchased bundle carries your program's own name" in html
+    assert "Program report bundles are closed" in html
+    assert "which is closed" in html
+    assert "purchased bundle" not in html
 
 
 def test_sample_title_and_metadata_say_sample(
@@ -229,14 +230,11 @@ def test_pages_workflow_regenerates_the_sample_before_assembling_the_site() -> N
     assert render_at < sample_at < assemble_at
 
 
-def test_bundle_page_links_to_the_sample_with_a_distinct_summary() -> None:
-    """/bundle/'s own existing "see a live board report" link (the free,
-    unbranded document) must stay exactly as it was; this only checks that a
-    second, additive link to the branded sample was added beside it."""
+def test_bundle_page_still_links_to_the_sample_cover() -> None:
+    """The closed notice keeps the sample cover and the free board report in reach."""
     page = (_REPO / "web" / "bundle" / "index.html").read_text()
-    assert 'href="/agency/unitrans/board/">See a live board report for one' in page
+    assert 'href="/agency/unitrans/board/"' in page
     assert 'href="/bundle/sample/"' in page
-    assert "placeholder program name, logo, and accent color" in page
 
 
 def test_noindex_pattern_covers_the_sample_route() -> None:

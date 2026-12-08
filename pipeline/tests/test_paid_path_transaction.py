@@ -316,6 +316,10 @@ def test_a_payment_link_can_only_send_a_buyer_to_the_page_that_finishes_the_orde
 
     plan = json.loads(PLAN_JSON.read_text(encoding="utf-8"))
     urls = [product["checkout_url"] for product in plan["products"].values()]
+    if plan["paymentsAvailable"] is not True:
+        # Closed (ADR 0070): the plan names no Payment Link at all.
+        assert urls == [None] * 4
+        return
     assert len(set(urls)) == len(urls) == 4, "four products, four distinct checkouts"
     for url in urls:
         assert url.startswith("https://buy.stripe.com/"), f"{url} is not a Stripe Payment Link"

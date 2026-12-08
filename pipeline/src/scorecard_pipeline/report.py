@@ -544,9 +544,8 @@ def _sample_banner_html(name: str) -> str:
     return (
         '\n  <div class="sample-banner" role="note"><p><strong>Sample report.</strong> '
         f"This is {esc(name)}&rsquo;s real, current published score, shown with a "
-        "placeholder program name, logo, and accent color so you can see the format "
-        "before you buy. Your report will use your program&rsquo;s real branding and "
-        "will cover every agency you select.</p></div>"
+        "placeholder program name, logo, and accent color. Program report bundles are "
+        "closed; every agency&rsquo;s own board report is free.</p></div>"
     )
 
 
@@ -559,11 +558,10 @@ def _sample_foot_note_html() -> str:
     # carries the same analytics opt-out every site footer does (ADR 0056). A
     # purchased report never reaches this function.
     return (
-        '<p class="muted">This page is a sample of the '
-        f'<a href="{BASE_URL}/bundle/">Program Report Bundle</a>: one real, currently '
-        "published agency score, shown with placeholder branding instead of a buyer's "
-        "own. A purchased bundle carries your program's own name, logo, and accent "
-        "color on every agency's cover, for every agency you choose.</p>\n      "
+        '<p class="muted">This page is a sample cover from the '
+        f'<a href="{BASE_URL}/bundle/">Program Report Bundle</a>, which is closed: one real, '
+        "currently published agency score, shown with placeholder branding. Every agency's "
+        "own board report is free.</p>\n      "
         f'<p class="muted">{ANALYTICS_OPT_OUT_HTML}</p>\n      '
     )
 

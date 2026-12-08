@@ -40,6 +40,17 @@ the declared public surface).
   "2026-11-19 13:23 UTC" (one shared `site_shell.utc_stamp` formatter, still
   in UTC).
 
+### Removed
+
+- **Program report bundles, the monthly refresh, and purchase by invoice are
+  closed** ([ADR 0070](docs/decisions/0070-close-the-program-report-bundle.md)).
+  `/bundle/` and `/invoice/` now say the offer is closed, point at the free board
+  report, and carry no price, form, or checkout link. Both are `noindex,follow`
+  and out of the sitemap and `llms.txt`. The shared footer, the home page,
+  `/support/`, the tool list, `/about/`, `/data/`, the rollup pages, and the app
+  no longer send anyone to buy a bundle. `web/bundle/plan.json` says payments are
+  off and carries no Payment Link. The scorecard history tables are unchanged.
+
 ## [1.6.1] - 2026-11-21
 
 ### Changed
