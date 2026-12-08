@@ -23,6 +23,7 @@ from scorecard_pipeline.ntd import (
     portfolio_summary,
     shapes_portfolio_summary,
 )
+from scorecard_pipeline.publish_boundary import slim_index
 from scorecard_pipeline.warehouse import to_parquet
 
 CATALOG_CSV_FIELDS = (
@@ -715,3 +716,39 @@ def test_a_retired_id_as_a_whole_csv_cell_or_json_key_is_refused(tmp_path: Path)
     (web / "ntd.json").write_text(json.dumps(ntd), encoding="utf-8")
     with pytest.raises(DatasetReleaseError, match=r"ntd\.json cites a retired"):
         _require_no_retired_references(web, {"retired-alias"})
+
+
+def test_release_accepts_the_slimmed_public_index(tmp_path: Path) -> None:
+    # The deploy strips feed_sha256 and service_horizon_status from the public
+    # index (publish_boundary.py) after dataset.json was built with them. Every
+    # cut from 2026-11-10 on read that index and refused its own dataset.json.
+    artifacts, web, _repo, _row = _release_tree(tmp_path)
+    index = json.loads((artifacts / "index.json").read_text(encoding="utf-8"))
+    assert slim_index(index) == (0, 2)
+    (artifacts / "index.json").write_text(json.dumps(index), encoding="utf-8")
+
+    summary = validate_release_inputs(
+        artifacts_root=artifacts,
+        web_root=web,
+        current_registry=_registry(),
+        retired_registry_ids=set(),
+    )
+    assert summary.agencies == 1
+
+
+def test_release_rejects_a_feed_hash_the_current_artifact_does_not_carry(tmp_path: Path) -> None:
+    artifacts, web, _repo, _row = _release_tree(tmp_path)
+    index = json.loads((artifacts / "index.json").read_text(encoding="utf-8"))
+    slim_index(index)
+    (artifacts / "index.json").write_text(json.dumps(index), encoding="utf-8")
+    other = _ntd_artifact()
+    other["feed"]["sha256"] = "b" * 64  # type: ignore[index]
+    _write_current_artifact(artifacts, other)
+
+    with pytest.raises(DatasetReleaseError, match=r"dataset\.json does not equal"):
+        validate_release_inputs(
+            artifacts_root=artifacts,
+            web_root=web,
+            current_registry=_registry(),
+            retired_registry_ids=set(),
+        )

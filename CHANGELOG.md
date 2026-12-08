@@ -40,6 +40,46 @@ the declared public surface).
   "2026-11-19 13:23 UTC" (one shared `site_shell.utc_stamp` formatter, still
   in UTC).
 
+### Fixed
+
+- **The monthly dataset release no longer refuses its own `dataset.json`.**
+  Every cut since 2026-11-10 stopped at "dataset.json does not equal the
+  canonical dataset rebuilt from the index" (the 2026-12-01, 12-02 and 12-03
+  runs). The cause was the publish boundary change of 2026-11-10 (#575): it
+  removes `feed_sha256` and `service_horizon_status` from every history point
+  in the published `index.json`, but `dataset.json` is built before that pass
+  and carries both, and the release validator rebuilt the dataset from the
+  slimmed index. All 2,493 rows differed in `feed_sha256` and four in
+  `comparison_eligible`. The validator now restores those two fields on each
+  record's current point from the full `latest.json` it already requires, and
+  the existing check still requires every field of that point to agree with the
+  same artifact. A feed hash that disagrees with `latest.json` is still refused.
+  Open at the time of writing: the live catalog row for
+  `birmingham-jefferson-county-transit-authority-max-2263` still names the
+  feed URL the registry replaced on 2026-10-19, because its newest artifact is
+  from 2026-11-09, so a cut refuses on "catalog.json feed URL disagrees with
+  the registry" until that record is scored again.
+- Two tests no longer depend on the date they run. The Google Maps coverage line
+  tests used a service end date of 2027-01-01 against the real clock, so they
+  failed from 2026-12-05, when fewer than 28 days of service remained. They now
+  pass a fixed instant.
+- **Container images clear fifteen fixable HIGH CVEs that failed the Trivy
+  scan on 2026-12-08.** All are Amazon Linux 2023 base packages: glibc
+  CVE-2026-84243 (fixed in `2.34-231.amzn2023.0.7`, reported across `glibc`,
+  `glibc-common`, `glibc-langpack-en` and `glibc-minimal-langpack`), gpgme
+  CVE-2026-129975 (`1.23.2-183.amzn2023`), krb5 CVE-2026-107364,
+  CVE-2026-112319 through CVE-2026-112323, CVE-2026-119079, CVE-2026-71199
+  and CVE-2026-71200 (`1.21.3-8.amzn2023.0.3`), and sqlite CVE-2026-119586
+  (`3.40.0-1.amzn2023.0.10`). `AL2023_REPO_GUID` in both Dockerfiles moves from
+  `707b7dfd...eefb6523` to the current snapshot on Amazon's mirror list,
+  `88b759cd...ed1f6d`, whose repodata was read and serves every one of those
+  fixed builds. No `.trivyignore.yaml` change: these are real, fixable CVEs.
+- The TypeScript client's dev-only `minimatch` override moves from 11.0.1 to
+  11.0.10, clearing GHSA-cf2h-pxjq-68xw (high, fixed in 11.0.7) and
+  GHSA-c859-jr93-m5j4 (medium, fixed in 11.0.8) that failed the security job,
+  and the later GHSA-3924-r96c-gp9w (low, 11.0.6 through 11.0.9). The lockfile
+  also moves `@isaacs/nonrecursive-glob-match` to 1.1.0, which 11.0.10 needs.
+
 ## [1.6.1] - 2026-11-21
 
 ### Changed

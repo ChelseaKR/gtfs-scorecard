@@ -45,6 +45,7 @@ from .ntd import (
 from .ntd import (
     assess as assess_ntd,
 )
+from .publish_boundary import UNPUBLISHED_INDEX_POINT_FIELDS
 from .url_redaction import redact_url_text
 from .warehouse import to_parquet
 
@@ -689,6 +690,37 @@ def _validate_ntd_document(
     _validate_one_fix_rows(ntd_doc, catalog, expected_ids, canonical_artifacts)
 
 
+def _restore_unpublished_point_fields(
+    artifacts_root: Path, current: Mapping[str, dict[str, Any]]
+) -> None:
+    """Put back the fields the deploy removes from the public index points.
+
+    A release reads the published ``index.json``, whose points no longer carry
+    ``UNPUBLISHED_INDEX_POINT_FIELDS`` (publish_boundary.py). ``dataset.json`` is
+    built before that pass and does carry them, so the rebuild takes each one
+    from the record's full ``latest.json``. A value the index still states is
+    left alone, and ``_canonical_ntd_artifacts`` then requires every field of
+    the point to agree with that same artifact.
+    """
+    from .publish import _history_entry
+
+    for agency_id, point in current.items():
+        missing = [field for field in UNPUBLISHED_INDEX_POINT_FIELDS if field not in point]
+        if not missing:
+            continue
+        artifact = _read_json(
+            artifacts_root / agency_id / "latest.json",
+            f"canonical current artifact {agency_id}",
+        )
+        try:
+            compact = _history_entry(artifact)
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise DatasetReleaseError(
+                f"canonical current artifact is malformed for {agency_id}: {exc}"
+            ) from exc
+        point.update({field: compact[field] for field in missing})
+
+
 def validate_release_inputs(
     *,
     artifacts_root: Path,
@@ -705,6 +737,7 @@ def validate_release_inputs(
     if not expected_ids <= set(current_registry):
         raise DatasetReleaseError("artifact index contains retired or unregistered ids")
     _require_latest_coverage(artifacts_root, expected_ids)
+    _restore_unpublished_point_fields(artifacts_root, current)
 
     expected_dataset = build_quality_dataset(index, agencies=current_registry.values())
     expected_rows = _rows_by_id(expected_dataset.get("rows"), "canonical dataset rows")
