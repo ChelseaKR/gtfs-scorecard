@@ -532,6 +532,68 @@ def test_the_snapshot_reading_of_sacrt_is_not_the_withdrawn_record() -> None:
     assert corrections.suppresses_current(entry, current) is False
 
 
+#: The identifying fields of MAX's published current scorecard, as served at
+#: data/artifacts/birmingham-jefferson-county-transit-authority-max-2263/latest.json
+#: and 2026-11-09.json on 2026-12-09. The committed snapshot ends 2026-08-07
+#: and holds earlier readings of the same bytes, not this record.
+BIRMINGHAM_MAX = "birmingham-jefferson-county-transit-authority-max-2263"
+BIRMINGHAM_MAX_PUBLISHED_2026_11_09: dict[str, Any] = {
+    "agency": {"id": BIRMINGHAM_MAX},
+    "snapshot_date": "2026-11-09",
+    "feed": {"sha256": "83765f26fd1213e3f5bbd473c40eb1037b9c5d63b727f46c4107edf82b6151f0"},
+    "fetch": {
+        "source": "mirror",
+        "origin_error": "HTTPError",
+        "final_url": "https://files.mobilitydatabase.org/mdb-2263/latest.zip",
+    },
+    "overall": {"grade": "F", "score": 46.4},
+}
+
+
+def test_the_birmingham_max_entry_names_the_published_mirror_record(tmp_path: Path) -> None:
+    """MAX's current scorecard is withdrawn, and a reading of its own feed lifts it.
+
+    The record was scored from deprecated mdb-2263's hosted copy, and the feed
+    at the registry's current URL has no stops and no trips, so the answer is
+    not measured rather than a grade.
+    """
+    record = read_corrections(REPO_ROOT)
+    entry = record.withdrawn[BIRMINGHAM_MAX]
+    assert entry.cause == corrections.DEPRECATED_CATALOG_MIRROR
+    assert entry.outcome == corrections.NOT_MEASURED
+    assert (entry.grade, entry.score) == ("F", 46.4)
+    assert entry.withdraws(BIRMINGHAM_MAX_PUBLISHED_2026_11_09)
+
+    agency_dir = tmp_path / BIRMINGHAM_MAX
+    agency_dir.mkdir()
+    published = json.dumps(BIRMINGHAM_MAX_PUBLISHED_2026_11_09)
+    (agency_dir / "2026-11-09.json").write_text(published)
+    (agency_dir / "latest.json").write_text(published)
+    assert withdrawn_now(record.withdrawn, tmp_path) == (BIRMINGHAM_MAX,)
+    assert any("still publishes the grade" in p for p in correction_problems(record, tmp_path))
+
+    own_feed = {
+        **BIRMINGHAM_MAX_PUBLISHED_2026_11_09,
+        "snapshot_date": "2026-12-15",
+        "feed": {"sha256": "c" * 64},
+        "fetch": {"source": "origin"},
+    }
+    (agency_dir / "2026-12-15.json").write_text(json.dumps(own_feed))
+    (agency_dir / "latest.json").write_text(json.dumps(own_feed))
+    assert withdrawn_now(record.withdrawn, tmp_path) == ()
+
+
+def test_the_snapshot_readings_of_birmingham_max_are_not_the_withdrawn_record() -> None:
+    """The committed snapshot predates the withdrawn record, and the entry leaves it alone."""
+    entry = read_corrections(REPO_ROOT).withdrawn[BIRMINGHAM_MAX]
+    current = json.loads(
+        (REPO_ROOT / "data/artifacts" / BIRMINGHAM_MAX / "latest.json").read_text()
+    )
+    assert current["snapshot_date"] < entry.snapshot_date
+    assert entry.withdraws(current) is False
+    assert corrections.suppresses_current(entry, current) is False
+
+
 # --- the page a reader who saw the old grade lands on ------------------------
 
 

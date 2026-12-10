@@ -59,6 +59,13 @@ the declared public surface).
   feed URL the registry replaced on 2026-10-19, because its newest artifact is
   from 2026-11-09, so a cut refuses on "catalog.json feed URL disagrees with
   the registry" until that record is scored again.
+- **Birmingham MAX's grade is withdrawn as not measured**
+  (`corrections.yaml`). Its F 46.4 of 2026-11-09 was scored from the hosted
+  copy of deprecated Mobility Database record mdb-2263, not MAX's own feed,
+  and the feed at the registry's current URL has no stops and no trips, so a
+  targeted run on 2026-12-10 could not score it. The next daily reindex removes
+  the record's current scorecard, which also takes it out of the catalog and
+  ends the dataset release's feed URL refusal. The dated artifacts stay.
 - Two tests no longer depend on the date they run. The Google Maps coverage line
   tests used a service end date of 2027-01-01 against the real clock, so they
   failed from 2026-12-05, when fewer than 28 days of service remained. They now
