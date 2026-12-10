@@ -253,14 +253,14 @@ STATIC_NAV_PAGES: dict[str, str | None] = {
     "data/index.html": "/data/",
     "support/index.html": "/program/",
     "fetcher/index.html": "/about/",
-    # Program report bundle (docs/program-plan.md, closed by ADR 0070): /bundle/
+    # Program report bundle (docs/program-plan.md, closed by ADR 0086): /bundle/
     # is now a noindex notice that the bundle is closed, out of the sitemap and
     # out of the shared footer. It keeps its place in the For programs section so
     # the wayfinding bar still says where a reader who follows an old link is.
     # /bundle/setup/ stays noindex and out of the sitemap, as before.
     "bundle/index.html": "/program/",
     "bundle/setup/index.html": "/program/",
-    # Purchase by invoice (closed by ADR 0070): a noindex notice, no form, no
+    # Purchase by invoice (closed by ADR 0086): a noindex notice, no form, no
     # mailto link, no price.
     "invoice/index.html": "/program/",
     # The scorecard history tables (ADR 0063, docs/history-tables.md): the

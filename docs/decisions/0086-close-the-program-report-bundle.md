@@ -1,4 +1,4 @@
-# ADR 0070: Close the program report bundle, the monthly refresh, and the invoice path
+# ADR 0086: Close the program report bundle, the monthly refresh, and the invoice path
 
 **Status:** Accepted (2026-12-07). Amends [ADR 0049](0049-a-checkout-is-the-named-user.md)
 and [ADR 0064](0064-program-offer-moves-to-program-pages.md).

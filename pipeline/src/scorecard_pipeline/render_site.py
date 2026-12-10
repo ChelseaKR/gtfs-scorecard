@@ -7556,7 +7556,7 @@ _BUNDLE_FREE_NOTE = (
 def _bundle_pointer(lead: str) -> str:
     """One paragraph for a program-audience page: the board reports are free.
 
-    Program report bundles are closed (ADR 0070), so this no longer points at a
+    Program report bundles are closed (ADR 0086), so this no longer points at a
     purchase. It says what a program can do instead: take each agency's free
     board one-pager, or generate the same file for every agency with the
     open-source command. ``lead`` says why the reader of that page would want

@@ -281,7 +281,7 @@ def test_landing_escape_cancels_pending_search(page: Page, base_url: str) -> Non
     expect(page.locator("#picker-status")).to_have_text("Search results closed.")
 
 
-# --- the closed program bundle, as a reader meets the landing page (ADR 0070) -----
+# --- the closed program bundle, as a reader meets the landing page (ADR 0086) -----
 
 
 def test_landing_offers_no_paid_bundle_and_states_no_price(page: Page, base_url: str) -> None:

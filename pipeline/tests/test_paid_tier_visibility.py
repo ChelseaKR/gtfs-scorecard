@@ -140,7 +140,7 @@ def _program_links_from_indexable_pages(root: Path | None = None) -> tuple[set[s
 
 
 def test_the_shared_footer_no_longer_sells_the_closed_bundle() -> None:
-    """Program report bundles are closed (ADR 0070): the footer that reaches
+    """Program report bundles are closed (ADR 0086): the footer that reaches
     every page carries no link to /bundle/ or /invoice/ and no "paid" bundle
     label, and still says that a purchase buys no influence."""
     for footer in (FOOTER_HTML, FOOTER_HTML_WITHOUT_US_TOOLS):
@@ -217,7 +217,7 @@ def test_each_landing_surface_reaches_the_history_tables_too() -> None:
         assert _HISTORY_HREF in head, f"{rel}: reaches the history tables only through the footer"
     tools = (_GOLDENS / "tools" / "index.html").read_text().partition(_FOOTER_TAG)[0]
     assert _HISTORY_HREF in tools, "/tools/ does not list the history tables"
-    # The bundle is closed (ADR 0070), so the history page no longer points at it
+    # The bundle is closed (ADR 0086), so the history page no longer points at it
     # for the reader who needs board reports rather than tables.
     history = (_WEB / "data" / "history" / "index.html").read_text().partition(_FOOTER_TAG)[0]
     assert "sold separately" not in history, "/data/history/ still offers the closed bundle"
@@ -599,7 +599,7 @@ def test_agency_pages_name_nothing_paid_above_the_footer() -> None:
 
 
 def test_the_rollup_pages_say_the_bundle_is_closed_after_the_member_list() -> None:
-    """ADR 0070 replaces the program panel (ADR 0064) with one short section on
+    """ADR 0086 replaces the program panel (ADR 0064) with one short section on
     every rollup page, after the member list: the board reports are free, the
     bundle is closed, and a purchase buys no influence. No price, no counted
     purchase link, no sample link."""

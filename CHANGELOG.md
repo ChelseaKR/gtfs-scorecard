@@ -43,7 +43,7 @@ the declared public surface).
 ### Removed
 
 - **Program report bundles, the monthly refresh, and purchase by invoice are
-  closed** ([ADR 0070](docs/decisions/0070-close-the-program-report-bundle.md)).
+  closed** ([ADR 0086](docs/decisions/0086-close-the-program-report-bundle.md)).
   `/bundle/` and `/invoice/` now say the offer is closed, point at the free board
   report, and carry no price, form, or checkout link. Both are `noindex,follow`
   and out of the sitemap and `llms.txt`. The shared footer, the home page,

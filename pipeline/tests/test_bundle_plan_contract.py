@@ -78,7 +78,7 @@ def _live_plan() -> Plan:
 def _selling_plan() -> Plan:
     """The shape of the plan while the tier was open: payments on, every product linked.
 
-    The committed plan is closed (ADR 0070), so the cases that prove the contract refuses a
+    The committed plan is closed (ADR 0086), so the cases that prove the contract refuses a
     broken checkout start from this baseline rather than from the live file, which would
     make every one of them vacuous."""
     plan = _live_plan()
@@ -237,7 +237,7 @@ def test_the_contract_refuses_a_plan_that_would_ship_a_broken_checkout(
 
 
 def test_the_live_plan_is_closed_and_carries_no_checkout_link() -> None:
-    """Program report bundles are closed (ADR 0070): the served plan sells nothing and
+    """Program report bundles are closed (ADR 0086): the served plan sells nothing and
     names no Payment Link, so nothing on the site can send a buyer to one."""
     plan = _live_plan()
     assert plan["paymentsAvailable"] is False

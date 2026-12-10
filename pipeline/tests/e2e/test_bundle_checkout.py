@@ -1,4 +1,4 @@
-"""The closed /bundle/ page, as a reader with scripting actually meets it (ADR 0070).
+"""The closed /bundle/ page, as a reader with scripting actually meets it (ADR 0086).
 
 The program report bundle, the monthly refresh, and purchase by invoice are closed.
 ``web/bundle/index.html`` stays at its address so old links land on a plain notice, and it no
@@ -10,7 +10,7 @@ The tests that described the open page (four "Buy through Stripe" links, the
 payments-off "Not yet available" cards, and the fail-closed notice for an unreadable plan)
 exercised ``bundle.js`` rendering into ``#plan-grid``. The page no longer has either, so
 those three states no longer exist on it. Reopening the offer is a data change plus
-rewriting the closed wording (ADR 0070), and that change would bring its own tests back.
+rewriting the closed wording (ADR 0086), and that change would bring its own tests back.
 """
 
 from __future__ import annotations

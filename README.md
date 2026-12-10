@@ -320,7 +320,7 @@ would go stale. A purchase buys no influence over grades, methodology, or
 which agencies are listed, and nothing was subtracted from the free tier to
 create it. The program report bundle, its monthly refresh, and purchase by
 invoice were closed on 2026-12-07
-([ADR 0070](docs/decisions/0070-close-the-program-report-bundle.md)).
+([ADR 0086](docs/decisions/0086-close-the-program-report-bundle.md)).
 
 ## Support and sponsorship
 

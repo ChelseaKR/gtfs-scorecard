@@ -1,6 +1,6 @@
 """Program report bundles, monthly refreshes, and purchase by invoice are closed.
 
-ADR 0070. The history tables are a separate product and stay for sale, so
+ADR 0086. The history tables are a separate product and stay for sale, so
 nothing here touches ``/data/history/``. What this file holds is the closed
 state itself: the served plan sells nothing and names no Payment Link, the two
 pages that used to take an order say so and carry no price or form, and no
