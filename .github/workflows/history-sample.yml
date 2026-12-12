@@ -35,10 +35,9 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # zizmor(artipacked): this checkout's persisted credential is what the
-      # later `git push origin "$branch"` and `gh pr create` steps use
-      # (default github.token). Needs to stay persisted.
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@eb1897b8dc4b5d5bfe39a428a8f2304605e0983c # v7.0.0
         with:
           enable-cache: true
@@ -65,34 +64,37 @@ jobs:
             --sample ../web/data/history/sample --page ../web/data/history/index.html
           uv run pytest -q tests/test_history_sample.py
 
-      - name: Open a pull request when the sample moved
+      - name: Did the sample move?
+        id: changes
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
           if git diff --quiet -- web/data/history/; then
             echo "The sample is unchanged this month."
-            exit 0
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+            echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
           fi
-          month="$(date -u +%Y-%m)"
-          branch="chore/history-sample-${month}"
-          git config user.name "scorecard-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add web/data/history/
-          git commit -m "chore(history): refresh the free sample to ${month}"
-          git push origin "$branch"
-          gh pr create --base main --head "$branch" \
-            --title "Refresh the history tables sample to ${month}" \
-            --body "$(cat <<'BODY'
-          The monthly refresh cut a new sample for the records named in
-          `history_sample.RECORDS` from the public scorecards, and the counts
-          and dates on `/data/history/` were regenerated from the new files.
 
-          The sample test ran in the workflow before this was pushed. A pull
-          request opened by a workflow does not start CI, so read the diff: it
-          should touch the two CSV files, the data dictionary when a column
-          changed, and the page only inside its sample-counts region.
-          BODY
-          )"
+      # Same shape as discover.yml: the action commits on a branch with the
+      # token it is handed, so the checkout above keeps no credential.
+      - name: Open a pull request when the sample moved
+        if: steps.changes.outputs.moved == 'true'
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ github.token }}
+          branch: chore/history-sample
+          title: "chore(history): refresh the free sample to ${{ steps.changes.outputs.month }}"
+          commit-message: "chore(history): refresh the free sample to ${{ steps.changes.outputs.month }}"
+          body: |
+            The monthly refresh cut a new sample for the records named in
+            `history_sample.RECORDS` from the public scorecards, and the counts
+            and dates on `/data/history/` were regenerated from the new files.
+
+            The sample test ran in the workflow before this was opened. A pull
+            request opened by a workflow does not start CI, so read the diff: it
+            should touch the two CSV files, the data dictionary when a column
+            changed, and the page only inside its sample-counts region.
+          labels: data, automated
+          add-paths: |
+            web/data/history/
