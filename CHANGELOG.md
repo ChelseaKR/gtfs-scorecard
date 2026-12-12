@@ -33,8 +33,10 @@ the declared public surface).
   CSV files holding every row of both tables for three feed records whose
   publishers state CC BY 4.0 or CC0 terms, beside the data dictionary, so a
   reader can open the tables before paying. The files are committed under
-  `web/data/history/sample/`, and a test holds the page's row counts and date
-  range to the files.
+  `web/data/history/sample/`. A new monthly workflow, `history-sample.yml`,
+  cuts the sample again from the public scorecards and opens a pull request,
+  and the row counts and date range on the page are generated from the files.
+  The paid export workflow is unchanged.
 - **State NTD pages list the state's reporters by match status.** Each
   `/ntd/states/<state>/` page gains an "NTD reporters in <state>" table: the
   reporters on FTA's roster for the state, by reporter type, split into those
