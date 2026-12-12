@@ -29,7 +29,7 @@ This index is the handoff point for the documentation sweep last reviewed on 202
 - [Batch Scoring](batch-scoring.md)
 - [Board-Ready Report](board-report.md)
 - [CI Action](ci-action.md)
-- [For feed vendors and support programs](vendor-and-support-program-guide.md)
+- [For feed vendors and consultancies](feed-vendor-guide.md)
 - [Conformance](conformance.md)
 - [Governance Ledger](governance-ledger.md)
 - [Support this project](support.md)
