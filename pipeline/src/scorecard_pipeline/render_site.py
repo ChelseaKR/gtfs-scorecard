@@ -96,7 +96,17 @@ from .ntd_coverage import (
 from .ntd_coverage import (
     RANGE_CAVEAT as NTD_RANGE_CAVEAT,
 )
-from .ntd_coverage import published_reporter_coverage
+from .ntd_coverage import (
+    REPORTER_STATUS_LABELS,
+    REPORTER_STATUS_ORDER,
+    REPORTER_TYPE_ORDER,
+    RY2026_REPORTER_TYPES,
+    StateReporter,
+    published_reporter_coverage,
+    state_reporter_counts,
+    state_reporter_csv,
+    state_reporters,
+)
 from .pages_tools import (
     _render_check_page,
     _render_compare_page,
@@ -11773,7 +11783,64 @@ def _state_shapes_cell(row: StateFeedRow) -> str:
     return label
 
 
-def _render_ntd_state_page(state: str, rows: list[StateFeedRow]) -> str:
+def _state_reporters_section(
+    state: str, reporters: list[StateReporter] | None, coverage: dict[str, Any] | None
+) -> str:
+    """The state's NTD reporters by match status, in reporter units.
+
+    The feed table above lists what this site tracks. A state program asks the
+    other question: of the reporters on FTA's roster for this state, how many
+    already match a feed someone can read. This regroups the committed national
+    snapshot by state and adds no measurement of its own.
+
+    The page prints counts only. Reporter names are in the CSV the section links,
+    labeled with the same plain-language status, so a name never sits in the
+    page beside a row that could be read as a finding. Nothing renders when the
+    snapshot did not reconcile or the state has no reporters in it.
+    """
+    if not reporters or not coverage:
+        return ""
+    counts = state_reporter_counts(reporters)
+    fta_read = bool(coverage.get("fta_links_read"))
+    statuses = [s for s in REPORTER_STATUS_ORDER if fta_read or s != "fta_link"]
+    total = len(reporters)
+    tracked = sum(counts["tracked"].values())
+    joining = sum(1 for r in reporters if r.reporter_type in RY2026_REPORTER_TYPES)
+    head = "".join(f"<th>{esc(t.removesuffix(' Reporter'))}</th>" for t in REPORTER_TYPE_ORDER)
+    body = "".join(
+        f"<tr><td>{esc(REPORTER_STATUS_LABELS[status])}</td>"
+        + "".join(f"<td>{esc(counts[status][t])}</td>" for t in REPORTER_TYPE_ORDER)
+        + f"<td>{esc(sum(counts[status].values()))}</td></tr>"
+        for status in statuses
+    )
+    fta_note = f" {NTD_FTA_LINK_CAVEAT}" if fta_read else ""
+    return f"""<section class="feed-details" id="reporters">
+    <h2 class="section-title">NTD reporters in {esc(state)}</h2>
+    <p>FTA's Report Year {esc(coverage["report_year"])} roster lists
+    <strong>{esc(total)} {esc(state)} {"reporter" if total == 1 else "reporters"}</strong>
+    with fixed-route service. {esc(tracked)} of them {"matches" if tracked == 1 else "match"}
+    a feed this site tracks. Reduced and Rural Reporters, the group the shapes.txt
+    requirement reaches in Report Year 2026, make up {esc(joining)} of the {esc(total)}.</p>
+    <table class="leaderboard"><thead><tr><th>Reporters</th>{head}<th>All</th></tr></thead>
+    <tbody>{body}</tbody></table>
+    <p>For a state program checking its own list:
+    <a href="reporters.csv" download>download the {esc(state)} reporter worklist (CSV)</a>.
+    It has one row per reporter with the status shown above.</p>
+    <p class="fineprint">These are counts of NTD reporters, a different unit from the
+    tracked feeds listed above: one operator can publish several feed records, and a
+    regional feed can carry many operators. The two are never added.
+    {NTD_ABSENCE_CAVEAT}, and the fix may belong to FTA's own crosswalk or to a catalog
+    rather than to the agency. A name-based match can miss an agency whose legal name
+    and public name differ.{fta_note} Retrieved {esc(coverage["retrieved_utc"][:10])};
+    sources and terms are in <code>data/ntd/PROVENANCE.md</code>.</p></section>"""
+
+
+def _render_ntd_state_page(
+    state: str,
+    rows: list[StateFeedRow],
+    reporters: list[StateReporter] | None = None,
+    coverage: dict[str, Any] | None = None,
+) -> str:
     """One state's Report Year 2026 view (/ntd/states/<slug>/): which tracked feeds
     in the state carry shapes.txt for every trip and provide agency_id, as a
     worklist for the manager asking about one feed and the state program asking
@@ -11852,6 +11919,8 @@ def _render_ntd_state_page(state: str, rows: list[StateFeedRow]) -> str:
     feed's most recent scoring run. Absence from this list means a feed is not tracked here, not that it
     is out of compliance.</p></section>
 
+    {_state_reporters_section(state, reporters, coverage)}
+
     <section class="feed-details"><h2 class="section-title">If your feed is on the list</h2>
     <p>Ask whoever builds your GTFS export for shapes.txt with trips.shape_id set to
     match, republish, and the next completed scoring run re-checks the feed.{shape_guides}</p>
@@ -11907,11 +11976,21 @@ def _write_ntd_state_pages(
     manager asking about one feed and the state program asking about all of them.
     Returns state name -> site path for the hub tables to link."""
     links: dict[str, str] = {}
+    # Reporter-side rows, regrouped by state. Both are None together when the
+    # committed snapshot does not reconcile, and the section then renders nowhere.
+    coverage = published_reporter_coverage()
+    by_state = state_reporters() if coverage is not None else None
     for state, rows in ntd_state_pages(artifacts).items():
         links[state] = f"/ntd/states/{state_slug(state)}/"
+        reporters = (by_state or {}).get(state)
+        if reporters and coverage:
+            write(
+                f"ntd/states/{state_slug(state)}/reporters.csv",
+                state_reporter_csv(reporters, report_year=coverage["report_year"]),
+            )
         write(
             f"ntd/states/{state_slug(state)}/index.html",
-            _render_ntd_state_page(state, rows),
+            _render_ntd_state_page(state, rows, reporters, coverage),
             f"{BASE_URL}{links[state]}",
             # The newest scoring run among the feeds the page lists.
             lastmod=newest_data_date(r.snapshot_date for r in rows),
