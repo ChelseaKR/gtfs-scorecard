@@ -51,6 +51,11 @@ the declared public surface).
 - Sales copy names no government buyer. The vendor guide and
   `docs/support.md` describe the same features and offers without naming who
   buys them.
+- The history tables' buyer list reads "a vendor, a consultancy, or a
+  researcher" in `README.md`, `llms.txt` and the support page, and the history
+  page's pointer to free board reports no longer names who asks for them. The
+  vendor guide says the report bundle is closed, and `docs/support.md` drops
+  its pointer to it.
 - The Action examples in `README.md` and `docs/ci-action.md` pin `@v1.6.1`,
   the newest published Action release, and `docs/ci-action.md` says the
   floating `v1` moved to it on 2026-11-21. `README.md` says `gtfs-scorecard`

@@ -307,7 +307,7 @@ the self-contained board report it can hand to a board or attach to a grant
 application, the badge, the open data, and the read API. No account and no
 payment is involved anywhere in that path.
 
-One thing costs money. A vendor, a consultancy, a program, or a researcher who
+One thing costs money. A vendor, a consultancy, or a researcher who
 needs the whole corpus over time can buy the **scorecard history tables**: every dated check and every finding as two
 Parquet tables with a data dictionary, provenance, and license, rebuilt
 monthly and licensed to one organization
