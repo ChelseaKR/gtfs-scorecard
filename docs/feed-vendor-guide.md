@@ -1,9 +1,8 @@
-# For feed vendors and support programs
+# For feed vendors and consultancies
 
-A feed vendor, a technical-assistance center, or a consultancy that maintains
-GTFS for many agencies already does the work this project measures. This page
-lists what is shipped for that reader, in one place. Nothing here is new; each
-item links to its own document.
+A feed vendor or a consultancy that maintains GTFS for many feeds already does
+the work this project measures. This page lists what is shipped for that
+reader, in one place. Nothing here is new; each item links to its own document.
 
 ## Catch a bad export before it ships
 
@@ -22,8 +21,8 @@ corrected export before it is published.
 
 `scorecard vendor-radar` scans a day's artifacts by detected producing tool and
 flags a finding that appeared across an unusual share of one tool's feeds. The
-public digest names the tool and the scale and never an agency. The private
-worklist names agencies and is not for publication.
+public digest names the tool and the scale and never a feed's operator. The
+private worklist names operators and is not for publication.
 
 ## Work from the whole record
 
@@ -32,13 +31,13 @@ as two Parquet tables, rebuilt monthly and licensed to one organization. The
 price is on the [history tables page](https://gtfsscorecard.org/data/history/).
 The same data is free one feed at a time through the [read API](api.md).
 
-## Report on every agency you support
+## Report on many feeds at once
 
-Program rollups at `/program/<state>/` are free. The paid
-[program report bundle](program-plan.md) packages a board report for each agency
-a program names. State pages at `/ntd/states/<state>/` list tracked feeds
-against the Report Year 2026 `shapes.txt` and `agency_id` checks, with a
-downloadable worklist of the state's NTD reporters.
+Rollups at `/program/<state>/` group feeds by state or by a named cohort, and
+are free. The paid [report bundle](program-plan.md) packages a board report for
+each feed an organization names. Pages at `/ntd/states/<state>/` list tracked
+feeds against the Report Year 2026 `shapes.txt` and `agency_id` checks, with a
+downloadable worklist of the NTD reporters in that state.
 
 ## What none of this is
 

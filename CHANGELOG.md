@@ -43,11 +43,14 @@ the declared public surface).
   from its dated artifacts. Read-only, not wired into the site or any score.
   The first use is written up in
   `docs/findings/2026-12-11-sampled-trip-coverage-over-time.md`.
-- `docs/vendor-and-support-program-guide.md` lists the shipped surfaces a feed
-  vendor or support program uses, in one place.
+- `docs/feed-vendor-guide.md` lists the shipped surfaces a feed vendor or
+  consultancy uses, in one place.
 
 ### Changed
 
+- Sales copy names no government buyer. The vendor guide and
+  `docs/support.md` describe the same features and offers without naming who
+  buys them.
 - The Action examples in `README.md` and `docs/ci-action.md` pin `@v1.6.1`,
   the newest published Action release, and `docs/ci-action.md` says the
   floating `v1` moved to it on 2026-11-21. `README.md` says `gtfs-scorecard`
