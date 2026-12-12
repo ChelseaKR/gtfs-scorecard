@@ -433,6 +433,29 @@ def test_rollups_exclude_retired_aliases_even_from_explicit_membership() -> None
     assert (artifacts_dir() / retired.id / "latest.json").exists()
 
 
+def test_rollup_members_follow_the_index_when_there_is_one() -> None:
+    # The site renders a page only for an agency the index lists. A latest.json
+    # the index has dropped (a withdrawn grade whose file is still in the tree)
+    # must not become a member, or the program page links a page that is not
+    # rendered. This stopped the deploys of 2026-12-12.
+    write_latest("listed", "Listed Transit", 70.0, "C")
+    write_latest("withdrawn", "Withdrawn Transit", 40.0, "F")
+    index = artifacts_dir() / "index.json"
+
+    index.write_text(json.dumps({"agencies": {"listed": {}}}))
+    payload = build_rollup(Rollup("all", "All", ()), WHEN, {}, {})
+    assert [member["id"] for member in payload["members"]] == ["listed"]
+
+    # No readable index: nothing to agree with, so the file test stands alone.
+    for unreadable in ("{not json", json.dumps([]), json.dumps({"agencies": []})):
+        index.write_text(unreadable)
+        payload = build_rollup(Rollup("all", "All", ()), WHEN, {}, {})
+        assert sorted(member["id"] for member in payload["members"]) == ["listed", "withdrawn"]
+    index.unlink()
+    payload = build_rollup(Rollup("all", "All", ()), WHEN, {}, {})
+    assert sorted(member["id"] for member in payload["members"]) == ["listed", "withdrawn"]
+
+
 def test_publish_rollups_writes_index_and_files() -> None:
     write_latest("a", "A Transit", 70.0, "C")
     paths = publish_rollups(generated_at=WHEN)
