@@ -329,11 +329,19 @@ def test_the_unzipped_tables_are_written_only_when_the_listing_is_on() -> None:
     assert "history/${month}/tables/${name}" in step["run"]
 
 
-def test_no_job_uploads_a_run_artifact() -> None:
+def test_the_only_run_artifact_is_the_public_sample() -> None:
     # A run artifact of a public repository is published; the tables are sold.
-    for job in _workflow()["jobs"].values():
-        for step in job["steps"]:
-            assert "upload-artifact" not in str(step.get("uses", ""))
+    # The one upload is the free sample the site already links, from a
+    # directory of its own that the tables and the zip are never written to.
+    uploads = [
+        step
+        for job in _workflow()["jobs"].values()
+        for step in job["steps"]
+        if "upload-artifact" in str(step.get("uses", ""))
+    ]
+    assert [step["with"]["path"] for step in uploads] == ["sample-out/"]
+    for sold in ("history-out", "history.zip", "parquet"):
+        assert sold not in str(uploads[0]["with"])
 
 
 # --- the export changes the listing needed ----------------------------------
