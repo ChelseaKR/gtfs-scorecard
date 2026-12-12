@@ -34,8 +34,9 @@ The same data is free one feed at a time through the [read API](api.md).
 ## Report on many feeds at once
 
 Rollups at `/program/<state>/` group feeds by state or by a named cohort, and
-are free. The paid [report bundle](program-plan.md) packages a board report for
-each feed an organization names. Pages at `/ntd/states/<state>/` list tracked
+are free. Every feed's board report is free, and the open-source command in
+[board-report.md](board-report.md) builds one for any feed; the report bundle
+that once packaged them is closed. Pages at `/ntd/states/<state>/` list tracked
 feeds against the Report Year 2026 `shapes.txt` and `agency_id` checks, with a
 downloadable worklist of the NTD reporters in that state.
 

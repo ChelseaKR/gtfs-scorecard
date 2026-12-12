@@ -4,8 +4,6 @@ The scorecard is free for every transit agency, and it stays that way. An agency
 
 The public version of this page is [gtfsscorecard.org/support](https://gtfsscorecard.org/support/). This document is the repository copy of the same commitments.
 
-An organization that prepares packets for many agencies can buy every agency's board report as one branded archive at [gtfsscorecard.org/bundle](https://gtfsscorecard.org/bundle/) (how it works: [docs/program-plan.md](program-plan.md)); purchase buys no influence over grades, methodology, or which agencies are listed.
-
 ## What sponsorship pays for
 
 The core service is built to be cheap and is not yet as cheap as it should be. From
