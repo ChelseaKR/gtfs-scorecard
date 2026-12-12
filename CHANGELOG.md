@@ -29,6 +29,12 @@ the declared public surface).
 
 ### Added
 
+- **The history tables page offers a free sample.** `/data/history/` links two
+  CSV files holding every row of both tables for three feed records whose
+  publishers state CC BY 4.0 or CC0 terms, beside the data dictionary, so a
+  reader can open the tables before paying. The files are committed under
+  `web/data/history/sample/`, and a test holds the page's row counts and date
+  range to the files.
 - **State NTD pages list the state's reporters by match status.** Each
   `/ntd/states/<state>/` page gains an "NTD reporters in <state>" table: the
   reporters on FTA's roster for the state, by reporter type, split into those

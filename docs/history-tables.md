@@ -49,6 +49,30 @@ sweeps each of them for it. The shared nav and footer are unchanged, and
 agency pages, call briefs, and board one-pagers name nothing about it, as ADR
 0058 requires of every paid surface.
 
+## The free sample on the page
+
+`/data/history/` links a sample a reader can open before paying: every row of
+both tables for three feed records, as two CSV files, beside the data
+dictionary. The files are committed under `web/data/history/sample/`. The three
+records are `nevada-county-connects-gold-country-stage`,
+`piedmont-authority-for-regional-transportation-part`, and
+`national-park-service`, chosen because their registry notes state CC BY 4.0 or
+CC0 terms and each has more than twenty dated checks in the committed snapshot.
+Every number in the sample is already free on those records' scorecard pages.
+
+Rebuild it from `pipeline/` with the `query` extra installed:
+
+    uv run scorecard history-export --out ../history-out --zip ../history.zip
+    uv run python scripts/build_marketplace_sample.py --tables ../history-out \
+        --out ../web/data/history/sample \
+        nevada-county-connects-gold-country-stage \
+        piedmont-authority-for-regional-transportation-part \
+        national-park-service
+    cp ../history-out/DATA-DICTIONARY.md ../web/data/history/sample/
+
+The page states the sample's row counts and date range, so
+`test_history_sample.py` fails when the files and the page disagree.
+
 ## What the tables are
 
 Two Parquet tables built by `scorecard history-export` from the dated
