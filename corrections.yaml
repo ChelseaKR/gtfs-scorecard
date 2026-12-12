@@ -18,6 +18,9 @@
 # fetch fell back to the Mobility Database's hosted copy of a catalog record
 # marked deprecated, a 2024 export. Its cause is `deprecated_catalog_mirror`.
 # The fetch stopped using deprecated records as mirrors on 2026-10-02 (#492).
+# `birmingham-jefferson-county-transit-authority-max-2263` is the same mistake:
+# its grade was scored from the hosted copy of deprecated mdb-2263, and the
+# feed at its current URL has no stops and no trips, so nothing replaces it.
 #
 # Each entry records:
 #   agency_id        the published record
@@ -89,6 +92,32 @@ corrections:
       The same empty archive as beloit-transit, published a second time under a
       catalog-derived id. This record is not in the registry, so no run will
       revisit it and its scorecard is withdrawn rather than re-scored.
+
+  - agency_id: birmingham-jefferson-county-transit-authority-max-2263
+    agency_name: Birmingham Jefferson County Transit Authority (MAX)
+    snapshot_date: "2026-11-09"
+    feed_sha256: 83765f26fd1213e3f5bbd473c40eb1037b9c5d63b727f46c4107edf82b6151f0
+    grade: F
+    score: 46.4
+    published_from: "2026-06-19"
+    cause: deprecated_catalog_mirror
+    outcome: not_measured
+    evidence: >-
+      The published artifact's fetch record names source mirror, origin_error
+      HTTPError, and final_url files.mobilitydatabase.org/mdb-2263/latest.zip.
+      The download from the 2024 maxtransit.org URL then on file failed, and the
+      fetch scored the catalog's hosted copy of mdb-2263, a record the Mobility
+      Database marks deprecated and redirects to mdb-3434 (ADR 0069). The same
+      bytes (sha256 83765f26fd12, 1,343,509 bytes) were graded F 34.8 from
+      2026-06-19, and the freshness recompute of 2026-11-09 (feed fetched
+      2026-10-02) re-dated them F 46.4 with freshness not measured; ADR 0075
+      found the copy's service had ended 523 days before 2026-11-05. On
+      2026-10-19 the registry moved the record to MAX's 2026 URL (#524). On
+      2026-12-10 UTC a targeted run downloaded that URL and refused it: the
+      archive has no stops and no trips, so no GTFS schedule data could be
+      read. The grade described the scorer's fallback copy, not MAX's current
+      feed, and the current feed cannot be measured. Until a run reads a MAX
+      feed with service in it, it is not measured.
 
   - agency_id: boxcar
     agency_name: Boxcar Commuter Bus
