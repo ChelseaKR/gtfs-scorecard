@@ -332,7 +332,27 @@ def test_the_export_workflow_carries_no_buyer_data_and_touches_only_its_prefix()
     assert "secrets.HISTORY_AWS_ROLE_ARN" in text and "secrets.AWS_ROLE_ARN" not in text
     assert "uv sync --locked --extra query" in text, "DuckDB writes the Parquet"
     code = "\n".join(line for line in text.splitlines() if not line.strip().startswith("#"))
-    assert "upload-artifact" not in code, "a run artifact of a public repository is published"
+    # A run artifact of a public repository is published, so the paid tables
+    # never become one. The single upload is the free sample /data/history/
+    # already links, cut into a directory of its own.
+    uploads = [
+        step
+        for each in workflow["jobs"].values()
+        for step in each["steps"]
+        if "upload-artifact" in str(step.get("uses", ""))
+    ]
+    assert code.count("upload-artifact") == 1
+    assert [step["with"]["path"] for step in uploads] == ["sample-out/"]
+    assert uploads[0]["with"]["name"] == "history-sample"
+    for sold in ("history-out", "history.zip", "parquet"):
+        assert sold not in str(uploads[0]["with"]), sold
+    cut = next(step for step in job["steps"] if step.get("id") == "sample")
+    assert "--out ../sample-out" in cut["run"]
+    assert "history.zip" not in cut["run"], "the sample step never touches the paid zip"
+    sample_job = workflow["jobs"]["sample"]
+    assert sample_job["permissions"] == {"contents": "write", "pull-requests": "write"}
+    assert "aws" not in str(sample_job["steps"]).lower(), "the sample job never calls AWS"
+    assert "configure-aws-credentials" not in str(sample_job["steps"])
     assert "--size-only" not in text
     for line in text.splitlines():
         if "aws s3 cp" in line and "s3://" in line:

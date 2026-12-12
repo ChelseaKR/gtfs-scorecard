@@ -33,10 +33,8 @@ the declared public surface).
   CSV files holding every row of both tables for three feed records whose
   publishers state CC BY 4.0 or CC0 terms, beside the data dictionary, so a
   reader can open the tables before paying. The files are committed under
-  `web/data/history/sample/`. A new monthly workflow, `history-sample.yml`,
-  cuts the sample again from the public scorecards and opens a pull request,
-  and the row counts and date range on the page are generated from the files.
-  The paid export workflow is unchanged.
+  `web/data/history/sample/`, and the row counts and date range on the page
+  are generated from the files.
 - **State NTD pages list the state's reporters by match status.** Each
   `/ntd/states/<state>/` page gains an "NTD reporters in <state>" table: the
   reporters on FTA's roster for the state, by reporter type, split into those
@@ -56,6 +54,14 @@ the declared public surface).
 
 ### Changed
 
+- **The free sample is cut from the monthly history build.** The separate
+  `history-sample.yml` workflow is removed: its first run failed, because the
+  public site serves only a record's committed history and newest two dated
+  scorecards, not ninety days. `history-export.yml` now cuts the sample after
+  the paid object is written and hands the three sample files to a
+  credential-free job that opens the pull request. The sample is the workflow's
+  only run artifact, and the two tests that forbade any upload now hold it to
+  the sample directory.
 - Sales copy names no government buyer. The vendor guide and
   `docs/support.md` describe the same features and offers without naming who
   buys them.
