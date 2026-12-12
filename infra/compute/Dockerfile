@@ -10,7 +10,7 @@ FROM public.ecr.aws/lambda/python:3.12
 # Apply Amazon Linux security fixes from a reviewed, content-addressed
 # repository snapshot, then add Java 17 for the validator jar. The immutable
 # GUID avoids both the stale base-image snapshot and a mutable `latest` build.
-ARG AL2023_REPO_GUID=88b759cd138c92f82e519161b155d2df2d2b04fb0ada8134e3bef45193ed1f6d
+ARG AL2023_REPO_GUID=f0ef0ea18388b89a2b03f369d9b6e4afe38ee15cb78b18253bbeeee4e2739a31
 RUN mkdir -p /tmp/al2023-pinned \
     && printf '%s\n' \
         '[amazonlinux]' \

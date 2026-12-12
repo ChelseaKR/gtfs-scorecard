@@ -96,6 +96,15 @@ the declared public surface).
 
 ### Fixed
 
+- **Container images clear five fixable HIGH CVEs that failed the Trivy scan
+  on 2026-12-12.** All are Amazon Linux 2023 base packages, not code in
+  this repository: glibc CVE-2026-136270 (fixed in `2.34-231.amzn2023.0.8`,
+  reported across the glibc packages) and libyaml CVE-2026-44842 (fixed in
+  `0.2.5-5.amzn2023.0.3`). `AL2023_REPO_GUID` in both Dockerfiles moves from
+  `88b759cd...ed1f6d` to the current snapshot on Amazon's mirror list,
+  `f0ef0ea1...2739a31`, read on 2026-12-12 for x86_64 and aarch64. Its x86_64
+  repodata (revision 1796945671) was read and serves both fixed builds; the old
+  snapshot stops at glibc `0.7` and libyaml `0.2`.
 - **The monthly dataset release no longer refuses its own `dataset.json`.**
   Every cut since 2026-11-10 stopped at "dataset.json does not equal the
   canonical dataset rebuilt from the index" (the 2026-12-01, 12-02 and 12-03
