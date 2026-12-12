@@ -48,9 +48,9 @@ the declared public surface).
 
 ### Changed
 
-- Sales copy names no government buyer. The vendor guide no longer lists
-  program rollups, state pages, or the program report bundle, and
-  `docs/support.md` drops its pointer to the bundle.
+- Sales copy names no government buyer. The vendor guide and
+  `docs/support.md` describe the same features and offers without naming who
+  buys them.
 - The Action examples in `README.md` and `docs/ci-action.md` pin `@v1.6.1`,
   the newest published Action release, and `docs/ci-action.md` says the
   floating `v1` moved to it on 2026-11-21. `README.md` says `gtfs-scorecard`

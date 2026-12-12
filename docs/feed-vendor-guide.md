@@ -31,6 +31,14 @@ as two Parquet tables, rebuilt monthly and licensed to one organization. The
 price is on the [history tables page](https://gtfsscorecard.org/data/history/).
 The same data is free one feed at a time through the [read API](api.md).
 
+## Report on many feeds at once
+
+Rollups at `/program/<state>/` group feeds by state or by a named cohort, and
+are free. The paid [report bundle](program-plan.md) packages a board report for
+each feed an organization names. Pages at `/ntd/states/<state>/` list tracked
+feeds against the Report Year 2026 `shapes.txt` and `agency_id` checks, with a
+downloadable worklist of the NTD reporters in that state.
+
 ## What none of this is
 
 A scorecard states what a published feed contains. It does not certify a feed,
