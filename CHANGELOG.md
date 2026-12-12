@@ -54,6 +54,8 @@ the declared public surface).
 
 ### Changed
 
+- `check_site_seo.py` names its findings in the log when it fails, up to 25,
+  so a stopped deploy shows its cause without downloading the report.
 - **The free sample is cut from the monthly history build.** The separate
   `history-sample.yml` workflow is removed: its first run failed, because the
   public site serves only a record's committed history and newest two dated

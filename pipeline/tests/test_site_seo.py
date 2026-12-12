@@ -629,6 +629,31 @@ def test_reports_local_references_fragments_and_duplicate_ids(tmp_path: Path) ->
     } <= _codes(report)
 
 
+def test_a_failed_run_names_its_findings_in_the_log(tmp_path: Path) -> None:
+    # A stopped deploy is read from its log first; the report is a run artifact.
+    site, config = _write_fixture(tmp_path)
+    _replace(site / "index.html", "</body>", '<a href="/missing/">Broken link</a></body>')
+
+    result = _run(site, config, tmp_path / "report.json")
+
+    assert result.returncode == 1
+    assert "Structural SEO checks failed (1 findings)." in result.stdout
+    assert "  link.missing_target  index.html: " in result.stdout
+    assert "/missing/" in result.stdout
+
+
+def test_a_failed_run_caps_the_findings_it_logs(tmp_path: Path) -> None:
+    site, config = _write_fixture(tmp_path)
+    links = "".join(f'<a href="/missing-{n}/">x</a>' for n in range(30))
+    _replace(site / "index.html", "</body>", links + "</body>")
+
+    result = _run(site, config, tmp_path / "report.json")
+
+    assert result.returncode == 1
+    assert result.stdout.count("link.missing_target") == 25
+    assert "... and 5 more in the report." in result.stdout
+
+
 @pytest.mark.parametrize(
     "url",
     [
