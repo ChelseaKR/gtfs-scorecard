@@ -129,9 +129,11 @@ be added through `registry/intake.yaml`.
   [support page](https://gtfsscorecard.org/support/) explains what running the
   service costs, what sponsorship would pay for, and what it never buys.
 - **Report on every agency you support:** the program rollups
-  (`/program/<state>/`) are free; the paid
-  [program report bundle](https://gtfsscorecard.org/bundle/) packages a branded
-  board report per agency into one archive.
+  (`/program/<state>/`) are free, and so is the board report for each agency.
+  The paid program report bundle that packaged them is
+  [closed](https://gtfsscorecard.org/bundle/); the
+  [open-source command](docs/board-report.md) builds the same report for every
+  agency you support.
 
 ## What an agency gets
 
@@ -305,24 +307,20 @@ the self-contained board report it can hand to a board or attach to a grant
 application, the badge, the open data, and the read API. No account and no
 payment is involved anywhere in that path.
 
-Two things cost money. A program that prepares packets for many agencies at
-once (a state DOT, a technical-assistance center, a feed vendor, a consultancy)
-can buy the **program report bundle**: a single archive holding a board report
-for every agency id it names, carrying the program's own name, logo, and accent
-color on each cover, refreshed monthly if it wants. A vendor, a consultancy, a
-program, or a researcher who needs the whole corpus over time can buy the
-**scorecard history tables**: every dated check and every finding as two
+One thing costs money. A vendor, a consultancy, a program, or a researcher who
+needs the whole corpus over time can buy the **scorecard history tables**: every dated check and every finding as two
 Parquet tables with a data dictionary, provenance, and license, rebuilt
 monthly and licensed to one organization
 ([ADR 0063](docs/decisions/0063-history-tables-paid-tier.md),
-[docs/history-tables.md](docs/history-tables.md)). Plan sizes, prices,
-delivery terms, and the refund commitment live on the
-[bundle page](https://gtfsscorecard.org/bundle/) and the
-[history tables page](https://gtfsscorecard.org/data/history/), which read
+[docs/history-tables.md](docs/history-tables.md)). The plan size, price, and
+delivery terms live on the
+[history tables page](https://gtfsscorecard.org/data/history/), which reads
 them from the live plan data; they are not copied into this file, where they
 would go stale. A purchase buys no influence over grades, methodology, or
 which agencies are listed, and nothing was subtracted from the free tier to
-create either.
+create it. The program report bundle, its monthly refresh, and purchase by
+invoice were closed on 2026-12-07
+([ADR 0086](docs/decisions/0086-close-the-program-report-bundle.md)).
 
 ## Support and sponsorship
 
@@ -378,7 +376,7 @@ are retained for 14 days and production Lighthouse reports for 90 days.
 The public site carries one first-party measurement script, `web/src/measure.js`,
 with two separate blocks. The PostHog block
 ([ADR 0055](docs/decisions/0055-cookieless-site-measurement.md)) sends page views
-and bundle checkout clicks to PostHog Cloud US with no cookie and no identifier
+and checkout clicks to PostHog Cloud US with no cookie and no identifier
 that outlives the browser tab, and is off unless the deploy carries a
 `POSTHOG_KEY`. The Google Analytics 4 block
 ([ADR 0056](docs/decisions/0056-google-analytics-4.md)) loads GA4 for the

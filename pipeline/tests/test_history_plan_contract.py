@@ -253,11 +253,8 @@ def test_the_pointers_reach_the_history_page_and_name_no_price() -> None:
     assert 'href="/data/"' in card_text and 'href="/data/history/"' in card_text
     assert "History tables (paid)" in card_text
     assert head.count('href="/data/history/"') == 1
-    programs = head[
-        head.index('id="programs"') : head.index("</section>", head.index('id="programs"'))
-    ]
-    assert "/data/history/" not in programs
-    # The bundle page: one line, outside both generated regions, for the
+    assert 'id="programs"' not in head, "the closed bundle's program-tier section came back"
+    # The closed bundle page: one line, outside both generated regions, for the
     # reader who needs tables rather than board reports.
     bundle = (_WEB / "bundle" / "index.html").read_text()
     head, separator, _footer = bundle.partition(_FOOTER_TAG)
@@ -265,7 +262,7 @@ def test_the_pointers_reach_the_history_page_and_name_no_price() -> None:
     for pattern in BUNDLE_GENERATED_REGION_RES:
         head = pattern.sub(" ", head)
     assert head.count('href="/data/history/"') == 1
-    assert "tables rather than" in head
+    assert "still for sale" in head
     # The tools index is generated; its shipped output lists the tier as paid.
     tools = (_REPO / "pipeline" / "tests" / "goldens" / "tools" / "index.html").read_text()
     head, separator, _footer = tools.partition(_FOOTER_TAG)
@@ -278,10 +275,10 @@ def test_the_pointers_reach_the_history_page_and_name_no_price() -> None:
     assert "stay free" in entry.group(0)
     llms = (_WEB / "llms.txt").read_text()
     assert "https://gtfsscorecard.org/data/history/" in llms
-    assert "Paid: two things." in llms and "Paid: one thing" not in llms
+    assert "Paid: one thing." in llms and "Paid: two things" not in llms
     readme = (_REPO / "README.md").read_text()
     assert "https://gtfsscorecard.org/data/history/" in readme
-    assert "Two things cost money." in readme and "One thing costs money" not in readme
+    assert "One thing costs money." in readme and "Two things cost money" not in readme
     plan = _plan()
     amount = f"${plan['products']['history_once']['price']}"
     for name, text in (

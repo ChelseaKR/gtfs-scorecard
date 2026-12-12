@@ -7092,8 +7092,7 @@ def _render_program_index(rollups: list[dict[str, Any]]) -> str:
         "feed scorecards, grouped by state, country, or named cohort."
     )
     pointer = _bundle_pointer(
-        "Supporting a whole program rather than one agency is what these pages are for.",
-        "order those board reports as one branded archive",
+        "Supporting a whole program rather than one agency is what these pages are for."
     )
     body = f"""    {_breadcrumb([("Home", "/"), ("Program rollups", None)])}
     <a class="backlink" href="/agencies/">&larr; All agencies</a>
@@ -7556,28 +7555,27 @@ _BUNDLE_INDEPENDENCE = (
 )
 
 # The other half of that promise: what stays free however much anyone spends.
+_BOARD_REPORT_DOC_URL = "https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/board-report.md"
+
 _BUNDLE_FREE_NOTE = (
     "Scoring is free for every agency, and each agency keeps a free, printable board "
     "one-pager on its own page."
 )
 
 
-def _bundle_pointer(lead: str, anchor: str) -> str:
-    """One paragraph pointing a program-audience page at the paid bundle.
+def _bundle_pointer(lead: str) -> str:
+    """One paragraph for a program-audience page: the board reports are free.
 
-    Placement rule, same as ``_ROLLUP_BUNDLE_SECTION`` below: this belongs on a
-    page about a group of feeds, or about setting a standard for one, and never
-    beside a single agency's grade. (A program rollup page carries the fuller
-    panel, ``_program_offer_section``; ADR 0064.) ``lead`` says why the reader
-    of that page
-    would want it and ``anchor`` is the link text, varied per page so the site
-    does not repeat one sentence at every turn. Both are authored markup, not
-    data, and the price stays on /bundle/ where plan.json owns it.
+    Program report bundles are closed (ADR 0086), so this no longer points at a
+    purchase. It says what a program can do instead: take each agency's free
+    board one-pager, or generate the same file for every agency with the
+    open-source command. ``lead`` says why the reader of that page would want
+    it. Authored markup, not data, and no price appears here.
     """
     return (
-        f'<p class="fineprint">{lead} A program can '
-        f'<a href="/bundle/">{anchor}</a>, with prices on that page. '
-        f"{_BUNDLE_FREE_NOTE} {_BUNDLE_INDEPENDENCE}</p>"
+        f'<p class="fineprint">{lead} {_BUNDLE_FREE_NOTE} A program can also '
+        f'<a href="{_BOARD_REPORT_DOC_URL}">generate the board report for every agency it '
+        f"supports</a> with the open-source command. {_BUNDLE_INDEPENDENCE}</p>"
     )
 
 
@@ -7595,9 +7593,9 @@ _ROLLUP_BUNDLE_SECTION = (
     '<h2 class="section-title" id="bundle-h">Board reports for this group</h2>'
     "<p>Every agency listed above has a free, printable board one-pager on its own page, and "
     "always will. A program that needs all of them at once can "
-    '<a href="/bundle/">buy them as one archive</a>, branded with its own name and logo and '
-    "refreshed monthly if it wants. Prices are on that page. "
-    f"{_BUNDLE_INDEPENDENCE} The archive contains the same numbers published here.</p>"
+    f'<a href="{_BOARD_REPORT_DOC_URL}">generate them with the open-source command</a>. '
+    "Program report bundles are closed. "
+    f"{_BUNDLE_INDEPENDENCE}</p>"
     "</section>"
 )
 
@@ -9729,11 +9727,10 @@ def _render_pulse_page(
     )
     # This page reads the corpus rather than one feed, so the reader is usually
     # someone who supports a set of agencies. Send them to the free per-program
-    # view first, and name the paid archive after it.
+    # view first, and name the free board reports after it.
     program_pointer = _bundle_pointer(
         "Following a group of agencies rather than one? The "
-        '<a href="/program/all/">program rollups</a> group these same numbers by program.',
-        "collect that group's board reports into one archive",
+        '<a href="/program/all/">program rollups</a> group these same numbers by program.'
     )
     body = f"""    {_breadcrumb([("Home", "/"), ("Coverage overview", None)])}
     <a class="backlink" href="/">&larr; Home</a>
@@ -13087,8 +13084,7 @@ def _render_procurement() -> str:
     # hire, which is the bundle's audience rather than a single agency's.
     program_pointer = _bundle_pointer(
         "Setting this bar for more than one agency, as a state program, a "
-        "technical-assistance center, or a consultancy?",
-        "order every agency's board report as one archive",
+        "technical-assistance center, or a consultancy?"
     )
     clause = (
         "The vendor shall deliver a GTFS Schedule feed that produces zero errors from the "
@@ -14253,8 +14249,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         f"{BASE_URL}/",
         f"{BASE_URL}/about/",
         f"{BASE_URL}/support/",
-        f"{BASE_URL}/bundle/",
-        f"{BASE_URL}/invoice/",
         f"{BASE_URL}/fetcher/",
         f"{BASE_URL}/data/",
         f"{BASE_URL}/data/history/",

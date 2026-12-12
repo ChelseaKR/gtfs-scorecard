@@ -1748,7 +1748,6 @@ def test_repository_config_keeps_aliases_and_exemptions_narrow() -> None:
     # file, so turning the plan off again means dropping "Product" here too.
     assert config["required_json_ld_types"] == {
         "/agency/*/": ["Dataset"],
-        "/bundle/": ["Service", "Product"],
         "/data/history/": ["Service", "Product"],
         "/program/": ["CollectionPage"],
         "/program/*/": ["CollectionPage", "Dataset"],

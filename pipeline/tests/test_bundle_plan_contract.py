@@ -75,6 +75,19 @@ def _live_plan() -> Plan:
     return plan
 
 
+def _selling_plan() -> Plan:
+    """The shape of the plan while the tier was open: payments on, every product linked.
+
+    The committed plan is closed (ADR 0086), so the cases that prove the contract refuses a
+    broken checkout start from this baseline rather than from the live file, which would
+    make every one of them vacuous."""
+    plan = _live_plan()
+    plan["paymentsAvailable"] = True
+    for key, product in plan["products"].items():
+        product["checkout_url"] = f"https://buy.stripe.com/example_{key}"
+    return plan
+
+
 def _errors(document: Plan) -> list[str]:
     return [error.message for error in _validator().iter_errors(document)]
 
@@ -217,9 +230,18 @@ def _blank_label(plan: Plan) -> None:
 def test_the_contract_refuses_a_plan_that_would_ship_a_broken_checkout(
     mutate: Callable[[Plan], None],
 ) -> None:
-    plan = _live_plan()
+    assert _errors(_selling_plan()) == [], "the baseline must be a valid selling plan"
+    plan = _selling_plan()
     mutate(plan)
     assert _errors(plan), "the schema accepted a plan the page cannot honor"
+
+
+def test_the_live_plan_is_closed_and_carries_no_checkout_link() -> None:
+    """Program report bundles are closed (ADR 0086): the served plan sells nothing and
+    names no Payment Link, so nothing on the site can send a buyer to one."""
+    plan = _live_plan()
+    assert plan["paymentsAvailable"] is False
+    assert all(product["checkout_url"] is None for product in plan["products"].values())
 
 
 def test_payments_may_be_turned_off_with_every_price_and_link_withdrawn() -> None:

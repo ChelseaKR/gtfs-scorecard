@@ -60,8 +60,7 @@ SAMPLE_CANONICAL_URL = f"{BASE_URL}/bundle/sample/"
 SAMPLE_DESCRIPTION = (
     "A sample Program Report Bundle cover: one real, currently published agency's "
     "GTFS data-quality score, rendered with a placeholder program name, logo, and "
-    "accent color. A purchased bundle covers every agency you choose, branded with "
-    "your own program's name, logo, and accent color."
+    "accent color. The bundle is closed; every agency's own board report is free."
 )
 
 DEFAULT_SAMPLE_OUT = Path("web") / "bundle" / "sample" / "index.html"

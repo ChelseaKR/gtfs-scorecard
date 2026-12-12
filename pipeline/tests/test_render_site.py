@@ -3126,9 +3126,10 @@ def test_the_program_index_prints_an_average_only_when_the_cohort_supports_one()
     assert "none flagged for attention" in html
     # Alphabetical by name, so a reader can find a state without scanning 67 rows.
     assert html.index("California agencies") < html.index("Yolo County")
-    # The offer sits above the list: this page shows no agency's grade at all,
-    # which is what lets it sit there without breaking the placement rule.
-    assert html.index('href="/bundle/"') < html.index('href="/program/california/"')
+    # The free-report note sits above the list: this page shows no agency's grade
+    # at all, which is what lets it sit there without breaking the placement rule.
+    assert html.index("board one-pager") < html.index('href="/program/california/"')
+    assert 'href="/bundle/"' not in html
 
 
 def test_the_portfolio_route_falls_back_to_the_country_rollup() -> None:

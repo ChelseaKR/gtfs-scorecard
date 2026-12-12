@@ -2341,15 +2341,17 @@ function setupOverview(agencies, total, summary) {
    whole file, and one stray apostrophe re-pairs every literal after it. */
 const BUNDLE_INDEPENDENCE =
   "A purchase buys no influence over grades, methodology, or which agencies are listed.";
+const BOARD_REPORT_DOC_URL =
+  "https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/board-report.md";
 const BUNDLE_FREE_NOTE =
   "Scoring is free for every agency, and each agency keeps a free, printable board one-pager on its own page.";
 
-/** One paragraph pointing a program-audience view at the paid bundle. Same
- *  placement rule as the static pages: a view of a group of feeds, never beside
- *  the grade of one agency, and never on #/agency/<id>.
- *  @param {string} lead @param {string} anchor */
-function bundlePointer(lead, anchor) {
-  return `<p class="fineprint">${lead} A program can <a href="/bundle/">${anchor}</a>, with prices on that page. ${BUNDLE_FREE_NOTE} ${BUNDLE_INDEPENDENCE}</p>`;
+/** One paragraph for a program-audience view: the board reports are free, and
+ *  the bundle is closed. Same placement rule as the static pages: a view of a
+ *  group of feeds, never beside the grade of one agency.
+ *  @param {string} lead */
+function bundlePointer(lead) {
+  return `<p class="fineprint">${lead} ${BUNDLE_FREE_NOTE} A program can also <a href="${BOARD_REPORT_DOC_URL}">generate the board report for every agency it supports</a> with the open-source command. ${BUNDLE_INDEPENDENCE}</p>`;
 }
 
 /** @param {any} index */
@@ -2382,7 +2384,6 @@ function renderPrograms(index) {
     other feed scorecards alphabetically. It also surfaces fixes shared across several feeds.</p>
     ${bundlePointer(
       "Supporting a whole program rather than one agency is what these pages are for.",
-      "order those board reports as one branded archive",
     )}
     <ul class="agency-list">${cards}</ul>`;
 }
@@ -2488,9 +2489,8 @@ function renderProgram(rollup) {
       <h2 class="section-title" id="bundle-h">Board reports for this group</h2>
       <p>Every agency listed above has a free, printable board one-pager on its own page, and
       always will. A program that needs all of them at once can
-      <a href="/bundle/">buy them as one archive</a>, branded with its own name and logo and
-      refreshed monthly if it wants. Prices are on that page. ${BUNDLE_INDEPENDENCE}
-      The archive contains the same numbers published here.</p>
+      <a href="${BOARD_REPORT_DOC_URL}">generate them with the open-source command</a>.
+      Program report bundles are closed. ${BUNDLE_INDEPENDENCE}</p>
     </section>`;
 }
 

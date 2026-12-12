@@ -33,7 +33,6 @@ from scorecard_pipeline.invoice_docs import (
     sync_invoice_docs,
     unfilled_markers,
 )
-from scorecard_pipeline.site_shell import MEASURED_STATIC_PAGES, STATIC_NAV_PAGES
 
 # The real repo, not the per-test tmp SCORECARD_ROOT.
 _REPO = Path(__file__).resolve().parents[2]
@@ -159,54 +158,6 @@ def test_the_page_and_script_carry_no_price_and_the_generator_formats_from_the_p
         text = path.read_text()
         for amount in _amounts():
             assert amount not in text, f"{path.name}: literal price {amount}"
-
-
-def test_the_page_is_a_registered_hand_authored_page() -> None:
-    assert "invoice/index.html" in STATIC_NAV_PAGES
-    assert "invoice/index.html" in MEASURED_STATIC_PAGES
-    render_site = (_REPO / "pipeline" / "src" / "scorecard_pipeline" / "render_site.py").read_text()
-    assert 'f"{BASE_URL}/invoice/"' in render_site, "the page is not in the sitemap list"
-    assert "/invoice/" in (_REPO / ".pa11yci.json").read_text(), "the axe gate never opens it"
-    assert "invoice/index.html" in (_REPO / "site-budgets.json").read_text()
-
-
-def test_the_page_is_reachable_from_the_bundle_page_and_the_support_page() -> None:
-    for rel in ("bundle/index.html", "support/index.html"):
-        head = (_REPO / "web" / rel).read_text().partition('<footer class="site-footer">')[0]
-        assert 'href="/invoice/"' in head, rel
-
-
-def test_every_price_slot_and_choice_names_a_quotable_product() -> None:
-    page = _PAGE.read_text()
-    slots = set(re.findall(r'data-price-for="([a-z0-9_]+)"', page))
-    choices = set(re.findall(r'name="buy" type="checkbox" value="([a-z0-9_]+)"', page))
-    assert slots == set(QUOTE_PRODUCTS)
-    assert choices == set(QUOTE_PRODUCTS) | {"other"}
-    for key in slots:
-        assert key in _plan()["products"]
-
-
-def test_the_form_goes_nowhere_but_the_readers_mail_program() -> None:
-    page = _PAGE.read_text()
-    form = re.search(r"<form\b[^>]*>", page)
-    assert form is not None
-    assert "action=" not in form.group(0) and "method=" not in form.group(0)
-    assert "ph-no-capture" in form.group(0)
-    script = _SCRIPT.read_text()
-    assert script.count("fetch(") == 1 and 'fetch("/bundle/plan.json"' in script
-    for forbidden in ("sendBeacon", "XMLHttpRequest", "WebSocket", "localStorage", "cookie"):
-        assert forbidden not in script, forbidden
-    # The one mail address on the page is the one /support/ already publishes.
-    addresses = set(re.findall(r"mailto:([^?\"]+)", page))
-    support = (_REPO / "web" / "support" / "index.html").read_text()
-    assert len(addresses) == 1 and f"mailto:{next(iter(addresses))}" in support
-
-
-def test_the_page_asks_for_no_card_bank_or_tax_details() -> None:
-    page = _PAGE.read_text().lower()
-    assert "do not put card numbers, bank details, or tax identifiers" in page
-    for field in ('name="card', 'name="account', 'name="tax', 'name="ssn', 'name="ein'):
-        assert field not in page
 
 
 def test_the_page_and_quote_follow_the_writing_rules() -> None:

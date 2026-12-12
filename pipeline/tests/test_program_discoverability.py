@@ -333,44 +333,6 @@ def test_every_rollup_url_in_the_sitemap_carries_a_lastmod() -> None:
 # --- /bundle/ names the entities it points at -----------------------------
 
 
-def test_bundle_jsonld_stubs_match_the_home_page_nodes() -> None:
-    """Every field /bundle/ repeats from a home-page node still equals it.
-
-    ``/bundle/``'s Service node points at the site Organization and at the free
-    single-agency scorecard by ``@id``. Both are defined in full on the home
-    page, and cross-document ``@id`` merging is not something to count on, so
-    each reference also carries that node's ``@type``, ``name`` and ``url`` --
-    enough for a crawler reading only ``/bundle/`` to know who the provider is.
-
-    Repeating three fields is repeating three fields, so this asserts they have
-    not drifted: the home page stays the definition, and renaming the
-    organization there fails here instead of leaving two names in the graph.
-    """
-    web = _REPO / "web"
-    definitions = dict(_page_identified_nodes((web / "index.html").read_text()))
-    assert definitions, "the home page defines no identified JSON-LD nodes"
-
-    stubs = [
-        (identifier, node)
-        for identifier, node in _page_identified_nodes((web / "bundle" / "index.html").read_text())
-        if identifier in definitions and node is not definitions[identifier]
-    ]
-    assert len(stubs) >= 2, (
-        f"/bundle/ names only {len(stubs)} home-page entities inline; a crawler "
-        "reading that page alone gets a provider with no name"
-    )
-
-    for identifier, stub in stubs:
-        definition = definitions[identifier]
-        for key, value in stub.items():
-            if key == "@id":
-                continue
-            assert definition.get(key) == value, (
-                f"/bundle/ says {key}={value!r} for {identifier}, but the home "
-                f"page defines {key}={definition.get(key)!r}"
-            )
-
-
 # --- and the deploy gate is configured to notice --------------------------
 
 
@@ -390,7 +352,6 @@ def test_the_structural_seo_gate_requires_the_structured_data_these_pages_publis
     required = config["required_json_ld_types"]
     for pattern, types in (
         ("/agency/*/", {"Dataset"}),
-        ("/bundle/", {"Service", "Product"}),
         ("/program/", {"CollectionPage"}),
         ("/program/*/", {"CollectionPage", "Dataset"}),
     ):

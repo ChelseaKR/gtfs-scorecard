@@ -1154,12 +1154,6 @@ _TOOLS = [
         "No account",
     ),
     (
-        "/bundle/",
-        "Board reports for a whole program",
-        "Every agency a program supports, as one archive of those same board reports, branded with the program's name and logo; the single-agency report above stays free.",
-        "Paid",
-    ),
-    (
         "/procurement/",
         "For agencies: procurement",
         "Contract and acceptance-test language for holding a GTFS vendor to the same bar.",

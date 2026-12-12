@@ -7,6 +7,10 @@ the money rules it lives under are the sustainability plan's
 next section). This page is the runbook: the pieces, the prices, the day-90
 stop rule, and the exact sequence that opens the tier.
 
+> **Closed 2026-12-07 ([ADR 0086](decisions/0086-close-the-program-report-bundle.md)).**
+> The bundle, the refresh, and the invoice path are no longer offered. This file
+> stays as the record of how the offer worked and is how it would be reopened.
+
 ## What it is
 
 A state program, a technical-assistance center, a feed vendor, or a
