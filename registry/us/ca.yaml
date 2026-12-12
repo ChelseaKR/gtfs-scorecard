@@ -289,12 +289,13 @@ agencies:
       service_alerts: http://gtfs.bigbluebus.com/alerts.bin
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
+  # Mobility Database mdb-236 is deprecated and redirects to mdb-3690; the feed URL follows it (ADR 0069).
   - id: blossom-express
     name: Blossom Express
     subdivision_code: US-CA
     subdivision_name: California
-    static_gtfs_url: https://data.trilliumtransit.com/gtfs/blossomexpress-ca-us/blossomexpress-ca-us.zip
-    mdb_id: 236
+    static_gtfs_url: https://gtfs.remix.com/cityofripon.zip
+    mdb_id: 3690
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
   - id: blue-gold-fleet
@@ -484,13 +485,14 @@ agencies:
       vehicle_positions: https://s3.amazonaws.com/etatransit.gtfs/tracer.etaspot.net/position_updates.pb
       service_alerts: https://s3.amazonaws.com/etatransit.gtfs/tracer.etaspot.net/alerts.pb
 
+  # Mobility Database mdb-877 is deprecated and redirects to mdb-3099; the feed URL follows it (ADR 0069).
   - id: city-of-tracy-tracer
     name: City of Tracy (TRACER)
     organization_id: city-of-tracy
     subdivision_code: US-CA
     subdivision_name: California
-    static_gtfs_url: https://data.trilliumtransit.com/gtfs/tracy-ca-us/tracy-ca-us.zip
-    mdb_id: 877
+    static_gtfs_url: https://s3.amazonaws.com/etatransit.gtfs/tracer.etaspot.net/gtfs.zip
+    mdb_id: 3099
     license_note: No stated data license in the Mobility Database; verify before publishing.
     rt_urls:
       trip_updates: https://s3.amazonaws.com/etatransit.gtfs/tracer.etaspot.net/trip_updates.pb
@@ -821,12 +823,13 @@ agencies:
       service_alerts: https://emerygoround.tripshot.com/v1/gtfs/realtime/feed/egr?types=Alert
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
+  # Mobility Database mdb-65 is deprecated and redirects to mdb-3714; the feed URL follows it (ADR 0069).
   - id: etrans
     name: eTrans
     subdivision_code: US-CA
     subdivision_name: California
-    static_gtfs_url: https://data.trilliumtransit.com/gtfs/escalon-ca-us/escalon-ca-us.zip
-    mdb_id: 65
+    static_gtfs_url: https://gtfs.remix.com/escalon_ca.zip
+    mdb_id: 3714
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
   - id: fast-transit
@@ -1394,13 +1397,14 @@ agencies:
       service_alerts: https://thebuslive.com/gtfs-rt/alerts
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
+  # Mobility Database mdb-3117 is deprecated and redirects to mdb-3726; the feed URL follows it (ADR 0069).
   - id: merced-county-transit-the-bus-3117
     name: Merced County Transit (The Bus)
     organization_id: transit-joint-powers-authority-for-merced-county
     subdivision_code: US-CA
     subdivision_name: California
-    static_gtfs_url: https://thebuslive.com/gtfs
-    mdb_id: 3117
+    static_gtfs_url: https://gtfs.remix.com/the_bus_merced_ca_us.zip
+    mdb_id: 3726
     license_note: No stated data license in the Mobility Database; verify before publishing.
     rt_urls:
       trip_updates: https://thebuslive.com/gtfs-rt/tripupdates
