@@ -47,6 +47,8 @@ two must never be added or compared as though they were the same thing.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 from collections import Counter, defaultdict
@@ -763,3 +765,213 @@ def rebase_snapshot(
 
 def _is_count(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+# --- Per-state reporter worklists -------------------------------------------
+#
+# The national section says how many reporters sit in each match tier. A state
+# program asks the same question about its own list: of the reporters in this
+# state, which already match a feed someone can read, and which are only known
+# through the link the agency reported to FTA. The committed CSV holds one row
+# per reporter with its tier, so the state view is a regrouping of evidence that
+# is already published, never a new measurement.
+
+#: The row-level snapshot beside the counts file.
+ROWS_NAME = "reporter-coverage-ry2024.csv"
+
+#: USPS abbreviation -> the state name the site's state pages are keyed by. The
+#: four smaller territories on FTA's roster (AS, GU, MP, VI) have no state page
+#: and are deliberately absent.
+US_STATE_NAMES = {
+    "AL": "Alabama",
+    "AK": "Alaska",
+    "AZ": "Arizona",
+    "AR": "Arkansas",
+    "CA": "California",
+    "CO": "Colorado",
+    "CT": "Connecticut",
+    "DE": "Delaware",
+    "DC": "District of Columbia",
+    "FL": "Florida",
+    "GA": "Georgia",
+    "HI": "Hawaii",
+    "ID": "Idaho",
+    "IL": "Illinois",
+    "IN": "Indiana",
+    "IA": "Iowa",
+    "KS": "Kansas",
+    "KY": "Kentucky",
+    "LA": "Louisiana",
+    "ME": "Maine",
+    "MD": "Maryland",
+    "MA": "Massachusetts",
+    "MI": "Michigan",
+    "MN": "Minnesota",
+    "MS": "Mississippi",
+    "MO": "Missouri",
+    "MT": "Montana",
+    "NE": "Nebraska",
+    "NV": "Nevada",
+    "NH": "New Hampshire",
+    "NJ": "New Jersey",
+    "NM": "New Mexico",
+    "NY": "New York",
+    "NC": "North Carolina",
+    "ND": "North Dakota",
+    "OH": "Ohio",
+    "OK": "Oklahoma",
+    "OR": "Oregon",
+    "PA": "Pennsylvania",
+    "PR": "Puerto Rico",
+    "RI": "Rhode Island",
+    "SC": "South Carolina",
+    "SD": "South Dakota",
+    "TN": "Tennessee",
+    "TX": "Texas",
+    "UT": "Utah",
+    "VT": "Vermont",
+    "VA": "Virginia",
+    "WA": "Washington",
+    "WV": "West Virginia",
+    "WI": "Wisconsin",
+    "WY": "Wyoming",
+}
+
+#: Reader-facing status keys, in the order a state table lists them.
+REPORTER_STATUS_ORDER = ("tracked", "elsewhere", "fta_link", "review", "none")
+#: Plain-language label per status. "Has no feed" is never one of them.
+REPORTER_STATUS_LABELS = {
+    "tracked": "Matched to a feed this site tracks",
+    "elsewhere": "Feed found in another open catalog",
+    "fta_link": "GTFS link reported to FTA, not matched to a catalog",
+    "review": "Name overlap only, needs a human",
+    "none": "No GTFS link reported and no candidate in the catalogs read",
+}
+#: Reporter types in the order the state table's columns use.
+REPORTER_TYPE_ORDER = ("Full Reporter", "Reduced Reporter", "Rural Reporter")
+#: The types the shapes.txt requirement first reaches in Report Year 2026.
+RY2026_REPORTER_TYPES = frozenset({"Reduced Reporter", "Rural Reporter"})
+
+
+def reporter_status(tier: str) -> str:
+    """The reader-facing status a match tier belongs to."""
+    if tier in TRACKED_BY_US_TIERS:
+        return "tracked"
+    if tier in CATALOG_TIERS:
+        return "elsewhere"
+    if tier == WEBLINK_TIER:
+        return "fta_link"
+    if tier == "weak_shared_token":
+        return "review"
+    return "none"
+
+
+@dataclass(frozen=True)
+class StateReporter:
+    """One NTD reporter on a state's worklist, with the tier the join gave it."""
+
+    ntd_id: str
+    name: str
+    doing_business_as: str
+    reporter_type: str
+    tier: str
+
+    @property
+    def status(self) -> str:
+        return reporter_status(self.tier)
+
+
+def rows_path() -> Path:
+    """The committed row-level snapshot's path under the repository root."""
+    return snapshot_path().with_name(ROWS_NAME)
+
+
+def state_reporters(
+    rows: Path | None = None, snapshot: Path | None = None
+) -> dict[str, list[StateReporter]] | None:
+    """Reporters grouped by state name, or None when the rows cannot be trusted.
+
+    Fails closed in the same way the national counts do. The rows are published
+    only when the counts file passes its own checks and the rows reproduce it
+    exactly: the same number of reporters, in the same tiers. A rows file that
+    drifted from the counts would put one denominator on /ntd/ and another on a
+    state page, and neither reader could tell which was real.
+
+    A row whose state is not a known abbreviation is left out of every state
+    rather than grouped under a guessed one.
+    """
+    coverage = published_reporter_coverage(snapshot)
+    if coverage is None:
+        return None
+    source = rows if rows is not None else rows_path()
+    try:
+        with source.open(encoding="utf-8", newline="") as handle:
+            raw = list(csv.DictReader(handle))
+    except (OSError, csv.Error, UnicodeDecodeError):
+        return None
+    tiers = Counter(str(row.get("match_tier") or "") for row in raw)
+    expected = {tier: count for tier, count in coverage["by_tier"].items() if count}
+    if len(raw) != coverage["obligated_reporters"] or dict(tiers) != expected:
+        return None
+
+    grouped: dict[str, list[StateReporter]] = defaultdict(list)
+    for row in raw:
+        state = US_STATE_NAMES.get(str(row.get("state") or "").strip().upper())
+        if state is None:
+            continue
+        grouped[state].append(
+            StateReporter(
+                ntd_id=str(row.get("ntd_id") or "").strip(),
+                name=str(row.get("agency_name") or "").strip(),
+                doing_business_as=str(row.get("doing_business_as") or "").strip(),
+                reporter_type=str(row.get("reporter_type") or "").strip(),
+                tier=str(row.get("match_tier") or ""),
+            )
+        )
+    return {
+        state: sorted(reporters, key=lambda r: (r.name.lower(), r.ntd_id))
+        for state, reporters in sorted(grouped.items())
+    }
+
+
+def state_reporter_counts(reporters: list[StateReporter]) -> dict[str, dict[str, int]]:
+    """Status -> reporter type -> count, with every status and type present."""
+    counts = {status: dict.fromkeys(REPORTER_TYPE_ORDER, 0) for status in REPORTER_STATUS_ORDER}
+    for reporter in reporters:
+        by_type = counts[reporter.status]
+        if reporter.reporter_type in by_type:
+            by_type[reporter.reporter_type] += 1
+    return counts
+
+
+def state_reporter_csv(reporters: list[StateReporter], *, report_year: str) -> str:
+    """The state worklist as CSV: one row per reporter and its match status.
+
+    The status column carries the same plain-language label the page prints, so
+    a program reading the file offline sees "no candidate in the catalogs read"
+    and not a bare tier code that could be taken for a finding.
+    """
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(
+        [
+            "ntd_id",
+            "agency_name",
+            "doing_business_as",
+            "reporter_type",
+            "match_status",
+            "report_year",
+        ]
+    )
+    for reporter in reporters:
+        writer.writerow(
+            [
+                reporter.ntd_id,
+                reporter.name,
+                reporter.doing_business_as,
+                reporter.reporter_type,
+                REPORTER_STATUS_LABELS[reporter.status],
+                report_year,
+            ]
+        )
+    return buffer.getvalue()

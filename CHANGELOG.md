@@ -27,6 +27,25 @@ the declared public surface).
 
 ## [Unreleased]
 
+### Added
+
+- **State NTD pages list the state's reporters by match status.** Each
+  `/ntd/states/<state>/` page gains an "NTD reporters in <state>" table: the
+  reporters on FTA's roster for the state, by reporter type, split into those
+  matched to a tracked feed, found in another catalog, known only through the
+  link reported to FTA, matched on name overlap alone, and not placed. The page
+  prints counts only. A `reporters.csv` beside it carries one row per reporter
+  with the same plain-language status, for a state program checking its own
+  list. The rows publish only when they reproduce the committed counts file
+  exactly, so a state page and `/ntd/` cannot show different denominators.
+- `scorecard_pipeline.rt_coverage_history` and
+  `scripts/rt_coverage_history.py` read a feed's sampled trip coverage back
+  from its dated artifacts. Read-only, not wired into the site or any score.
+  The first use is written up in
+  `docs/findings/2026-12-11-sampled-trip-coverage-over-time.md`.
+- `docs/vendor-and-support-program-guide.md` lists the shipped surfaces a feed
+  vendor or support program uses, in one place.
+
 ### Changed
 
 - The Action examples in `README.md` and `docs/ci-action.md` pin `@v1.6.1`,
