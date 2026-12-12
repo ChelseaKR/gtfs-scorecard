@@ -148,6 +148,10 @@ class Config:
     sitemap_optional_path_patterns: tuple[str, ...] = ()
 
 
+#: How many findings a failed run names in its log; the report holds them all.
+LOGGED_FINDINGS = 25
+
+
 @dataclass(frozen=True, order=True)
 class Finding:
     """One stable report finding."""
@@ -2555,6 +2559,13 @@ def main() -> int:
         return 2
     if findings:
         print(f"Structural SEO checks failed ({len(findings)} findings).")
+        # The report is a run artifact, and a failed deploy is read from its
+        # log first. Name the findings here so the cause is on the page that
+        # says the deploy stopped, capped so a broken build cannot flood it.
+        for finding in findings[:LOGGED_FINDINGS]:
+            print(f"  {finding.code}  {finding.path}: {finding.message}")
+        if len(findings) > LOGGED_FINDINGS:
+            print(f"  ... and {len(findings) - LOGGED_FINDINGS} more in the report.")
         return 1
     print(f"Structural SEO checks passed ({stats['html_files']} HTML files).")
     return 0
