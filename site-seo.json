@@ -11,9 +11,11 @@
     "/404.html",
     "/agency/*/board/",
     "/agency/*/brief/",
+    "/bundle/",
     "/bundle/sample/",
     "/bundle/setup/",
-    "/data/history/setup/"
+    "/data/history/setup/",
+    "/invoice/"
   ],
   "conditional_noindex_path_patterns": [
     "/agency/*/fixes/"
@@ -44,10 +46,6 @@
   "required_json_ld_types": {
     "/agency/*/": [
       "Dataset"
-    ],
-    "/bundle/": [
-      "Service",
-      "Product"
     ],
     "/data/history/": [
       "Service",

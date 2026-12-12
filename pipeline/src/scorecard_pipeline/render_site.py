@@ -96,7 +96,17 @@ from .ntd_coverage import (
 from .ntd_coverage import (
     RANGE_CAVEAT as NTD_RANGE_CAVEAT,
 )
-from .ntd_coverage import published_reporter_coverage
+from .ntd_coverage import (
+    REPORTER_STATUS_LABELS,
+    REPORTER_STATUS_ORDER,
+    REPORTER_TYPE_ORDER,
+    RY2026_REPORTER_TYPES,
+    StateReporter,
+    published_reporter_coverage,
+    state_reporter_counts,
+    state_reporter_csv,
+    state_reporters,
+)
 from .pages_tools import (
     _render_check_page,
     _render_compare_page,
@@ -7082,8 +7092,7 @@ def _render_program_index(rollups: list[dict[str, Any]]) -> str:
         "feed scorecards, grouped by state, country, or named cohort."
     )
     pointer = _bundle_pointer(
-        "Supporting a whole program rather than one agency is what these pages are for.",
-        "order those board reports as one branded archive",
+        "Supporting a whole program rather than one agency is what these pages are for."
     )
     body = f"""    {_breadcrumb([("Home", "/"), ("Program rollups", None)])}
     <a class="backlink" href="/agencies/">&larr; All agencies</a>
@@ -7546,28 +7555,27 @@ _BUNDLE_INDEPENDENCE = (
 )
 
 # The other half of that promise: what stays free however much anyone spends.
+_BOARD_REPORT_DOC_URL = "https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/board-report.md"
+
 _BUNDLE_FREE_NOTE = (
     "Scoring is free for every agency, and each agency keeps a free, printable board "
     "one-pager on its own page."
 )
 
 
-def _bundle_pointer(lead: str, anchor: str) -> str:
-    """One paragraph pointing a program-audience page at the paid bundle.
+def _bundle_pointer(lead: str) -> str:
+    """One paragraph for a program-audience page: the board reports are free.
 
-    Placement rule, same as ``_ROLLUP_BUNDLE_SECTION`` below: this belongs on a
-    page about a group of feeds, or about setting a standard for one, and never
-    beside a single agency's grade. (A program rollup page carries the fuller
-    panel, ``_program_offer_section``; ADR 0064.) ``lead`` says why the reader
-    of that page
-    would want it and ``anchor`` is the link text, varied per page so the site
-    does not repeat one sentence at every turn. Both are authored markup, not
-    data, and the price stays on /bundle/ where plan.json owns it.
+    Program report bundles are closed (ADR 0086), so this no longer points at a
+    purchase. It says what a program can do instead: take each agency's free
+    board one-pager, or generate the same file for every agency with the
+    open-source command. ``lead`` says why the reader of that page would want
+    it. Authored markup, not data, and no price appears here.
     """
     return (
-        f'<p class="fineprint">{lead} A program can '
-        f'<a href="/bundle/">{anchor}</a>, with prices on that page. '
-        f"{_BUNDLE_FREE_NOTE} {_BUNDLE_INDEPENDENCE}</p>"
+        f'<p class="fineprint">{lead} {_BUNDLE_FREE_NOTE} A program can also '
+        f'<a href="{_BOARD_REPORT_DOC_URL}">generate the board report for every agency it '
+        f"supports</a> with the open-source command. {_BUNDLE_INDEPENDENCE}</p>"
     )
 
 
@@ -7585,9 +7593,9 @@ _ROLLUP_BUNDLE_SECTION = (
     '<h2 class="section-title" id="bundle-h">Board reports for this group</h2>'
     "<p>Every agency listed above has a free, printable board one-pager on its own page, and "
     "always will. A program that needs all of them at once can "
-    '<a href="/bundle/">buy them as one archive</a>, branded with its own name and logo and '
-    "refreshed monthly if it wants. Prices are on that page. "
-    f"{_BUNDLE_INDEPENDENCE} The archive contains the same numbers published here.</p>"
+    f'<a href="{_BOARD_REPORT_DOC_URL}">generate them with the open-source command</a>. '
+    "Program report bundles are closed. "
+    f"{_BUNDLE_INDEPENDENCE}</p>"
     "</section>"
 )
 
@@ -9719,11 +9727,10 @@ def _render_pulse_page(
     )
     # This page reads the corpus rather than one feed, so the reader is usually
     # someone who supports a set of agencies. Send them to the free per-program
-    # view first, and name the paid archive after it.
+    # view first, and name the free board reports after it.
     program_pointer = _bundle_pointer(
         "Following a group of agencies rather than one? The "
-        '<a href="/program/all/">program rollups</a> group these same numbers by program.',
-        "collect that group's board reports into one archive",
+        '<a href="/program/all/">program rollups</a> group these same numbers by program.'
     )
     body = f"""    {_breadcrumb([("Home", "/"), ("Coverage overview", None)])}
     <a class="backlink" href="/">&larr; Home</a>
@@ -11773,7 +11780,64 @@ def _state_shapes_cell(row: StateFeedRow) -> str:
     return label
 
 
-def _render_ntd_state_page(state: str, rows: list[StateFeedRow]) -> str:
+def _state_reporters_section(
+    state: str, reporters: list[StateReporter] | None, coverage: dict[str, Any] | None
+) -> str:
+    """The state's NTD reporters by match status, in reporter units.
+
+    The feed table above lists what this site tracks. A state program asks the
+    other question: of the reporters on FTA's roster for this state, how many
+    already match a feed someone can read. This regroups the committed national
+    snapshot by state and adds no measurement of its own.
+
+    The page prints counts only. Reporter names are in the CSV the section links,
+    labeled with the same plain-language status, so a name never sits in the
+    page beside a row that could be read as a finding. Nothing renders when the
+    snapshot did not reconcile or the state has no reporters in it.
+    """
+    if not reporters or not coverage:
+        return ""
+    counts = state_reporter_counts(reporters)
+    fta_read = bool(coverage.get("fta_links_read"))
+    statuses = [s for s in REPORTER_STATUS_ORDER if fta_read or s != "fta_link"]
+    total = len(reporters)
+    tracked = sum(counts["tracked"].values())
+    joining = sum(1 for r in reporters if r.reporter_type in RY2026_REPORTER_TYPES)
+    head = "".join(f"<th>{esc(t.removesuffix(' Reporter'))}</th>" for t in REPORTER_TYPE_ORDER)
+    body = "".join(
+        f"<tr><td>{esc(REPORTER_STATUS_LABELS[status])}</td>"
+        + "".join(f"<td>{esc(counts[status][t])}</td>" for t in REPORTER_TYPE_ORDER)
+        + f"<td>{esc(sum(counts[status].values()))}</td></tr>"
+        for status in statuses
+    )
+    fta_note = f" {NTD_FTA_LINK_CAVEAT}" if fta_read else ""
+    return f"""<section class="feed-details" id="reporters">
+    <h2 class="section-title">NTD reporters in {esc(state)}</h2>
+    <p>FTA's Report Year {esc(coverage["report_year"])} roster lists
+    <strong>{esc(total)} {esc(state)} {"reporter" if total == 1 else "reporters"}</strong>
+    with fixed-route service. {esc(tracked)} of them {"matches" if tracked == 1 else "match"}
+    a feed this site tracks. Reduced and Rural Reporters, the group the shapes.txt
+    requirement reaches in Report Year 2026, make up {esc(joining)} of the {esc(total)}.</p>
+    <table class="leaderboard"><thead><tr><th>Reporters</th>{head}<th>All</th></tr></thead>
+    <tbody>{body}</tbody></table>
+    <p>For a state program checking its own list:
+    <a href="reporters.csv" download>download the {esc(state)} reporter worklist (CSV)</a>.
+    It has one row per reporter with the status shown above.</p>
+    <p class="fineprint">These are counts of NTD reporters, a different unit from the
+    tracked feeds listed above: one operator can publish several feed records, and a
+    regional feed can carry many operators. The two are never added.
+    {NTD_ABSENCE_CAVEAT}, and the fix may belong to FTA's own crosswalk or to a catalog
+    rather than to the agency. A name-based match can miss an agency whose legal name
+    and public name differ.{fta_note} Retrieved {esc(coverage["retrieved_utc"][:10])};
+    sources and terms are in <code>data/ntd/PROVENANCE.md</code>.</p></section>"""
+
+
+def _render_ntd_state_page(
+    state: str,
+    rows: list[StateFeedRow],
+    reporters: list[StateReporter] | None = None,
+    coverage: dict[str, Any] | None = None,
+) -> str:
     """One state's Report Year 2026 view (/ntd/states/<slug>/): which tracked feeds
     in the state carry shapes.txt for every trip and provide agency_id, as a
     worklist for the manager asking about one feed and the state program asking
@@ -11852,6 +11916,8 @@ def _render_ntd_state_page(state: str, rows: list[StateFeedRow]) -> str:
     feed's most recent scoring run. Absence from this list means a feed is not tracked here, not that it
     is out of compliance.</p></section>
 
+    {_state_reporters_section(state, reporters, coverage)}
+
     <section class="feed-details"><h2 class="section-title">If your feed is on the list</h2>
     <p>Ask whoever builds your GTFS export for shapes.txt with trips.shape_id set to
     match, republish, and the next completed scoring run re-checks the feed.{shape_guides}</p>
@@ -11907,11 +11973,21 @@ def _write_ntd_state_pages(
     manager asking about one feed and the state program asking about all of them.
     Returns state name -> site path for the hub tables to link."""
     links: dict[str, str] = {}
+    # Reporter-side rows, regrouped by state. Both are None together when the
+    # committed snapshot does not reconcile, and the section then renders nowhere.
+    coverage = published_reporter_coverage()
+    by_state = state_reporters() if coverage is not None else None
     for state, rows in ntd_state_pages(artifacts).items():
         links[state] = f"/ntd/states/{state_slug(state)}/"
+        reporters = (by_state or {}).get(state)
+        if reporters and coverage:
+            write(
+                f"ntd/states/{state_slug(state)}/reporters.csv",
+                state_reporter_csv(reporters, report_year=coverage["report_year"]),
+            )
         write(
             f"ntd/states/{state_slug(state)}/index.html",
-            _render_ntd_state_page(state, rows),
+            _render_ntd_state_page(state, rows, reporters, coverage),
             f"{BASE_URL}{links[state]}",
             # The newest scoring run among the feeds the page lists.
             lastmod=newest_data_date(r.snapshot_date for r in rows),
@@ -13008,8 +13084,7 @@ def _render_procurement() -> str:
     # hire, which is the bundle's audience rather than a single agency's.
     program_pointer = _bundle_pointer(
         "Setting this bar for more than one agency, as a state program, a "
-        "technical-assistance center, or a consultancy?",
-        "order every agency's board report as one archive",
+        "technical-assistance center, or a consultancy?"
     )
     clause = (
         "The vendor shall deliver a GTFS Schedule feed that produces zero errors from the "
@@ -14174,8 +14249,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         f"{BASE_URL}/",
         f"{BASE_URL}/about/",
         f"{BASE_URL}/support/",
-        f"{BASE_URL}/bundle/",
-        f"{BASE_URL}/invoice/",
         f"{BASE_URL}/fetcher/",
         f"{BASE_URL}/data/",
         f"{BASE_URL}/data/history/",

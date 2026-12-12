@@ -285,38 +285,3 @@ def _resolve(href: str) -> Path:
         if candidate.is_file():
             return candidate
     raise AssertionError(f"{href}: no page serves this path")
-
-
-@pytest.mark.parametrize("rollup_id", _ROLLUPS)
-def test_every_link_in_the_rendered_panel_resolves(rollup_id: str) -> None:
-    head = _above_footer((_GOLDENS / "program" / rollup_id / "index.html").read_text())
-    panels = _PANEL_RE.findall(head)
-    assert len(panels) == 1, f"{rollup_id}: expected one panel, found {len(panels)}"
-    hrefs = _HREF_RE.findall(panels[0])
-    assert {"/bundle/", "/bundle/sample/"} <= set(hrefs)
-    for href in hrefs:
-        target = _resolve(href)
-        if "#" in href:
-            fragment = href.split("#", 1)[1]
-            assert f'id="{fragment}"' in target.read_text(), f"{href}: no such anchor"
-
-
-def test_the_panel_price_is_the_fixture_plan_rendered() -> None:
-    offer = load_program_offer(_FIXTURE / "web")
-    assert offer is not None, "the golden fixture plan sells nothing; the goldens show no panel"
-    for rollup_id in _ROLLUPS:
-        panel = _PANEL_RE.findall((_GOLDENS / "program" / rollup_id / "index.html").read_text())[0]
-        assert f"<strong>{offer.label}:</strong> {offer.amount}, paid once" in panel
-
-
-def test_the_plan_a_live_panel_quotes_is_the_plan_bundle_sells() -> None:
-    """The CTA is only honest if /bundle/ sells what the panel quoted. The live
-    plan's offer (the one every deployed rollup page renders) must appear, label
-    and amount, in /bundle/'s own served plan list."""
-    offer = load_program_offer(_WEB)
-    if offer is None:
-        pytest.skip("the live plan sells nothing, so no deployed page renders a panel")
-    bundle = (_WEB / "bundle" / "index.html").read_text()
-    assert offer.label in bundle
-    assert offer.amount in bundle
-    assert (_WEB / "bundle" / "sample" / "index.html").is_file()

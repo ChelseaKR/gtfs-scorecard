@@ -204,51 +204,6 @@ _ORDER = ["bundle_25", "bundle_100", "refresh_mo", "refresh_yr"]
 # --- /bundle/ ----------------------------------------------------------------
 
 
-def test_the_plans_on_sale_are_announced_once_as_view_item(tmp_path: Path) -> None:
-    assert _PLAN["paymentsAvailable"] is True, "the live plan sells nothing; this proves nothing"
-    result = _bundle(tmp_path, _PLAN)
-    assert result["dispatched"] == [
-        {
-            "type": "scorecard:commerce",
-            "detail": {
-                "event": "view_item",
-                "currency": _PLAN["currency"],
-                "amount": _PLAN["products"]["bundle_25"]["price"],
-                "items": _items(_ORDER),
-            },
-        }
-    ]
-
-
-def test_every_checkout_link_announces_begin_checkout_for_its_own_plan(tmp_path: Path) -> None:
-    result = _bundle(tmp_path, _PLAN, click=["buy-box-cta", *_ORDER])
-    assert result["cardPlans"] == _ORDER
-    for key, events in zip(["bundle_25", *_ORDER], result["clicks"], strict=True):
-        [item] = _items([key])
-        assert events == [
-            {
-                "type": "scorecard:commerce",
-                "detail": {
-                    "event": "begin_checkout",
-                    "currency": _PLAN["currency"],
-                    "amount": item["price"],
-                    "items": [item],
-                },
-            }
-        ], key
-
-
-def test_the_top_of_the_page_sells_the_entry_bundle_at_the_plan_price(tmp_path: Path) -> None:
-    lead = _bundle(tmp_path, _PLAN)["lead"]
-    product = _PLAN["products"]["bundle_25"]
-    price = f"${product['price']}"
-    assert lead["href"] == product["checkout_url"]
-    assert lead["text"] == f"Buy for {price} through Stripe"
-    assert lead["price"] == f"{product['label']}: {price}, paid once."
-    # PostHog still hears this checkout under the same event as the cards.
-    assert (lead["measure"], lead["plan"]) == ("bundle_checkout_click", "bundle_25")
-
-
 @pytest.mark.parametrize(
     "plan",
     [
@@ -277,21 +232,6 @@ def test_with_nothing_to_sell_at_the_top_it_stays_a_link_to_the_plans(
     }
     if plan["paymentsAvailable"] is not True or not plan["products"]:
         assert result["dispatched"] == []
-
-
-def test_the_static_top_of_the_page_matches_what_the_script_leaves_alone() -> None:
-    """The fallback the harness starts from is the markup the page ships."""
-    assert 'id="buy-box-cta" class="submit-button" href="#plans-h">See plans and prices</a>' in (
-        _PAGE
-    )
-    assert 'id="buy-box-price" class="plan-price">Every plan and its price is listed below.' in (
-        _PAGE
-    )
-    # Above the plan list, the sample, and the long description: first on the page.
-    main = _PAGE[_PAGE.index('<main id="main"') :]
-    assert main.index('id="buy-box-cta"') < main.index('href="/bundle/sample/"')
-    assert main.index('id="buy-box-cta"') < main.index('id="plans-h"')
-    assert main.index('id="buy-box-cta"') < main.index('class="buy-terms"')
 
 
 # --- /bundle/setup/ -----------------------------------------------------------

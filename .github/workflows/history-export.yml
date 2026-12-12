@@ -46,6 +46,7 @@ jobs:
     timeout-minutes: 120
     outputs:
       month: ${{ steps.write.outputs.month }}
+      sample: ${{ steps.sample.outcome }}
     permissions:
       contents: read
       id-token: write # read the artifact tree and write the export through AWS OIDC
@@ -250,13 +251,106 @@ jobs:
           done
           echo "wrote history/${month}/tables/ (five files) for the marketplace revision" >> "$GITHUB_STEP_SUMMARY"
 
-      # No upload-artifact step, on purpose: a run artifact of a public
-      # repository is published, and this zip is the paid deliverable.
+      # The free sample /data/history/ links (docs/history-tables.md): every row
+      # of both tables for the few records history_sample.RECORDS names, cut
+      # from this month's build so the sample moves with the product. It runs
+      # after the paid object is written and may fail without failing the
+      # month: a named record with no rows is a sample problem, not a reason
+      # to tell a buyer no build exists. Nothing in this job writes to the
+      # repository; the `sample` job below opens the pull request.
+      - name: Cut the public sample from this build
+        id: sample
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf ../sample-out
+          # shellcheck disable=SC2046 # the ids are space-separated slugs
+          uv run python scripts/build_marketplace_sample.py --tables ../history-out \
+            --out ../sample-out $(uv run python -m scorecard_pipeline.history_sample --ids)
+          cp ../history-out/DATA-DICTIONARY.md ../sample-out/
+
+      # The one run artifact this workflow makes. A run artifact of a public
+      # repository is published, which is why the tables and the zip never
+      # become one. This directory holds the three files the site already
+      # links, and nothing else.
+      - name: Hand the public sample to the pull-request job
+        if: ${{ steps.sample.outcome == 'success' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: history-sample
+          path: sample-out/
+          if-no-files-found: error
+          retention-days: 7
       - name: Say that the month was not built
         if: ${{ failure() }}
         shell: bash
         run: |
           echo "::error::This month's history export did not complete. A buyer who checks out before the next successful run is told no build exists and their checkout is left unused; re-run this workflow on main."
+
+  # The monthly sample refresh. Replaces the committed sample with the one the
+  # export job cut, regenerates the counts and dates the page states from the
+  # new files, runs the test that holds the two together, and opens a pull
+  # request. It never edits main directly, and it holds no AWS credential: its
+  # only input is the public sample.
+  sample:
+    needs: export
+    if: ${{ needs.export.outputs.sample == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # commit the refreshed sample on a branch
+      pull-requests: write # open the review PR
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@eb1897b8dc4b5d5bfe39a428a8f2304605e0983c # v7.0.0
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - run: uv sync --locked
+        working-directory: pipeline
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: history-sample
+          path: ${{ runner.temp }}/history-sample
+
+      # A pull request this workflow opens does not start CI, so the test that
+      # holds the page to the files runs here, before anything is committed.
+      - name: Replace the committed sample and sync the page
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in sample-checks.csv sample-findings.csv DATA-DICTIONARY.md; do
+            cp "$RUNNER_TEMP/history-sample/${name}" "web/data/history/sample/${name}"
+          done
+          cd pipeline
+          uv run python -m scorecard_pipeline.history_sample \
+            --sample ../web/data/history/sample --page ../web/data/history/index.html
+          uv run pytest -q tests/test_history_sample.py
+
+      # Same shape as discover.yml: the action commits on a branch with the
+      # token it is handed, so the checkout above keeps no credential.
+      - name: Open a pull request with the refreshed sample
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ github.token }}
+          branch: chore/history-sample
+          title: "chore(history): refresh the free sample to ${{ needs.export.outputs.month }}"
+          commit-message: "chore(history): refresh the free sample to ${{ needs.export.outputs.month }}"
+          body: |
+            The monthly history export cut a new sample for the records named in
+            `history_sample.RECORDS`, and the counts and dates on
+            `/data/history/` were regenerated from the new files.
+
+            The sample test ran in the workflow before this was opened. A pull
+            request opened by a workflow does not start CI, so read the diff: the
+            two CSV files should only gain rows, and the page should change only
+            inside its sample-counts region.
+          labels: data, automated
+          add-paths: |
+            web/data/history/
 
   # One new AWS Data Exchange revision for the month (ADR 0065,
   # docs/data-marketplace.md). Runs only when the owner has created the data

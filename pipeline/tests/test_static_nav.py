@@ -112,21 +112,6 @@ def test_hand_authored_pages_describe_the_shared_social_image() -> None:
         assert "bundle-og.png" not in html, rel
 
 
-def test_bundle_page_describes_its_own_social_image() -> None:
-    html = (_REPO / "web" / "bundle" / "index.html").read_text()
-    alt = (
-        "GTFS Scorecard Program Report Bundle: board reports for every "
-        "agency your program supports."
-    )
-    image_url = "https://gtfsscorecard.org/bundle-og.png"
-    assert html.count(f'<meta property="og:image" content="{image_url}">') == 1
-    assert html.count(f'<meta name="twitter:image" content="{image_url}">') == 1
-    assert html.count(f'<meta property="og:image:alt" content="{alt}">') == 1
-    assert html.count(f'<meta name="twitter:image:alt" content="{alt}">') == 1
-    assert html.count('<meta property="og:image:width" content="1200">') == 1
-    assert html.count('<meta property="og:image:height" content="630">') == 1
-
-
 def test_homepages_publish_the_exact_reciprocal_language_pair() -> None:
     expected = [
         ("en", "https://gtfsscorecard.org/"),
@@ -251,7 +236,6 @@ def test_landing_names_both_counts_and_the_shipped_service_scope() -> None:
         "/claim/",
         "/check/",
         "/program/",
-        "/bundle/",
         "/data/",
         "/data/history/",
         "/agency/unitrans/brief/",
@@ -280,10 +264,7 @@ def test_landing_points_at_the_history_tables_from_the_data_door_only() -> None:
     assert _NAV_STOPS_RE.search(html) is None, "the landing page grew the shared nav; split on it"
     assert all("/data/history/" not in href for _label, href in _NAV_ITEMS)
 
-    programs = head[
-        head.index('id="programs"') : head.index("</section>", head.index('id="programs"'))
-    ]
-    assert "/data/history/" not in programs
+    assert 'id="programs"' not in head, "the closed bundle's program-tier section came back"
 
     door_nav = head.index('<nav aria-labelledby="door-data-h">')
     door = head[door_nav : head.index("</nav>", door_nav)]

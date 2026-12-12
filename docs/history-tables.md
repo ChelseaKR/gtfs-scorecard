@@ -49,6 +49,45 @@ sweeps each of them for it. The shared nav and footer are unchanged, and
 agency pages, call briefs, and board one-pagers name nothing about it, as ADR
 0058 requires of every paid surface.
 
+## The free sample on the page
+
+`/data/history/` links a sample a reader can open before paying: every row of
+both tables for three feed records, as two CSV files, beside the data
+dictionary. The files are committed under `web/data/history/sample/`. The three
+records are `nevada-county-connects-gold-country-stage`,
+`piedmont-authority-for-regional-transportation-part`, and
+`national-park-service`, chosen because their registry notes state CC BY 4.0 or
+CC0 terms and each has more than twenty dated checks in the committed snapshot.
+Every number in the sample is already free on those records' scorecard pages.
+
+**Refreshed monthly.** `history-export.yml` cuts the sample again from each
+month's build, after the paid object is written, and hands the three sample
+files to a second job as a run artifact. That job replaces the committed files,
+regenerates the counts and dates the page states, and opens a pull request. It
+holds no AWS credential. The sample is the only run artifact the workflow
+makes: a run artifact of a public repository is published, so the tables and
+the zip never become one, and two tests hold the upload to the sample
+directory. A sample step that fails does not fail the month's export. A pull
+request a workflow opens does not start CI, so the job runs
+`test_history_sample.py` itself before it commits.
+
+The sample cannot be rebuilt from the public site. The site serves a record's
+committed history and its newest two dated scorecards, and older dates return
+not found (docs/api.md), so the full history exists only in the monthly build.
+
+The counts and dates on the page are generated from the files by
+`scorecard_pipeline.history_sample`, which also holds the record list. To cut
+the sample by hand from a local build, from `pipeline/` with the `query` extra
+installed:
+
+    uv run scorecard history-export --out ../history-out --zip ../history.zip
+    uv run python scripts/build_marketplace_sample.py --tables ../history-out \
+        --out ../web/data/history/sample \
+        $(uv run python -m scorecard_pipeline.history_sample --ids)
+    cp ../history-out/DATA-DICTIONARY.md ../web/data/history/sample/
+    uv run python -m scorecard_pipeline.history_sample \
+        --sample ../web/data/history/sample --page ../web/data/history/index.html
+
 ## What the tables are
 
 Two Parquet tables built by `scorecard history-export` from the dated

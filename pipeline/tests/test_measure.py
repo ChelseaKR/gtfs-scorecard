@@ -281,36 +281,7 @@ def test_the_history_pointers_are_plain_links_that_opt_nothing_in() -> None:
         for tag in re.findall(r'<a [^>]*href="/(?:data/history|bundle)/"[^>]*>', path.read_text()):
             assert "data-measure" not in tag, f"{path.name}: {tag}"
             seen += 1
-    assert seen >= 6, f"only {seen} pointer links found across four pages; this proves little"
-
-
-def test_the_program_panel_link_is_counted_and_disclosed() -> None:
-    """The panel moved from agency scorecards to the rollup pages (ADR 0064).
-    The counted link moved with it: one on /program/all/, none to /bundle/ on
-    an agency's scorecard, and the privacy statement names where it now is.
-    The scorecard's only counted link is Watch this feed (ADR 0085)."""
-    agency_links = re.findall(r'<a [^>]*data-measure="([^"]*)"[^>]*>', _AGENCY_GOLDEN.read_text())
-    assert agency_links == ["agency_watch_click"], (
-        "an agency scorecard carries another counted link"
-    )
-    page = _ROLLUP_GOLDEN.read_text()
-    links = re.findall(r'<a [^>]*data-measure="([^"]*)"[^>]*>', page)
-    assert links == ["bundle_panel_click"]
-    link = re.search(r'<a [^>]*data-measure="bundle_panel_click"[^>]*>', page)
-    assert link is not None and 'href="/bundle/"' in link.group(0)
-    # The event name passes the shape the shim checks before it sends.
-    assert re.fullmatch(r"[a-z][a-z0-9_]{1,40}", "bundle_panel_click")
-    privacy = _ABOUT[
-        _ABOUT.index('id="privacy"') : _ABOUT.index("</section>", _ABOUT.index('id="privacy"'))
-    ]
-    flat = " ".join(privacy.split())
-    assert "It records two further events" in flat
-    assert "the link to the bundle page at the end of a program rollup page" in flat
-    assert "agency's scorecard" not in flat
-    assert (
-        "When you press Watch this feed or Copy URL on a scorecard, the cookieless counter "
-        "records that the button was pressed." in flat
-    )
+    assert seen >= 4, f"only {seen} pointer links found across four pages; this proves little"
 
 
 def test_the_page_families_the_shim_sends_are_the_ones_the_disclosure_names() -> None:

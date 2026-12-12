@@ -27,8 +27,51 @@ the declared public surface).
 
 ## [Unreleased]
 
+### Added
+
+- **The history tables page offers a free sample.** `/data/history/` links two
+  CSV files holding every row of both tables for three feed records whose
+  publishers state CC BY 4.0 or CC0 terms, beside the data dictionary, so a
+  reader can open the tables before paying. The files are committed under
+  `web/data/history/sample/`, and the row counts and date range on the page
+  are generated from the files.
+- **State NTD pages list the state's reporters by match status.** Each
+  `/ntd/states/<state>/` page gains an "NTD reporters in <state>" table: the
+  reporters on FTA's roster for the state, by reporter type, split into those
+  matched to a tracked feed, found in another catalog, known only through the
+  link reported to FTA, matched on name overlap alone, and not placed. The page
+  prints counts only. A `reporters.csv` beside it carries one row per reporter
+  with the same plain-language status, for a state program checking its own
+  list. The rows publish only when they reproduce the committed counts file
+  exactly, so a state page and `/ntd/` cannot show different denominators.
+- `scorecard_pipeline.rt_coverage_history` and
+  `scripts/rt_coverage_history.py` read a feed's sampled trip coverage back
+  from its dated artifacts. Read-only, not wired into the site or any score.
+  The first use is written up in
+  `docs/findings/2026-12-11-sampled-trip-coverage-over-time.md`.
+- `docs/feed-vendor-guide.md` lists the shipped surfaces a feed vendor or
+  consultancy uses, in one place.
+
 ### Changed
 
+- `check_site_seo.py` names its findings in the log when it fails, up to 25,
+  so a stopped deploy shows its cause without downloading the report.
+- **The free sample is cut from the monthly history build.** The separate
+  `history-sample.yml` workflow is removed: its first run failed, because the
+  public site serves only a record's committed history and newest two dated
+  scorecards, not ninety days. `history-export.yml` now cuts the sample after
+  the paid object is written and hands the three sample files to a
+  credential-free job that opens the pull request. The sample is the workflow's
+  only run artifact, and the two tests that forbade any upload now hold it to
+  the sample directory.
+- Sales copy names no government buyer. The vendor guide and
+  `docs/support.md` describe the same features and offers without naming who
+  buys them.
+- The history tables' buyer list reads "a vendor, a consultancy, or a
+  researcher" in `README.md`, `llms.txt` and the support page, and the history
+  page's pointer to free board reports no longer names who asks for them. The
+  vendor guide says the report bundle is closed, and `docs/support.md` drops
+  its pointer to it.
 - The Action examples in `README.md` and `docs/ci-action.md` pin `@v1.6.1`,
   the newest published Action release, and `docs/ci-action.md` says the
   floating `v1` moved to it on 2026-11-21. `README.md` says `gtfs-scorecard`
@@ -39,6 +82,80 @@ the declared public surface).
   the run summary) and in the agency report read "Nov 19, 2026, 1:23 PM UTC" instead of
   "2026-11-19 13:23 UTC" (one shared `site_shell.utc_stamp` formatter, still
   in UTC).
+
+### Removed
+
+- **Program report bundles, the monthly refresh, and purchase by invoice are
+  closed** ([ADR 0086](docs/decisions/0086-close-the-program-report-bundle.md)).
+  `/bundle/` and `/invoice/` now say the offer is closed, point at the free board
+  report, and carry no price, form, or checkout link. Both are `noindex,follow`
+  and out of the sitemap and `llms.txt`. The shared footer, the home page,
+  `/support/`, the tool list, `/about/`, `/data/`, the rollup pages, and the app
+  no longer send anyone to buy a bundle. `web/bundle/plan.json` says payments are
+  off and carries no Payment Link. The scorecard history tables are unchanged.
+
+### Fixed
+
+- **Container images clear five fixable HIGH CVEs that failed the Trivy scan
+  on 2026-12-12.** All are Amazon Linux 2023 base packages, not code in
+  this repository: glibc CVE-2026-136270 (fixed in `2.34-231.amzn2023.0.8`,
+  reported across the glibc packages) and libyaml CVE-2026-44842 (fixed in
+  `0.2.5-5.amzn2023.0.3`). `AL2023_REPO_GUID` in both Dockerfiles moves from
+  `88b759cd...ed1f6d` to the current snapshot on Amazon's mirror list,
+  `f0ef0ea1...2739a31`, read on 2026-12-12 for x86_64 and aarch64. Its x86_64
+  repodata (revision 1796945671) was read and serves both fixed builds; the old
+  snapshot stops at glibc `0.7` and libyaml `0.2`.
+- **A program page no longer links a scorecard that is not rendered.** Rollup
+  members now follow `index.json` as well as the presence of `latest.json`,
+  the same pair the site uses to decide which agencies get a page. Deploys
+  stopped on 2026-12-12 when a withdrawn grade left the index while its
+  `latest.json` was still in the hydrated tree: `/program/alabama/` and
+  `/program/all/` linked a page that did not exist, and the structural SEO
+  check refused the build.
+- **The monthly dataset release no longer refuses its own `dataset.json`.**
+  Every cut since 2026-11-10 stopped at "dataset.json does not equal the
+  canonical dataset rebuilt from the index" (the 2026-12-01, 12-02 and 12-03
+  runs). The cause was the publish boundary change of 2026-11-10 (#575): it
+  removes `feed_sha256` and `service_horizon_status` from every history point
+  in the published `index.json`, but `dataset.json` is built before that pass
+  and carries both, and the release validator rebuilt the dataset from the
+  slimmed index. All 2,493 rows differed in `feed_sha256` and four in
+  `comparison_eligible`. The validator now restores those two fields on each
+  record's current point from the full `latest.json` it already requires, and
+  the existing check still requires every field of that point to agree with the
+  same artifact. A feed hash that disagrees with `latest.json` is still refused.
+  Open at the time of writing: the live catalog row for
+  `birmingham-jefferson-county-transit-authority-max-2263` still names the
+  feed URL the registry replaced on 2026-10-19, because its newest artifact is
+  from 2026-11-09, so a cut refuses on "catalog.json feed URL disagrees with
+  the registry" until that record is scored again.
+- **Birmingham MAX's grade is withdrawn as not measured**
+  (`corrections.yaml`). Its F 46.4 of 2026-11-09 was scored from the hosted
+  copy of deprecated Mobility Database record mdb-2263, not MAX's own feed,
+  and the feed at the registry's current URL has no stops and no trips, so a
+  targeted run on 2026-12-10 could not score it. The next daily reindex removes
+  the record's current scorecard, which also takes it out of the catalog and
+  ends the dataset release's feed URL refusal. The dated artifacts stay.
+- Two tests no longer depend on the date they run. The Google Maps coverage line
+  tests used a service end date of 2027-01-01 against the real clock, so they
+  failed from 2026-12-05, when fewer than 28 days of service remained. They now
+  pass a fixed instant.
+- **Container images clear fifteen fixable HIGH CVEs that failed the Trivy
+  scan on 2026-12-08.** All are Amazon Linux 2023 base packages: glibc
+  CVE-2026-84243 (fixed in `2.34-231.amzn2023.0.7`, reported across `glibc`,
+  `glibc-common`, `glibc-langpack-en` and `glibc-minimal-langpack`), gpgme
+  CVE-2026-129975 (`1.23.2-183.amzn2023`), krb5 CVE-2026-107364,
+  CVE-2026-112319 through CVE-2026-112323, CVE-2026-119079, CVE-2026-71199
+  and CVE-2026-71200 (`1.21.3-8.amzn2023.0.3`), and sqlite CVE-2026-119586
+  (`3.40.0-1.amzn2023.0.10`). `AL2023_REPO_GUID` in both Dockerfiles moves from
+  `707b7dfd...eefb6523` to the current snapshot on Amazon's mirror list,
+  `88b759cd...ed1f6d`, whose repodata was read and serves every one of those
+  fixed builds. No `.trivyignore.yaml` change: these are real, fixable CVEs.
+- The TypeScript client's dev-only `minimatch` override moves from 11.0.1 to
+  11.0.10, clearing GHSA-cf2h-pxjq-68xw (high, fixed in 11.0.7) and
+  GHSA-c859-jr93-m5j4 (medium, fixed in 11.0.8) that failed the security job,
+  and the later GHSA-3924-r96c-gp9w (low, 11.0.6 through 11.0.9). The lockfile
+  also moves `@isaacs/nonrecursive-glob-match` to 1.1.0, which 11.0.10 needs.
 
 ## [1.6.1] - 2026-11-21
 

@@ -52,7 +52,7 @@ def test_the_promise_cannot_disagree_with_itself() -> None:
     )
 
     spelled = _SPELLED[days]
-    for page in ("web/bundle/index.html", "web/bundle/setup/index.html"):
+    for page in ("web/bundle/setup/index.html",):
         text = (ROOT / page).read_text(encoding="utf-8")
         assert f"{spelled} business days" in text, page
         # And no OTHER count of business days on the same page, which is how a

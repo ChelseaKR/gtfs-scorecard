@@ -253,11 +253,8 @@ def test_the_pointers_reach_the_history_page_and_name_no_price() -> None:
     assert 'href="/data/"' in card_text and 'href="/data/history/"' in card_text
     assert "History tables (paid)" in card_text
     assert head.count('href="/data/history/"') == 1
-    programs = head[
-        head.index('id="programs"') : head.index("</section>", head.index('id="programs"'))
-    ]
-    assert "/data/history/" not in programs
-    # The bundle page: one line, outside both generated regions, for the
+    assert 'id="programs"' not in head, "the closed bundle's program-tier section came back"
+    # The closed bundle page: one line, outside both generated regions, for the
     # reader who needs tables rather than board reports.
     bundle = (_WEB / "bundle" / "index.html").read_text()
     head, separator, _footer = bundle.partition(_FOOTER_TAG)
@@ -265,7 +262,7 @@ def test_the_pointers_reach_the_history_page_and_name_no_price() -> None:
     for pattern in BUNDLE_GENERATED_REGION_RES:
         head = pattern.sub(" ", head)
     assert head.count('href="/data/history/"') == 1
-    assert "tables rather than" in head
+    assert "still for sale" in head
     # The tools index is generated; its shipped output lists the tier as paid.
     tools = (_REPO / "pipeline" / "tests" / "goldens" / "tools" / "index.html").read_text()
     head, separator, _footer = tools.partition(_FOOTER_TAG)
@@ -278,10 +275,10 @@ def test_the_pointers_reach_the_history_page_and_name_no_price() -> None:
     assert "stay free" in entry.group(0)
     llms = (_WEB / "llms.txt").read_text()
     assert "https://gtfsscorecard.org/data/history/" in llms
-    assert "Paid: two things." in llms and "Paid: one thing" not in llms
+    assert "Paid: one thing." in llms and "Paid: two things" not in llms
     readme = (_REPO / "README.md").read_text()
     assert "https://gtfsscorecard.org/data/history/" in readme
-    assert "Two things cost money." in readme and "One thing costs money" not in readme
+    assert "One thing costs money." in readme and "Two things cost money" not in readme
     plan = _plan()
     amount = f"${plan['products']['history_once']['price']}"
     for name, text in (
@@ -335,7 +332,27 @@ def test_the_export_workflow_carries_no_buyer_data_and_touches_only_its_prefix()
     assert "secrets.HISTORY_AWS_ROLE_ARN" in text and "secrets.AWS_ROLE_ARN" not in text
     assert "uv sync --locked --extra query" in text, "DuckDB writes the Parquet"
     code = "\n".join(line for line in text.splitlines() if not line.strip().startswith("#"))
-    assert "upload-artifact" not in code, "a run artifact of a public repository is published"
+    # A run artifact of a public repository is published, so the paid tables
+    # never become one. The single upload is the free sample /data/history/
+    # already links, cut into a directory of its own.
+    uploads = [
+        step
+        for each in workflow["jobs"].values()
+        for step in each["steps"]
+        if "upload-artifact" in str(step.get("uses", ""))
+    ]
+    assert code.count("upload-artifact") == 1
+    assert [step["with"]["path"] for step in uploads] == ["sample-out/"]
+    assert uploads[0]["with"]["name"] == "history-sample"
+    for sold in ("history-out", "history.zip", "parquet"):
+        assert sold not in str(uploads[0]["with"]), sold
+    cut = next(step for step in job["steps"] if step.get("id") == "sample")
+    assert "--out ../sample-out" in cut["run"]
+    assert "history.zip" not in cut["run"], "the sample step never touches the paid zip"
+    sample_job = workflow["jobs"]["sample"]
+    assert sample_job["permissions"] == {"contents": "write", "pull-requests": "write"}
+    assert "aws" not in str(sample_job["steps"]).lower(), "the sample job never calls AWS"
+    assert "configure-aws-credentials" not in str(sample_job["steps"])
     assert "--size-only" not in text
     for line in text.splitlines():
         if "aws s3 cp" in line and "s3://" in line:
