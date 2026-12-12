@@ -105,6 +105,13 @@ the declared public surface).
   `f0ef0ea1...2739a31`, read on 2026-12-12 for x86_64 and aarch64. Its x86_64
   repodata (revision 1796945671) was read and serves both fixed builds; the old
   snapshot stops at glibc `0.7` and libyaml `0.2`.
+- **A program page no longer links a scorecard that is not rendered.** Rollup
+  members now follow `index.json` as well as the presence of `latest.json`,
+  the same pair the site uses to decide which agencies get a page. Deploys
+  stopped on 2026-12-12 when a withdrawn grade left the index while its
+  `latest.json` was still in the hydrated tree: `/program/alabama/` and
+  `/program/all/` linked a page that did not exist, and the structural SEO
+  check refused the build.
 - **The monthly dataset release no longer refuses its own `dataset.json`.**
   Every cut since 2026-11-10 stopped at "dataset.json does not equal the
   canonical dataset rebuilt from the index" (the 2026-12-01, 12-02 and 12-03

@@ -61,7 +61,30 @@ def _available_agency_ids() -> list[str]:
     # The artifacts store is additive. Retired aliases keep their dated and
     # latest evidence, but current program views list only the registry's active
     # canonical records.
-    return [p.name for p in registered_agency_dirs(root) if (p / "latest.json").exists()]
+    #
+    # And only those the index lists. The site renders a scorecard page for an
+    # agency that is in index.json and has a latest.json; a rollup that asked
+    # for the file alone could name a member with no page to link. That is what
+    # stopped the deploys of 2026-12-12: reindex had dropped a withdrawn grade
+    # (corrections.py) from the index while a latest.json for it was still in
+    # the hydrated tree, so two program pages linked a scorecard that was not
+    # rendered. With no readable index there is nothing to agree with, and
+    # the file test stands alone as before.
+    listed = _indexed_agency_ids(root)
+    return [
+        p.name
+        for p in registered_agency_dirs(root)
+        if (p / "latest.json").exists() and (listed is None or p.name in listed)
+    ]
+
+
+def _indexed_agency_ids(root: Path) -> frozenset[str] | None:
+    """Agency ids index.json lists, or None when there is no readable index."""
+    try:
+        agencies = json.loads((root / "index.json").read_text()).get("agencies")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return frozenset(agencies) if isinstance(agencies, dict) else None
 
 
 def _parse_rollup_country(entry: dict[str, Any]) -> str | None:
