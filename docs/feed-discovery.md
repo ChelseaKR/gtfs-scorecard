@@ -1,6 +1,6 @@
 # Feed-discovery check against the Mobility Database
 
-Run 2026-12-07. Source: mobilitydatabase.org catalog CSV.
+Run 2026-12-14. Source: mobilitydatabase.org catalog CSV.
 
 This checks whether the feed URL each agency is tracked on still appears in the Mobility Database, and where it doesn't, proposes the catalog feed that looks like the same agency. Candidates are suggestions to verify by hand, not automatic edits.
 
@@ -249,7 +249,7 @@ The Mobility Database lists the same download URL we already track, so there is 
 - City of Madera (`city-of-madera`): https://data.trilliumtransit.com/gtfs/cityofmadera-ca-us/cityofmadera-ca-us.zip
 - City of Show Low (`city-of-show-low`): https://mjcaction.com/MJC_GTFS_Public/showlow_gtfs.zip
 - City of Sierra Vista (`city-of-sierra-vista`): http://demopro.nationalrtap.org/admin/GTFSzipFiles/3746/google_transit.zip
-- City of Tracy (TRACER) (`city-of-tracy-tracer`): https://data.trilliumtransit.com/gtfs/tracy-ca-us/tracy-ca-us.zip
+- City of Tracy (TRACER) (`city-of-tracy-tracer`): https://s3.amazonaws.com/etatransit.gtfs/tracer.etaspot.net/gtfs.zip
 - City of Winona MN - Winona Transit Service (`city-of-winona-mn-winona-transit-service`): https://www.cityofwinona.com/DocumentCenter/View/4850/WinonaMN-TXT-GTFS-Feed
 - Clackamas Community College (CCC) Xpress (`clackamas-community-college-ccc-xpress`): https://oregon-gtfs.trilliumtransit.com/gtfs_data/cccxpress-or-us/cccxpress-or-us.zip
 - Clemson Area Transit (CAT) (`clemson-area-transit-cat`): https://data.trilliumtransit.com/gtfs/clemson-sc-us/clemson-sc-us.zip
@@ -345,7 +345,7 @@ The Mobility Database lists the same download URL we already track, so there is 
 - Massachusetts Ferry Service (`massachusetts-ferry-service`): https://transitfeeds.com/p/massdot/109/latest/download
 - MATBUS (`matbus`): https://transitfeeds.com/p/matbus/833/latest/download
 - METRO Houston (`metro-houston-2060`): https://metro.resourcespace.com/pages/download.php?ref=4835&ext=zip
-- Metropolitan Area Commuter System (`metropolitan-area-commuter-system`): https://www.fnsb.gov/DocumentCenter/View/690/General-Transit-Feed-Specification-ZIP
+- Metropolitan Area Commuter System (`metropolitan-area-commuter-system`): https://fnsb.gov/DocumentCenter/View/24935/General-Transit-Feed-Specification-2025zip
 - Metropolitan Tulsa Transit Authority (MTTA) (`metropolitan-tulsa-transit-authority-mtta`): http://gtfs.tulsatransit.org/google_transit.zip
 - Michigan Flyer (`michigan-flyer`): https://data.trilliumtransit.com/gtfs/michiganflyer-mi-us/michiganflyer-mi-us.zip
 - Microsoft Shuttles (`microsoft-shuttles`): https://github.com/cookieguru/microsoft-gtfs/releases/download/20150518150359/gtfs_20150518150359.zip
@@ -373,7 +373,7 @@ The Mobility Database lists the same download URL we already track, so there is 
 - Peter Pan (`peter-pan`): https://data.trilliumtransit.com/gtfs/peterpan-ma-us/peterpan-ma-us.zip
 - Pinellas Suncoast Transit Authority (PSTA) (`pinellas-suncoast-transit-authority-psta`): http://www.psta.net/latest/Google_transit.zip
 - Playa Vista Shuttle (`playa-vista-shuttle`): https://data.trilliumtransit.com/gtfs/playavistashuttle-ca-us/playavistashuttle-ca-us.zip
-- Port Authority Trans-Hudson (PATH) (`port-authority-trans-hudson-path`): https://data.trilliumtransit.com/gtfs/path-nj-us/path-nj-us.zip
+- Port Authority Trans-Hudson (PATH) (`port-authority-trans-hudson-path`): https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/14843/PATHGTFS.zip
 - Porterville Transit (`porterville-transit`): https://data.trilliumtransit.com/gtfs/porterville-ca-us/porterville-ca-us.zip
 - Puget Sound Express (`puget-sound-express`): https://mjcaction.com/MJC_GTFS_Public/pse_google_transit.zip
 - Qline Detroit (`qline-detroit`): https://data.trilliumtransit.com/gtfs/qline-mi-us/qline-mi-us.zip
