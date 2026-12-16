@@ -5,13 +5,6 @@
       "coverage_pct": null,
       "kinds_reachable": 3,
       "kinds_total": 3,
-      "ts": 1795290130,
-      "worst_lag_seconds": 16942
-    },
-    {
-      "coverage_pct": null,
-      "kinds_reachable": 3,
-      "kinds_total": 3,
       "ts": 1795300868,
       "worst_lag_seconds": 57
     },
@@ -1400,11 +1393,18 @@
       "kinds_total": 3,
       "ts": 1797439133,
       "worst_lag_seconds": 5945
+    },
+    {
+      "coverage_pct": null,
+      "kinds_reachable": 3,
+      "kinds_total": 3,
+      "ts": 1797450034,
+      "worst_lag_seconds": 16846
     }
   ],
   "summary": {
-    "first_ts": 1795290130,
-    "last_ts": 1797439133,
+    "first_ts": 1795300868,
+    "last_ts": 1797450034,
     "median_coverage_pct": null,
     "median_lag_seconds": 50,
     "observations": 200,
