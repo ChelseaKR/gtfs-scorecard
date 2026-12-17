@@ -269,7 +269,10 @@ agencies:
     subdivision_name: Virginia
     static_gtfs_url: https://www.loudoun.gov/loudountransitgtfs
     mdb_id: 1053
-    license_note: "License: http://virginia-gtfs.com/"
+    # Checked 2026-12-16: the catalog's license link, virginia-gtfs.com, is no
+    # longer the state's site. Its current registration dates from October 2025,
+    # and it carries a copy of the state's page beside freight marketing.
+    license_note: 'Virginia DRPT''s GTFS clearinghouse lists this feed and names no license; it says "The agencies retain full rights to the data" (https://drpt.virginia.gov/data/gtfs-feed-clearinghouse/). Verify before publishing.'
 
   - id: potomac-and-rappahannock-transportation-commission-prtc-omniride
     name: Potomac and Rappahannock Transportation Commission (PRTC) Omniride
@@ -277,7 +280,10 @@ agencies:
     subdivision_name: Virginia
     static_gtfs_url: http://omniride.com/omniride/assets/File/google_transit.zip
     mdb_id: 1156
-    license_note: "License: http://virginia-gtfs.com/"
+    # Checked 2026-12-16: the catalog's license link, virginia-gtfs.com, is no
+    # longer the state's site. Its current registration dates from October 2025,
+    # and it carries a copy of the state's page beside freight marketing.
+    license_note: 'Virginia DRPT''s GTFS clearinghouse lists this feed and names no license; it says "The agencies retain full rights to the data" (https://drpt.virginia.gov/data/gtfs-feed-clearinghouse/). Verify before publishing.'
 
   - id: blacksburg-transit
     name: Blacksburg Transit
@@ -309,7 +315,11 @@ agencies:
     subdivision_name: Virginia
     static_gtfs_url: http://britebus.org/gtfs/brite.zip
     mdb_id: 1287
-    license_note: "License: http://virginia-gtfs.com/"
+    # Checked 2026-12-16: the catalog's license link, virginia-gtfs.com, is no
+    # longer the state's site. Its current registration dates from October 2025,
+    # and it carries a copy of the state's page beside freight marketing.
+    # The state's clearinghouse lists Brite with a different feed address.
+    license_note: 'Virginia DRPT''s GTFS clearinghouse lists this agency and names no license; it says "The agencies retain full rights to the data" (https://drpt.virginia.gov/data/gtfs-feed-clearinghouse/). Verify before publishing.'
 
   # Mobility Database mdb-1299 is deprecated and redirects to mdb-2430.
   - id: fredericksburg-regional-transit
@@ -334,7 +344,10 @@ agencies:
       record. Grades dated before this change came from an older Mobility
       Database mirror copy.
     mdb_id: 1324
-    license_note: "License: http://virginia-gtfs.com/"
+    # Checked 2026-12-16: the catalog's license link, virginia-gtfs.com, is no
+    # longer the state's site. Its current registration dates from October 2025,
+    # and it carries a copy of the state's page beside freight marketing.
+    license_note: 'Virginia DRPT''s GTFS clearinghouse lists this feed and names no license; it says "The agencies retain full rights to the data" (https://drpt.virginia.gov/data/gtfs-feed-clearinghouse/). Verify before publishing.'
 
   # Mobility Database mdb-1328 is deprecated and redirects to mdb-3506; the feed URL follows it (ADR 0069).
   - id: virginia-breeze
@@ -375,7 +388,11 @@ agencies:
     subdivision_name: Virginia
     static_gtfs_url: https://data.trilliumtransit.com/gtfs/loudouncounty-va-us/loudouncounty-va-us--flex-v2.zip
     mdb_id: 2411
-    license_note: "License: http://virginia-gtfs.com/"
+    # Checked 2026-12-16: the catalog's license link, virginia-gtfs.com, is no
+    # longer the state's site. Its current registration dates from October 2025,
+    # and it carries a copy of the state's page beside freight marketing.
+    # The state's clearinghouse lists this agency's fixed-route feed, not this one.
+    license_note: No stated data license found for this feed; the license link the catalog gave is no longer the state's site. Verify before publishing.
 
   - id: radford-transit-2415
     name: Radford Transit

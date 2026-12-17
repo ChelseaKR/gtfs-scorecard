@@ -96,6 +96,12 @@ the declared public surface).
 
 ### Fixed
 
+- Five Virginia records no longer cite `virginia-gtfs.com` for their data
+  terms. That domain's current registration dates from October 2025, and it
+  carries a copy of the state's page beside freight marketing. Four records now
+  quote Virginia DRPT's own clearinghouse, and the fifth says no terms were
+  found.
+
 - **Container images clear five fixable HIGH CVEs that failed the Trivy scan
   on 2026-12-12.** All are Amazon Linux 2023 base packages, not code in
   this repository: glibc CVE-2026-136270 (fixed in `2.34-231.amzn2023.0.8`,
