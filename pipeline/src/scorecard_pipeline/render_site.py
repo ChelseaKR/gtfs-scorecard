@@ -43,6 +43,7 @@ from yaml.nodes import MappingNode, ScalarNode
 from ._stats import _GRADES
 from .anomaly import latest_anomaly
 from .atomfeed import agency_change_feed, site_change_feed
+from .clearance import absence_was_checked
 from .comparisons import (
     current_producer_contract_suffix,
     reader_archive_profile,
@@ -583,7 +584,11 @@ def _cleared_findings(prev: dict[str, Any] | None, cur: dict[str, Any]) -> list[
     if not prev or not same_producer_contract(prev, cur):
         return []
     current = _finding_codes(cur)
-    return [(code, what) for code, what in _finding_codes(prev).items() if code not in current]
+    return [
+        (code, what)
+        for code, what in _finding_codes(prev).items()
+        if code not in current and absence_was_checked(code, prev, cur)
+    ]
 
 
 def _previous_indexed_artifact(
@@ -1446,6 +1451,16 @@ def _feeddiff_section(
             f'<ul class="cleared-list">{_feeddiff_resolved_rows(diff.resolved)}</ul>'
             '<p class="fineprint">This records the later feed state. It does not '
             "establish who made a change or why.</p>"
+        )
+    if diff.not_checked:
+        noun = "finding" if len(diff.not_checked) == 1 else "findings"
+        items = "".join(f"<li>{esc(c.what)}</li>" for c in diff.not_checked)
+        blocks.append(
+            f'<h3 class="trend-sub">Not checked this time ({len(diff.not_checked)} {noun})</h3>'
+            f'<ul class="cleared-list">{items}</ul>'
+            '<p class="fineprint">A new problem stopped part of the feed from being read, '
+            "so these could not be checked. They may still be there. Fix the new problem "
+            "first, and the next check will look again.</p>"
         )
 
     return (

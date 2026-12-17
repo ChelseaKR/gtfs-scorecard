@@ -30,6 +30,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from .clearance import absence_was_checked
 from .comparisons import producer_contract
 from .fixlog import _codes_with_category, _measured_keys
 
@@ -71,6 +72,7 @@ def agency_episodes(artifacts: Iterable[dict[str, Any]]) -> list[Episode]:
     """
     open_first_seen: dict[str, str] = {}
     open_cat: dict[str, str] = {}
+    open_seen: dict[str, dict[str, Any]] = {}  # the artifact that last reported it
     episodes: list[Episode] = []
     active_contract: tuple[str, str, str, str, str] | None = None
 
@@ -82,6 +84,7 @@ def agency_episodes(artifacts: Iterable[dict[str, Any]]) -> list[Episode]:
             # a finding produced under an unknown contract.
             open_first_seen.clear()
             open_cat.clear()
+            open_seen.clear()
             active_contract = None
             continue
         if contract != active_contract:
@@ -91,24 +94,32 @@ def agency_episodes(artifacts: Iterable[dict[str, Any]]) -> list[Episode]:
             # category-specific closure still requires a measured check below.
             open_first_seen.clear()
             open_cat.clear()
+            open_seen.clear()
             active_contract = contract
         date = str(artifact.get("snapshot_date", ""))
         present = _codes_with_category(artifact)
         measured = _measured_keys(artifact)
         # Close episodes whose code has disappeared while its category is
         # measured — the verified-gone rule. A code missing only because its
-        # category went unmeasured stays open.
+        # category went unmeasured, or because a file became unreadable
+        # (clearance.py), stays open.
         for code in list(open_first_seen):
-            if code not in present and open_cat[code] in measured:
+            if (
+                code not in present
+                and open_cat[code] in measured
+                and absence_was_checked(code, open_seen[code], artifact)
+            ):
                 episodes.append(Episode(code, open_first_seen[code], date))
                 del open_first_seen[code]
                 del open_cat[code]
+                del open_seen[code]
         # Open a new episode for any code not already tracked; refresh the
         # remembered category for codes still open (a code can move categories).
         for code, (cat, _what) in present.items():
             if code not in open_first_seen:
                 open_first_seen[code] = date
             open_cat[code] = cat
+            open_seen[code] = artifact
 
     for code, first_seen in open_first_seen.items():
         episodes.append(Episode(code, first_seen, None))
