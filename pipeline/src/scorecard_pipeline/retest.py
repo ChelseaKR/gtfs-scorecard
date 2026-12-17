@@ -41,6 +41,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
+from .clearance import new_unreadable_codes, unreadable_counts
 from .comparisons import producer_contract
 from .evidence_packet import PACKET_SCHEMA_VERSION, acceptance_contract, observe_notice
 
@@ -285,6 +286,7 @@ def _evaluate(
     *,
     categories: dict[str, Any],
     differences: list[dict[str, str]],
+    unreadable: list[str],
 ) -> dict[str, Any]:
     acceptance = item["acceptance_test"]
     code = str(acceptance["notice_code"])
@@ -320,6 +322,11 @@ def _evaluate(
     if observation.present:
         entry["verdict"] = STILL_PRESENT
         entry["retest_instances"] = observation.instances
+    elif unreadable and not code.startswith("scorecard_"):
+        entry["reason"] = (
+            "the retested feed has a new problem that stopped a file from being read "
+            f"({', '.join(unreadable)}), so this notice could not be checked"
+        )
     else:
         entry["verdict"] = CLEARED
         entry["retest_instances"] = 0
@@ -351,11 +358,20 @@ def build_retest_record(
         if expected != actual
     ]
     categories = retest_artifact.get("categories")
+    # A packet lists only the top fixes, so an unreadable-file notice it does not
+    # name counts as new. That can hold back a verdict, never grant one.
+    baseline_counts = {
+        str(item["acceptance_test"]["notice_code"]): item["current_instances"]
+        for item in packet["work_items"]
+        if _is_count(item.get("current_instances"))
+    }
+    unreadable = new_unreadable_codes(baseline_counts, unreadable_counts(retest_artifact))
     findings = [
         _evaluate(
             item,
             categories=categories if isinstance(categories, dict) else {},
             differences=differences,
+            unreadable=unreadable,
         )
         for item in packet["work_items"]
     ]

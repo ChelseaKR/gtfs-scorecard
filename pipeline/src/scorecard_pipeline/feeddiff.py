@@ -25,6 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .clearance import absence_was_checked
 from .comparisons import producer_contract
 
 # Letter grades worst-to-best, for deciding whether a grade move is a drop.
@@ -160,6 +161,9 @@ class FeedDiff:
     #: that gates on the contract first — every caller in this repository does —
     #: sees this list empty; it is the guard for the caller that does not.
     unmeasured: list[FindingChange] = field(default_factory=list)
+    #: Findings that went away when a new problem stopped the validator from
+    #: reading a file (clearance.py). They may still be there.
+    not_checked: list[FindingChange] = field(default_factory=list)
     score_delta: float = 0.0
     prev_grade: str | None = None
     curr_grade: str | None = None
@@ -216,6 +220,7 @@ class FeedDiff:
             # A category going dark is not a finding change, but "nothing
             # changed" would be the wrong thing to say over it.
             or bool(self.unmeasured)
+            or bool(self.not_checked)
         )
 
 
@@ -309,7 +314,7 @@ def diff_artifacts(prev: dict[str, Any], curr: dict[str, Any]) -> FeedDiff:
     # would publish an absence as a result. The categories a diff covers can move
     # (realtime is optional, and a realtime endpoint that stops answering makes
     # the category unmeasured), so this is a live shape, not a hypothetical.
-    resolved = [
+    gone = [
         FindingChange(
             code=code,
             what=str(f.get("what", "")),
@@ -320,6 +325,8 @@ def diff_artifacts(prev: dict[str, Any], curr: dict[str, Any]) -> FeedDiff:
         for code, (category, f) in prev_by_category.items()
         if code not in curr_f and category in curr_measured
     ]
+    resolved = [c for c in gone if absence_was_checked(c.code, prev, curr)]
+    not_checked = [c for c in gone if not absence_was_checked(c.code, prev, curr)]
     unmeasured = [
         FindingChange(
             code=code,
@@ -352,6 +359,7 @@ def diff_artifacts(prev: dict[str, Any], curr: dict[str, Any]) -> FeedDiff:
     new.sort(key=lambda c: (rank.get(c.severity, 9), -(c.curr_count or 0)))
     resolved.sort(key=lambda c: (rank.get(c.severity, 9), -(c.prev_count or 0)))
     unmeasured.sort(key=lambda c: (rank.get(c.severity, 9), -(c.prev_count or 0)))
+    not_checked.sort(key=lambda c: (rank.get(c.severity, 9), -(c.prev_count or 0)))
     changed.sort(
         key=lambda c: (rank.get(c.severity, 9), -abs((c.curr_count or 0) - (c.prev_count or 0)))
     )
@@ -382,6 +390,7 @@ def diff_artifacts(prev: dict[str, Any], curr: dict[str, Any]) -> FeedDiff:
         resolved=resolved,
         changed=changed,
         unmeasured=unmeasured,
+        not_checked=not_checked,
         score_delta=round(curr_score - prev_score, 1),
         prev_grade=prev.get("overall", {}).get("grade"),
         curr_grade=curr.get("overall", {}).get("grade"),
@@ -498,6 +507,7 @@ def diff_json(prev: dict[str, Any], curr: dict[str, Any]) -> dict[str, Any]:
         "new": [_change_json(c) for c in diff.new],
         "cleared": [_change_json(c) for c in diff.resolved],
         "changed": [_change_json(c) for c in diff.changed],
+        "not_checked": [_change_json(c) for c in diff.not_checked],
     }
     payload["regressed"] = diff.regressed
     payload["has_changes"] = diff.has_changes
@@ -571,6 +581,7 @@ def render_diff_text(prev: dict[str, Any], curr: dict[str, Any]) -> str:
     for label, changes in (
         ("New findings", diff.new),
         ("Cleared findings", diff.resolved),
+        ("Not checked, a new problem stopped a file from being read", diff.not_checked),
         ("Changed counts", diff.changed),
     ):
         if changes:
@@ -625,6 +636,7 @@ def render_diff_markdown(prev: dict[str, Any], curr: dict[str, Any]) -> str:
     for label, changes in (
         ("New findings", diff.new),
         ("Cleared findings", diff.resolved),
+        ("Not checked, a new problem stopped a file from being read", diff.not_checked),
         ("Changed counts", diff.changed),
     ):
         if changes:

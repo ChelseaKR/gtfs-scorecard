@@ -48,7 +48,12 @@ from .feed_provenance import (
     credentialed_fetch_note,
 )
 from .fetch import FetchResult
-from .fixlog import diff_receipts, load_fixlog_candidates, merge_receipts, reconcile_receipts
+from .fixlog import (
+    collect_receipts,
+    load_fixlog_candidates,
+    merge_receipts,
+    reconcile_receipts,
+)
 from .identity import resolve_published_agency_name
 from .metrics import expiry_status, resolve_service_horizon_status
 from .score import Scorecard, grade_qualifier
@@ -1009,14 +1014,10 @@ def rebuild_index() -> Path:
         prior_current = prior_history[-1] if prior_history else None
         agency_artifacts, present_dates = _reindex_artifact_sequence(agency_dir, prior_current)
         history = [_history_entry(artifact) for artifact in agency_artifacts]
-        receipts: list[dict[str, Any]] = []
-        previous_artifact: dict[str, Any] | None = None
-        for artifact in agency_artifacts:
-            # A finding present one run and gone the next is a fix receipt
-            # (fixlog.py); this walk is already reading every available artifact
-            # in order, so the diff costs nothing extra.
-            receipts.extend(diff_receipts(previous_artifact, artifact))
-            previous_artifact = artifact
+        # A finding present one run and gone the next is a fix receipt
+        # (fixlog.py); this walk is already reading every available artifact
+        # in order, so the diff costs nothing extra.
+        receipts = collect_receipts(agency_artifacts)
         artifacts_by_date = {
             str(artifact.get("snapshot_date") or ""): artifact for artifact in agency_artifacts
         }

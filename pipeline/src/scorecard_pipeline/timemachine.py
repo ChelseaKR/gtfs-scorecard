@@ -17,6 +17,7 @@ import itertools
 from dataclasses import dataclass
 from typing import Any
 
+from .clearance import absence_was_checked
 from .metrics import expiry_status
 
 # Friendly category names; "completeness" shows as "rider experience" in the UI.
@@ -167,7 +168,10 @@ def grade_story(
     # 3) Cleared findings, oldest first.
     for prev, curr in zip(artifacts or [], (artifacts or [])[1:], strict=False):
         prev_codes = finding_codes(prev)
-        cleared = sorted(c for c in prev_codes if c not in finding_codes(curr))
+        curr_codes = finding_codes(curr)
+        cleared = sorted(
+            c for c in prev_codes if c not in curr_codes and absence_was_checked(c, prev, curr)
+        )
         if cleared:
             labels = [_story_finding_label(code, prev_codes[code]) for code in cleared]
             middle.append(

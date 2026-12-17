@@ -23,6 +23,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .clearance import absence_was_checked
 from .comparisons import producer_contract, same_producer_contract
 
 
@@ -122,8 +123,9 @@ def diff_receipts(
     A receipt is minted only when the finding's category was actually measured
     in the current run under the same complete producer contract. A category
     that went unmeasured (a failed fetch or realtime outage) makes its findings
-    invisible, and invisibility is not clearance. The receipt makes no causal
-    claim about who changed the feed or why.
+    invisible, and invisibility is not clearance. The same holds when a new
+    mistake stopped the validator from reading a file (clearance.py). The receipt
+    makes no causal claim about who changed the feed or why.
 
     Each receipt records the last date the finding was seen, the date of the
     compatible check that no longer reported it, the code, and the previous run's plain-language
@@ -147,8 +149,39 @@ def diff_receipts(
             "producer_contract": evidence,
         }
         for code, (cat_key, what) in _codes_with_category(prev).items()
-        if code not in current and cat_key in measured_now
+        if code not in current and cat_key in measured_now and absence_was_checked(code, prev, cur)
     ]
+
+
+def collect_receipts(artifacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every receipt a feed's dated artifacts support, oldest first.
+
+    A finding whose absence could not be checked stays pending against the
+    artifact that last reported it. Its receipt is minted by the first later
+    check that could have seen it, or never, if the finding comes back or the
+    producer contract changes first.
+    """
+    receipts: list[dict[str, Any]] = []
+    pending: dict[str, dict[str, Any]] = {}  # code -> the artifact that last reported it
+    previous: dict[str, Any] | None = None
+    for artifact in artifacts:
+        if previous is not None and not same_producer_contract(previous, artifact):
+            pending.clear()
+        elif previous is not None:
+            pending.update(dict.fromkeys(finding_codes(previous), previous))
+            # Nearly always just ``previous``, so this stays one diff per check.
+            last_seen = {id(seen): seen for seen in pending.values()}
+            minted = [
+                receipt
+                for seen in last_seen.values()
+                for receipt in diff_receipts(seen, artifact)
+                if pending.get(receipt["code"]) is seen
+            ]
+            receipts.extend(minted)
+            done = finding_codes(artifact).keys() | {receipt["code"] for receipt in minted}
+            pending = {code: seen for code, seen in pending.items() if code not in done}
+        previous = artifact
+    return receipts
 
 
 def merge_receipts(

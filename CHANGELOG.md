@@ -54,6 +54,14 @@ the declared public surface).
 
 ### Changed
 
+- **A finding hidden by an unreadable file is no longer called cleared.** The
+  validator skips every check that needs a file it could not read, so one new bad
+  row can make old errors leave the report. The fix log, the agency page, the
+  `diff` and `retest` commands, the feed story, the timing data, and the MCP
+  server now report those findings as not checked until a later check can look
+  again. Receipts already published in error are dropped when the index is
+  rebuilt, if both dated artifacts are still there. Scores are unchanged. The
+  evidence is in `docs/findings/2026-12-17-errors-hidden-by-unreadable-files.md`.
 - `check_site_seo.py` names its findings in the log when it fails, up to 25,
   so a stopped deploy shows its cause without downloading the report.
 - **The free sample is cut from the monthly history build.** The separate

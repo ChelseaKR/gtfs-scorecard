@@ -371,6 +371,7 @@ def _latest_finding_changes(
     ``None`` when there is nothing comparable to say, always with a reason, so a
     caller can tell "no findings moved" from "we refuse to claim anything here".
     """
+    from .clearance import absence_was_checked
     from .comparisons import same_producer_contract
     from .timemachine import finding_codes
 
@@ -404,6 +405,8 @@ def _latest_finding_changes(
             "reason": "a dated snapshot for one of the two most recent points is not published",
         }
     before_codes, after_codes = finding_codes(before), finding_codes(after)
+    gone = [(code, what) for code, what in sorted(before_codes.items()) if code not in after_codes]
+    checked = {code for code, _what in gone if absence_was_checked(code, before, after)}
     return {
         "comparable": True,
         "from_date": previous.get("date"),
@@ -413,11 +416,10 @@ def _latest_finding_changes(
             for code, what in sorted(after_codes.items())
             if code not in before_codes
         ],
-        "cleared": [
-            {"code": code, "what": what}
-            for code, what in sorted(before_codes.items())
-            if code not in after_codes
-        ],
+        "cleared": [{"code": code, "what": what} for code, what in gone if code in checked],
+        # Gone from the report because a new problem stopped a file from being
+        # read, not because anything was seen to be fixed.
+        "not_checked": [{"code": code, "what": what} for code, what in gone if code not in checked],
     }
 
 
