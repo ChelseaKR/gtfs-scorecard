@@ -1191,6 +1191,14 @@ export interface components {
             rank?: number;
             /** @description What this finding costs: network reach, annual rider-trips, and served-area need, each a value or null with a reason. Added in schema 1.19; absent on older snapshots. */
             consequence?: components["schemas"]["ArtifactConsequence"];
+            /** @description Present only on a correctness finding this check did not report but still counts (rubric 1.6): the validator could not read a file it needs, so the finding is carried at the count and severity last reported. last_reported is the date of the check that last reported it; unreadable_then is the unreadable-file notices that check already had, which a later check is compared with. Added in schema 1.21. */
+            not_rechecked?: {
+                /** Format: date */
+                last_reported: string;
+                unreadable_then: {
+                    [key: string]: number;
+                };
+            };
         };
         /** @description Freshness held out of the grade because the feed URL failed and a Mobility Database mirror copy was scored instead (ADR 0075). reason is mirror_copy_expired when that copy's service has ended and mirror_copy otherwise. It has no score, findings, or details: the copy's dates sit under mirror_copy, never as an expiry countdown, so they cannot read as the agency's own calendar. Comes with overall.grade_qualifier. */
         ArtifactHeldMirrorFreshness: {

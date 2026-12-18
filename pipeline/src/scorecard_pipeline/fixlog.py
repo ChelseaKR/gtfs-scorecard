@@ -101,7 +101,10 @@ def _codes_with_category(artifact: dict[str, Any]) -> dict[str, tuple[str, str]]
         if cat.get("status") == "measured":
             for f in cat.get("findings", []):
                 code = f.get("code")
-                if code:
+                # A finding carried from an earlier check (rubric 1.6) was not
+                # reported by this one, so it is not seen here: it stays pending
+                # against the check that last reported it.
+                if code and "not_rechecked" not in f:
                     out.setdefault(str(code), (str(key), str(f.get("what", ""))))
     return out
 

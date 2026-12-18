@@ -2321,6 +2321,28 @@
           "consequence": {
             "$ref": "#/components/schemas/ArtifactConsequence",
             "description": "What this finding costs: network reach, annual rider-trips, and served-area need, each a value or null with a reason. Added in schema 1.19; absent on older snapshots."
+          },
+          "not_rechecked": {
+            "type": "object",
+            "description": "Present only on a correctness finding this check did not report but still counts (rubric 1.6): the validator could not read a file it needs, so the finding is carried at the count and severity last reported. last_reported is the date of the check that last reported it; unreadable_then is the unreadable-file notices that check already had, which a later check is compared with. Added in schema 1.21.",
+            "required": [
+              "last_reported",
+              "unreadable_then"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "last_reported": {
+                "type": "string",
+                "format": "date"
+              },
+              "unreadable_then": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
           }
         },
         "additionalProperties": false

@@ -121,6 +121,10 @@ def observe_notice(category_result: Any, notice_code: str) -> NoticeObservation 
     for finding in findings:
         if not isinstance(finding, dict) or str(finding.get("code") or "") != notice_code:
             continue
+        if "not_rechecked" in finding:
+            # Carried from an earlier check because a file could not be read
+            # (rubric 1.6): this check did not observe it either way.
+            return None
         count = finding.get("count")
         if not isinstance(count, int) or isinstance(count, bool) or count < 0:
             return None

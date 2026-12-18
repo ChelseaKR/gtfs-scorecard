@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from . import archive
+from .clearance import hidden_from_report, previous_record
 from .comparisons import reader_archive_profile
 from .config import Agency, artifacts_dir
 from .fetch import (
@@ -171,8 +172,11 @@ def reproduce(agency: Agency, date: str) -> dict[str, Any]:
         report = parse_report(report_path)
 
         as_of = _canonical_date(date)
+        # The daily run compared with the record before this date (rubric 1.6);
+        # so does the reproduction, from the same artifacts directory.
+        prior = previous_record(artifacts_dir() / agency.id, as_of)
         cats = [
-            correctness(report),
+            correctness(report, hidden_from_report(prior, report)),
             *score_feed_content(
                 str(reader_archive.path),
                 today=as_of,

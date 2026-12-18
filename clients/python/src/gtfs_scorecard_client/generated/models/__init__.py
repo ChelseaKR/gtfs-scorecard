@@ -34,6 +34,10 @@ from .artifact_fetch import ArtifactFetch
 from .artifact_fetch_auth_kind import ArtifactFetchAuthKind
 from .artifact_fetch_reader_archive_profile import ArtifactFetchReaderArchiveProfile
 from .artifact_finding import ArtifactFinding
+from .artifact_finding_not_rechecked import ArtifactFindingNotRechecked
+from .artifact_finding_not_rechecked_unreadable_then import (
+    ArtifactFindingNotRecheckedUnreadableThen,
+)
 from .artifact_finding_severity import ArtifactFindingSeverity
 from .artifact_geo import ArtifactGeo
 from .artifact_held_mirror_freshness import ArtifactHeldMirrorFreshness
@@ -266,6 +270,8 @@ __all__ = (
     "ArtifactFetchAuthKind",
     "ArtifactFetchReaderArchiveProfile",
     "ArtifactFinding",
+    "ArtifactFindingNotRechecked",
+    "ArtifactFindingNotRecheckedUnreadableThen",
     "ArtifactFindingSeverity",
     "ArtifactGeo",
     "ArtifactHeldMirrorFreshness",

@@ -48,6 +48,7 @@ def _finding_from_json(d: dict[str, Any]) -> Finding:
         fix=d.get("fix", ""),
         effort=d.get("effort", ""),
         deduction=float(d.get("points", 0.0)),
+        not_rechecked=d["not_rechecked"] if isinstance(d.get("not_rechecked"), dict) else None,
     )
 
 

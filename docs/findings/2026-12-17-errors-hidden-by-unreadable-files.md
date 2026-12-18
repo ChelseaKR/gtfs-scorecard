@@ -60,7 +60,15 @@ An artifact stores notice codes and counts, not file names. The rule therefore
 also withholds some real fixes for a while, when the new mistake is in an
 unrelated file.
 
-## What did not change
+## Scores and grades (rubric 1.6)
 
-Scores and grades. A hidden error still stops costing points. Changing that is a
-change to the rubric and needs its own decision.
+Rubric 1.6 keeps a hidden error counting at the size last reported, but only
+when a file its check reads became unreadable. The files each check reads come
+from the validator's source. Replayed over history from July to December 2026,
+the rule would have counted hidden errors on 362 checks of 31 feed records and
+lowered the letter grade on 59 checks of 11. The two Madrid CRTM feeds account
+for 34 of those: five required files could not be read for 17 days, and their
+published D (60.1) would have been an F (33.9). The file names come from
+re-running the validator on 37 of the 43 archived feeds that started a carry;
+for the other 6 the notice was treated as covering the whole feed, so those
+counts are an upper bound.
