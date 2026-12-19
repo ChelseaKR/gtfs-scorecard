@@ -114,6 +114,14 @@ the declared public surface).
 
 ### Fixed
 
+- **`scorecard explain` says why a category was not measured (#364).** An
+  unmeasured category's trail used to print one generic line, which dropped
+  the reason the artifact already publishes (an agency's realtime note, or a
+  held mirror copy's freshness with its reason code). The trail now leads
+  with the artifact's own reason, or says the artifact records none. It still
+  carries no score, weight or contribution for that category. Output shape
+  and schema are unchanged; only a note's wording differs.
+
 - Five Virginia records no longer cite `virginia-gtfs.com` for their data
   terms. That domain's current registration dates from October 2025, and it
   carries a copy of the state's page beside freight marketing. Four records now

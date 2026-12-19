@@ -409,6 +409,25 @@ def _residual_reason(name: str, residual: float, n_deductions: int, score: float
     return _STRUCTURAL_RESIDUAL_REASONS.get(name, "unexplained")
 
 
+def _unmeasured_reason(payload: dict[str, Any]) -> str:
+    """Why a category was not measured, in the artifact's own words.
+
+    The artifact already says why (an agency's realtime note, a held mirror
+    copy's freshness, or the default "not scored yet"). Replacing that with a
+    generic line would drop the one sentence a reader disputing the grade
+    needs. When the artifact records no reason, the trail says so rather than
+    implying one.
+    """
+    summary = payload.get("summary")
+    code = payload.get("reason")
+    code_text = f" (reason code: {code})" if isinstance(code, str) and code.strip() else ""
+    if isinstance(summary, str) and summary.strip():
+        return f"Reason recorded in the artifact{code_text}: {summary.strip()}"
+    if code_text:
+        return f"Reason recorded in the artifact{code_text}."
+    return "The artifact records no reason this category was not measured."
+
+
 def _category_trails(
     categories_payload: dict[str, Any], measured_names: list[str], total_weight: float
 ) -> list[CategoryTrail]:
@@ -426,8 +445,9 @@ def _category_trails(
                     raw_weight=raw_weight,
                     applied_weight=None,
                     notes=[
+                        _unmeasured_reason(payload),
                         "Not measured this run. Its weight is redistributed across the "
-                        "measured categories, so it never counts against the grade."
+                        "measured categories, so it never counts against the grade.",
                     ],
                 )
             )

@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from scorecard_pipeline.cli import main
 from scorecard_pipeline.explain import (
@@ -28,6 +30,7 @@ from scorecard_pipeline.explain import (
     render_markdown,
     render_text,
 )
+from scorecard_pipeline.score import published_score
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = REPO_ROOT / "data" / "artifacts"
@@ -613,3 +616,188 @@ def test_the_schema_rejects_what_it_claims_to_reject(apply: Any) -> None:
     base = _trail_json()
     validator.validate(base)  # the control: the unmutated trail is valid
     assert not validator.is_valid(_mutate(base, apply))
+
+
+# --------------------------------------------------------------------------
+# Not measured, and why. Absence is never shown as a value: an unmeasured
+# category carries no number, and its reason is the artifact's own sentence,
+# not a generic line that drops it.
+# --------------------------------------------------------------------------
+
+
+_HELD_FRESHNESS_SUMMARY = (
+    "Not graded. The feed URL on file could not be downloaded, and the Mobility "
+    "Database mirror copy scored instead ended its service on 2024-11-30."
+)
+
+
+def _held_freshness_artifact() -> dict[str, Any]:
+    """Freshness held out from a mirror copy, as score.hold_mirror_freshness writes it.
+
+    correctness 80.0 x (0.35/0.60) + completeness 64.0 x (0.25/0.60)
+    = 46.6667 + 26.6667 = 73.3333, published as 73.3.
+    """
+    art = _artifact()
+    art["categories"]["freshness"] = {
+        "name": "freshness",
+        "status": "not_yet_measured",
+        "weight": 0.20,
+        "reason": "mirror_copy_expired",
+        "summary": _HELD_FRESHNESS_SUMMARY,
+        "mirror_copy": {"service_start": "2024-01-01", "service_end": "2024-11-30"},
+    }
+    art["overall"] = {
+        "score": 73.3,
+        "grade": "C",
+        "margin_to_next_band": 6.7,
+        "margin_to_lower_band": 3.3,
+    }
+    return art
+
+
+def test_an_unmeasured_category_carries_the_artifacts_own_reason() -> None:
+    art = _artifact()
+    note = "This agency publishes realtime, but the feed needs a key we do not hold."
+    art["categories"]["realtime"]["summary"] = note
+    trail = build_trail(art)
+    realtime = next(c for c in trail.categories if c.name == "realtime")
+    assert realtime.measured is False
+    assert realtime.notes[0] == f"Reason recorded in the artifact: {note}"
+    text = render_text(trail)
+    assert "realtime (weight 20%) - not measured" in text
+    assert note in text
+    assert note in render_markdown(trail)
+    payload = json.loads(render_json(trail))
+    rt = next(c for c in payload["categories"] if c["name"] == "realtime")
+    assert rt["score"] is None
+    assert rt["contribution"] is None
+    assert rt["deductions"] == []
+    assert any(note in n for n in rt["notes"])
+
+
+def test_a_held_category_shows_its_reason_code_and_costs_nothing() -> None:
+    trail = build_trail(_held_freshness_artifact())
+    freshness = next(c for c in trail.categories if c.name == "freshness")
+    assert freshness.measured is False
+    assert freshness.score is None
+    assert freshness.applied_weight is None
+    assert freshness.contribution is None
+    assert freshness.deductions == []
+    assert freshness.notes[0] == (
+        f"Reason recorded in the artifact (reason code: mirror_copy_expired): "
+        f"{_HELD_FRESHNESS_SUMMARY}"
+    )
+    # Its weight went to the measured categories, and the total still adds up.
+    applied = {c.name: c.applied_weight for c in trail.categories if c.measured}
+    assert applied["correctness"] == pytest.approx(0.35 / 0.60)
+    assert applied["completeness"] == pytest.approx(0.25 / 0.60)
+    assert trail.recomputed_published == 73.3
+    assert trail.reconciles
+
+
+def test_an_unmeasured_category_with_no_recorded_reason_says_so() -> None:
+    art = _artifact()
+    trail = build_trail(art)
+    realtime = next(c for c in trail.categories if c.name == "realtime")
+    assert realtime.notes[0] == "The artifact records no reason this category was not measured."
+    art["categories"]["realtime"]["reason"] = "no_feed"
+    trail = build_trail(art)
+    realtime = next(c for c in trail.categories if c.name == "realtime")
+    assert realtime.notes[0] == "Reason recorded in the artifact (reason code: no_feed)."
+
+
+@pytest.mark.skipif(not ARTIFACTS.is_dir(), reason="published corpus not in this checkout")
+def test_every_unmeasured_reason_in_the_corpus_reaches_the_trail() -> None:
+    """Over the real corpus: no unmeasured category loses its published reason."""
+    seen = 0
+    for path in _published_artifacts():
+        try:
+            artifact = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):  # pragma: no cover
+            continue
+        try:
+            trail = build_trail(artifact)
+        except UnknownRubricVersion:
+            continue
+        for category in trail.categories:
+            if category.measured:
+                continue
+            assert category.score is None, path.parent.name
+            assert category.contribution is None, path.parent.name
+            summary = artifact["categories"].get(category.name, {}).get("summary")
+            if isinstance(summary, str) and summary.strip():
+                seen += 1
+                assert summary.strip() in category.notes[0], path.parent.name
+    assert seen > 0, "no unmeasured category with a reason was seen in the corpus"
+
+
+# --------------------------------------------------------------------------
+# Property: over any mix of measured and unmeasured categories, the listed
+# deductions sum to each category's drop from 100, and the weighted
+# contributions sum to the published overall score.
+# --------------------------------------------------------------------------
+
+_WEIGHTS = {"correctness": 0.35, "freshness": 0.20, "completeness": 0.25, "realtime": 0.20}
+
+
+@st.composite
+def _scored_artifacts(draw: Any) -> dict[str, Any]:
+    measured = draw(st.sets(st.sampled_from(sorted(_WEIGHTS)), min_size=1, max_size=4).map(sorted))
+    art = _artifact()
+    categories: dict[str, Any] = {}
+    scores: dict[str, float] = {}
+    for name in _WEIGHTS:
+        if name not in measured:
+            categories[name] = {
+                "name": name,
+                "status": "not_yet_measured",
+                "weight": _WEIGHTS[name],
+                "summary": f"{name} not measured in this generated case.",
+            }
+            continue
+        # Deductions in tenths of a point, so every figure is exact at one
+        # decimal and the score is 100 minus their sum, as score.py publishes it.
+        tenths = draw(st.lists(st.integers(min_value=1, max_value=250), max_size=5))
+        if sum(tenths) > 1000:
+            tenths = [1000]
+        score = round(100.0 - sum(tenths) / 10, 1)
+        categories[name] = {
+            "name": name,
+            "status": "measured",
+            "score": score,
+            "weight": _WEIGHTS[name],
+            "findings": [
+                {"code": f"generated_{i}", "severity": "WARNING", "count": 1, "points": t / 10}
+                for i, t in enumerate(tenths)
+            ],
+        }
+        scores[name] = score
+    # The overall exactly as score.build_scorecard forms it, in the same
+    # floating-point order, so a halfway value rounds the way the pipeline's does.
+    measured_weight = sum(_WEIGHTS[n] for n in measured)
+    total = sum(scores[n] * (_WEIGHTS[n] / measured_weight) for n in scores)
+    art["categories"] = categories
+    art["overall"] = {
+        "score": published_score(total),
+        "grade": "C",
+        "margin_to_next_band": 0.0,
+        "margin_to_lower_band": 0.0,
+    }
+    return art
+
+
+@settings(max_examples=200, deadline=None)
+@given(_scored_artifacts())
+def test_deductions_and_contributions_sum_to_the_published_score(art: dict[str, Any]) -> None:
+    trail = build_trail(art)
+    applied = [c.applied_weight for c in trail.categories if c.measured]
+    assert round(sum(a for a in applied if a is not None), 9) == 1.0
+    for cat in trail.categories:
+        if not cat.measured:
+            assert cat.score is None and cat.contribution is None and cat.deductions == []
+            assert cat.notes[0].startswith("Reason recorded in the artifact: ")
+            continue
+        assert cat.points_total == pytest.approx(cat.score_delta, abs=1e-9)
+        assert cat.residual == 0.0
+    assert trail.recomputed_published == trail.published_overall_score
+    assert trail.reconciles
