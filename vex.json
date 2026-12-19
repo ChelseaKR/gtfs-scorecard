@@ -2,19 +2,19 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
   "serialNumber": "urn:uuid:78832d4f-c352-48f0-b872-671567120801",
-  "version": 4,
+  "version": 5,
   "metadata": {
-    "timestamp": "2026-10-30T00:00:00Z",
+    "timestamp": "2026-12-19T00:00:00Z",
     "component": {
       "type": "application",
-      "bom-ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli",
+      "bom-ref": "pkg:github/MobilityData/gtfs-validator@9.0.1?type=cli",
       "name": "gtfs-validator-cli",
-      "version": "8.0.1",
-      "purl": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli",
+      "version": "9.0.1",
+      "purl": "pkg:github/MobilityData/gtfs-validator@9.0.1?type=cli",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "19293ddd9b6f954f216d4f12054bd8a3232921751c4484339e339764a91000e2"
+          "content": "59616efa88ea0abe83feb00bc961f925e7ac6ea5629bf5e0ca8a1cc6cc4e2ccb"
         }
       ]
     }
@@ -22,159 +22,25 @@
   "components": [],
   "vulnerabilities": [
     {
-      "id": "CVE-2022-25647",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2022-25647"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "The CLI serializes validator results with Gson. It does not deserialize attacker-controlled JSON into application types on the GTFS scoring path. Reassess when MobilityData publishes a release newer than 8.0.1.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2014-0114",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2014-0114"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "Commons BeanUtils is shaded transitively through commons-validator, but the validator CLI does not bind request properties or invoke the affected PropertyUtils APIs.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2019-10086",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2019-10086"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "Commons BeanUtils is shaded transitively through commons-validator, but the validator CLI does not bind request properties or invoke the affected PropertyUtils APIs.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2025-48734",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-48734"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "Commons BeanUtils is shaded transitively through commons-validator, but the validator CLI does not bind request properties or invoke the affected enum-property introspection APIs.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2021-35515",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-35515"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "protected_by_mitigating_control",
-        "response": ["workaround_available"],
-        "detail": "The service accepts ZIP GTFS feeds only. Python preflight rejects unreadable archives, excessive entry counts, oversized entries, excessive expanded size, and extreme compression ratios before Java starts; workers also have bounded memory and execution time.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2021-35516",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-35516"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "protected_by_mitigating_control",
-        "response": ["workaround_available"],
-        "detail": "The service accepts ZIP GTFS feeds only. Python preflight rejects unreadable archives, excessive entry counts, oversized entries, excessive expanded size, and extreme compression ratios before Java starts; workers also have bounded memory and execution time.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2021-35517",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-35517"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "protected_by_mitigating_control",
-        "response": ["workaround_available"],
-        "detail": "The service accepts ZIP GTFS feeds only. Python preflight rejects unreadable archives, excessive entry counts, oversized entries, excessive expanded size, and extreme compression ratios before Java starts; workers also have bounded memory and execution time.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2021-36090",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-36090"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "protected_by_mitigating_control",
-        "response": ["workaround_available"],
-        "detail": "Python archive preflight rejects unreadable ZIPs, excessive entry counts, oversized entries, excessive expanded size, and extreme compression ratios before Java starts; workers also have bounded memory and execution time.",
-        "firstIssued": "2026-07-10T20:30:00Z",
-        "lastUpdated": "2026-07-10T20:30:00Z"
-      }
-    },
-    {
-      "id": "CVE-2026-54399",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-54399"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "The advisory is against the Apache HttpComponents Core HTTP/1.1 message parser. That parser is only reached through the validator's own feed download (-u/--url); this pipeline never uses it. run_validator() in pipeline/src/scorecard_pipeline/validate.py is the single place that starts the JVM, and it always passes -i with a local path -- including on the ad-hoc/instant-score path, where cli.run_adhoc downloads the feed with the Python fetcher first and hands the validator the file on disk. Measured rather than asserted, inside the built compute image on 2026-08-16: `java -verbose:class -jar /opt/validator/gtfs-validator.jar -i <local zip> -o <dir> -c us` loads 5953 classes and 0 of them are org.apache.hc.*; the same command with -u loads 140 org.apache.hc.core5.* classes. (The validator's version-update check does make an outbound call on both paths, but over the JDK's own sun.net.www.protocol.https stack, not Apache HttpComponents.) test_validator_is_never_handed_a_url in pipeline/tests/test_security_vex.py fails if run_validator ever grows a URL argument. Reassess when MobilityData publishes a release newer than 8.0.1 built on httpcore5 5.4.3 or later.",
-        "firstIssued": "2026-08-16T00:00:00Z",
-        "lastUpdated": "2026-08-16T00:00:00Z"
-      }
-    },
-    {
-      "id": "CVE-2026-54428",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-54428"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "The advisory is against the Apache HttpComponents Core HTTP/2 HPACK decoder, which needs an HTTP/2 connection to a remote peer. Same measured basis as CVE-2026-54399: the validator only opens connections when given -u/--url, and this pipeline only ever gives it -i with a local path, so no org.apache.hc.* class is loaded on the scoring path. Reassess when MobilityData publishes a release newer than 8.0.1 built on httpcore5-h2 5.4.3 or later.",
-        "firstIssued": "2026-08-16T00:00:00Z",
-        "lastUpdated": "2026-08-16T00:00:00Z"
-      }
-    },
-    {
       "id": "CVE-2026-75140",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-75140"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
+      "source": {
+        "name": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-75140"
+      },
+      "affects": [
+        {
+          "ref": "pkg:github/MobilityData/gtfs-validator@9.0.1?type=cli"
+        }
+      ],
       "analysis": {
         "state": "not_affected",
         "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "The advisory is against jsoup's XML tree builder (org.jsoup.parser.XmlTreeBuilder), which a caller enters only by parsing a document with Parser.xmlParser(). jsoup 1.15.4 is in this jar because the validator declares com.vladsch.flexmark:flexmark-all 0.64.8 (main/build.gradle, libs.flexmark), and two of its modules, flexmark-html2md-converter and flexmark-pdf-converter, declare jsoup in their bundled poms; the validator's own source never names jsoup. The validator's only use of flexmark is reportsummary.model.NoticeView, which renders each notice's own documentation Markdown to HTML with flexmark's Parser and HtmlRenderer (FeedMetadata imports a flexmark Pair type and nothing else). That Markdown is the validator's notice documentation, not feed content, and the path does not involve jsoup. Measured rather than asserted on 2026-10-06 against the sha256-pinned jar. A constant-pool scan of every class in the jar finds org.jsoup referenced only from 14 com.vladsch.flexmark.html2md classes and 1 com.vladsch.flexmark.pdf class, no class outside org.jsoup references XmlTreeBuilder, and no class outside those two flexmark packages references them, so no class in the jar outside flexmark's own converter packages holds a reference into jsoup. `java -verbose:class -jar gtfs-validator-8.0.1-cli.jar -i <local zip> -o <dir> -c us` (OpenJDK 17.0.20.1, same jar bytes as the images) on the pipeline's fixture feed produces report.html and loads 5965 classes: 413 com.vladsch.flexmark.*, 420 org.thymeleaf.*, 52 com.univocity.* (the CSV reader), and 0 org.jsoup.*. The validator reads GTFS as CSV, and this pipeline only ever hands it a local zip (test_validator_is_never_handed_a_url), so no feed-controlled XML reaches any parser. Reassess when MobilityData publishes a release newer than 8.0.1 built on jsoup 1.23.2 or later.",
+        "response": [
+          "will_not_fix"
+        ],
+        "detail": "The advisory is against jsoup's XML tree builder (org.jsoup.parser.XmlTreeBuilder), which a caller enters only by parsing a document with Parser.xmlParser(). jsoup 1.15.4 is still in the 9.0.1 jar because the validator still declares com.vladsch.flexmark:flexmark-all 0.64.8 (main/build.gradle, libs.flexmark), and two of its modules, flexmark-html2md-converter and flexmark-pdf-converter, declare jsoup in their bundled poms; the validator's own source never names jsoup. The validator's only use of flexmark is reportsummary.model.NoticeView, which renders each notice's own documentation Markdown to HTML with flexmark's Parser and HtmlRenderer (FeedMetadata imports a flexmark Pair type and nothing else). That Markdown is the validator's notice documentation, not feed content, and the path does not involve jsoup. First measured on 2026-10-06 against the 8.0.1 jar, and measured again on 2026-12-19 against the sha256-pinned 9.0.1 jar. A constant-pool scan of every class in the 9.0.1 jar finds org.jsoup referenced only from 14 com.vladsch.flexmark.html2md classes and 1 com.vladsch.flexmark.pdf class, no class outside org.jsoup references XmlTreeBuilder, no class outside those two flexmark packages references them, and no org.mobilitydata class references org.jsoup, so no class in the jar outside flexmark's own converter packages holds a reference into jsoup. `java -verbose:class -jar gtfs-validator-9.0.1-cli.jar -i <local zip> -o <dir> -c us` (OpenJDK 27.0.1.1, same jar bytes as the images) on the pipeline's fixture feed produces report.html and loads 6707 classes: 413 com.vladsch.flexmark.*, 433 org.thymeleaf.*, 47 com.univocity.* (the CSV reader), and 0 org.jsoup.*. The validator reads GTFS as CSV, and this pipeline only ever hands it a local zip (test_validator_is_never_handed_a_url), so no feed-controlled XML reaches any parser. Reassess when MobilityData publishes a release newer than 9.0.1 built on jsoup 1.23.2 or later.",
         "firstIssued": "2026-10-06T00:00:00Z",
-        "lastUpdated": "2026-10-06T00:00:00Z"
-      }
-    },
-    {
-      "id": "CVE-2026-102554",
-      "source": {"name": "NVD", "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-102554"},
-      "affects": [{"ref": "pkg:github/MobilityData/gtfs-validator@8.0.1?type=cli"}],
-      "analysis": {
-        "state": "not_affected",
-        "justification": "code_not_reachable",
-        "response": ["will_not_fix"],
-        "detail": "The advisory (GHSA-xxph-c9ww-hj94) is against Java native deserialization of Guava's CompactHashMap, CompactHashSet and MapMakerInternalMap: their readObject(ObjectInputStream) trusts a size read from the stream and allocates arrays to match, so a crafted serialized stream can exhaust the heap. Guava 31.0.1-jre is shaded into this jar; the fix is Guava 33.7.2, and no MobilityData release ships it (8.0.1 is still the latest release as of 2026-10-30). Reaching the flaw needs an ObjectInputStream fed attacker bytes. The validator reads GTFS as CSV and writes its reports with Gson; it never Java-deserializes feed content. Measured rather than asserted on 2026-10-30 against the sha256-pinned jar. A constant-pool scan of all 1005 org.mobilitydata classes in the jar finds 0 that reference java/io/ObjectInputStream or readObject. `java -verbose:class -jar gtfs-validator-8.0.1-cli.jar -i <local zip> -o <dir> -c us` (OpenJDK 21.0.11; same jar bytes as the images) on the pipeline's fixture feed produces report.html and loads 6199 classes: 344 com.google.common.*, with 0 CompactHashMap, 0 CompactHashSet and 0 MapMakerInternalMap. java.io.ObjectInputStream is loaded once, through a jar: URL immediately after com.google.i18n.phonenumbers.PhoneNumberUtil, which is libphonenumber reading its own metadata bundled inside the jar, not input from the feed. This pipeline only ever hands the validator a local zip (test_validator_is_never_handed_a_url). Reassess when MobilityData publishes a release newer than 8.0.1 built on Guava 33.7.2 or later.",
-        "firstIssued": "2026-10-30T00:00:00Z",
-        "lastUpdated": "2026-10-30T00:00:00Z"
+        "lastUpdated": "2026-12-19T00:00:00Z"
       }
     }
   ]

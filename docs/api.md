@@ -270,7 +270,7 @@ Changelog:
     "rubric_version": "1.3",
     "provenance": "GTFS Scorecard's project-authored weights, deductions, thresholds, grade bands, and fix ranking, informed by the California Transit Data Guidelines and the MobilityData gtfs-validator. It is not a worldwide standard or a compliance determination."
   },
-  "validator_version": "8.0.1",       // the MobilityData gtfs-validator release used
+  "validator_version": "9.0.1",       // the MobilityData gtfs-validator release used
   "agency": { "id": "barrie-transit", "name": "Barrie Transit (Ontario)",
               "country": "CA", "subdivision_code": "CA-ON",
               "subdivision_name": "Ontario",
@@ -546,7 +546,7 @@ whole picture in a single request rather than fetching each `latest.json`.
       "snapshot_date": "2026-06-12", "days_until_expiry": 120,
       "service_horizon_status": "within_review_threshold", "expiry_status": "current",
       "ntd_ready": "ready", "google_gate": "pass", "stops": 312,
-      "mdb_id": "1234", "validator_version": "8.0.1", "rubric_version": "1.3",
+      "mdb_id": "1234", "validator_version": "9.0.1", "rubric_version": "1.3",
       "scoring_profile_id": "gtfs-scorecard-1.3",
       "scoring_profile_rubric_version": "1.3",
       "retrieved_at": "2026-06-12T13:25:01+00:00", "feed_sha256": "...",
@@ -810,7 +810,7 @@ rather than left for a consumer to discover.
     "eligible_count": 1000,
     "required_rubric_version": "1.3",
     "required_scoring_profile_id": "gtfs-scorecard-1.3",
-    "required_validator_version": "8.0.1",
+    "required_validator_version": "9.0.1",
     "required_reader_archive_profile": "raw-v1",
     "required_measured_categories": ["correctness", "freshness", "completeness"]
   },
@@ -835,7 +835,7 @@ rather than left for a consumer to discover.
   "comparison": { "eligible_count": 2, "excluded_count": 0,
                   "required_rubric_version": "1.3",
                   "required_scoring_profile_id": "gtfs-scorecard-1.3",
-                  "required_validator_version": "8.0.1",
+                  "required_validator_version": "9.0.1",
                   "required_reader_archive_profile": "raw-v1",
                   "required_measured_categories":
                     ["correctness", "freshness", "completeness"] },

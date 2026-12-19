@@ -12,6 +12,9 @@ when a new unreadable-file notice arrived, a validator notice that went away is
 
 The codes were confirmed against validator 8.0.1 by planting each mistake in a
 small feed with a known error (docs/findings/2026-12-17-errors-hidden-by-unreadable-files.md).
+On 2026-12-19 the same plant was re-run on 9.0.1: a short row in ``stops.txt``
+still removes a ``foreign_key_violation`` from ``stop_times.txt``, and 9.0.1
+skips checks for an unparsed file exactly as 8.0.1 did (ValidatorLoader).
 
 Rubric 1.6 also keeps such a finding in the grade. :func:`still_hidden` lists
 the notices the last record reported that this check could not have seen, using

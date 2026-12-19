@@ -19,7 +19,7 @@ published profile, not a local compliance determination.
    https://dot.ca.gov/cal-itp/california-transit-data-guidelines-v4_0
    v4.0 groups expectations into compliance tiers (NTD Mandate, Caltrans
    Check, Recommended, Experimental).
-2. **MobilityData gtfs-validator** (v8.0.1, the canonical validator) and its
+2. **MobilityData gtfs-validator** (v9.0.1, the canonical validator) and its
    notice taxonomy: https://gtfs-validator.mobilitydata.org/rules.html
    Severities: ERROR (spec violations), WARNING (spec recommendations and
    GTFS Best Practices), INFO (worth attention).
@@ -172,7 +172,7 @@ notice spread over more files may name only some of them. A notice that names
 no file counts as the whole feed. Errors already hidden when rubric 1.6 took
 effect are not recovered, because the record before them did not list them.
 When the previous record cannot be read, nothing is carried. The table of
-files is for validator 8.0.1 and must be rebuilt with every validator upgrade. The evidence is in
+files is for validator 9.0.1 (rebuilt 2026-12-19) and must be rebuilt with every validator upgrade. The evidence is in
 `docs/findings/2026-12-17-errors-hidden-by-unreadable-files.md`.
 
 ## Freshness (20%)

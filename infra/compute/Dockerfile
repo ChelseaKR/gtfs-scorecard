@@ -51,10 +51,10 @@ RUN pip install --no-cache-dir /opt/pipeline boto3
 
 # Cache the validator jar into the image so cold starts do not download it.
 ENV SCORECARD_VALIDATOR_JAR=/opt/validator/gtfs-validator.jar
-COPY data/cache/gtfs-validator-8.0.1-cli.jar ${SCORECARD_VALIDATOR_JAR}
-# Verify the jar is the published MobilityData v8.0.1 CLI release; a poisoned
+COPY data/cache/gtfs-validator-9.0.1-cli.jar ${SCORECARD_VALIDATOR_JAR}
+# Verify the jar is the published MobilityData v9.0.1 CLI release; a poisoned
 # build-context cache fails the build rather than shipping silently.
-RUN echo "19293ddd9b6f954f216d4f12054bd8a3232921751c4484339e339764a91000e2  ${SCORECARD_VALIDATOR_JAR}" | sha256sum -c -
+RUN echo "59616efa88ea0abe83feb00bc961f925e7ac6ea5629bf5e0ca8a1cc6cc4e2ccb  ${SCORECARD_VALIDATOR_JAR}" | sha256sum -c -
 
 # The worker handler (SQS -> score one agency -> upload).
 COPY infra/compute/worker.py ${LAMBDA_TASK_ROOT}/worker.py
