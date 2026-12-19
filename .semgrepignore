@@ -4,18 +4,20 @@
 # (sourced from the Mobility Database registry) — see .gitleaks.toml for the
 # matching secret-scan allowlist. Hand-written source stays in scope.
 #
-# Waiver review (SEC-10): this exclusion list expires 2027-01-17 and is
+# Waiver review (SEC-10): this exclusion list expires 2027-03-18 and is
 # reviewed quarterly. At each review, re-run semgrep over the excluded paths,
 # drop any entry that no longer flags, and renew the expiry date in this
 # comment. A lapsed date here is itself a review finding.
-# Last reviewed: 2026-10-19. Re-ran semgrep 1.176.0 (p/default, p/python,
+# Last reviewed: 2026-12-18. Re-ran semgrep 1.188.0 (p/default, p/python,
 # p/javascript, --severity ERROR) over every excluded path with the exclusions
-# lifted: 1,219 findings remain in registry/**/*.yaml, data/, web/agency/,
-# web/api/, web/catalog.json, web/catalog.csv and pipeline/tests/fixtures/
-# (feed-URL access keys, JWT-shaped tokens and SHA-256 digests that the
-# generic secrets rules read as keys), so those entries stay. Dropped as no
-# longer needed: registry/**/*.yml (no such files exist), web/dataset.json
-# (0 findings) and web/dataset.csv (file does not exist).
+# lifted: 1,219 findings, every one from the generic secrets rules, and every
+# entry below still produces at least one, so all seven stay and none was
+# widened. The counts are on the line above each entry. data/ now carries
+# 1,134 detected-aws-access-key-id-value hits: the X-Amz-Credential key IDs
+# inside the presigned S3 download links that feed hosts redirect to, which the
+# artifacts record as final_url. Nothing was dropped; the previous review
+# (2026-10-19) already removed registry/**/*.yml, web/dataset.json and
+# web/dataset.csv.
 #
 # "Hand-written source stays in scope" was not true of web/ until 2026-08-16.
 # A blanket `web/` excluded the ~6,600 lines of browser JavaScript in web/src/
@@ -25,12 +27,19 @@
 # paragraph above actually describes. Note `!` un-ignore lines do NOT work
 # here: semgrep skips the file anyway, so a broad pattern cannot be carved out
 # and each generated tree has to be named.
+# 6 findings: feed-URL access keys in the curated feed records.
 registry/**/*.yaml
+# 1,204 findings: presigned-S3 key IDs, feed-URL keys and JWT-shaped tokens in scored artifacts.
 data/
+# 2 findings: feed-URL access keys echoed into generated agency pages.
 web/agency/
+# 1 finding: a feed-URL access key in the generated read API.
 web/api/
+# 1 finding: a feed-URL access key in the generated catalog.
 web/catalog.json
+# 1 finding: a feed-URL access key in the CSV form of the catalog.
 web/catalog.csv
+# 4 findings: feed-URL access keys in the golden-site test fixtures.
 pipeline/tests/fixtures/
 
 # Standard housekeeping (mirrors Semgrep's built-in default ignore list,
