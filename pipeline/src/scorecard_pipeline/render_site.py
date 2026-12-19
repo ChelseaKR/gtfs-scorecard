@@ -159,6 +159,22 @@ log = logging.getLogger(__name__)
 
 FIX_CODES_WITH_PAGES: set[str] = set()  # filled in by render_fixes()
 
+#: The five validator notices ranked on /fix/common-validator-findings/
+#: (docs/common-validator-findings.md), chosen from the published problem
+#: counts of 2026-12-19. Data, not prose: tests/test_common_validator_findings.py
+#: asserts the guide has a section for each, so the list and the page move together.
+COMMON_VALIDATOR_FINDINGS: tuple[str, ...] = (
+    "unknown_column",
+    "mixed_case_recommended_field",
+    "missing_feed_contact_email_and_url",
+    "non_ascii_or_non_printable_char",
+    "missing_recommended_field",
+)
+COMMON_FINDINGS_PATH = "/fix/common-validator-findings/"
+#: Filled in by render_site() only when the guide page is written, so no
+#: finding links to a page that a checkout without the document lacks.
+COMMON_FINDINGS_LINKED: set[str] = set()
+
 
 def _strip_blank_line_whitespace(markup: str) -> str:
     """Keep optional template fragments from leaving whitespace-only lines."""
@@ -225,8 +241,18 @@ def _fix_guide_link(code: str) -> str:
         return (
             f' · <a class="fix-guide" href="/fix/{esc(code)}/">'
             f"Read the fix guide for {esc(code)}</a>"
-        )
-    return ""
+        ) + _common_findings_link(code)
+    return _common_findings_link(code)
+
+
+def _common_findings_link(code: str) -> str:
+    """Point a finding at the common-findings guide when it ranks there."""
+    if code not in COMMON_FINDINGS_LINKED:
+        return ""
+    return (
+        f' · <a class="fix-guide" href="{COMMON_FINDINGS_PATH}">'
+        f"{esc(code)} in the five most common validator findings</a>"
+    )
 
 
 _SAFE_FINDING_CODE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -8289,8 +8315,14 @@ def _tech_article_jsonld(
     return article
 
 
-def _render_fix_index(guides: list[dict[str, str]]) -> str:
+def _render_fix_index(guides: list[dict[str, str]], *, common_guide: bool = False) -> str:
     """Topic hub for the curated GTFS errors and fixes knowledge base."""
+    common = (
+        f'<p>New to these reports? Start with <a href="{COMMON_FINDINGS_PATH}">'
+        "Fix the five most common validator findings</a>.</p>"
+        if common_guide
+        else ""
+    )
     grouped: dict[str, list[dict[str, str]]] = {}
     for guide in guides:
         grouped.setdefault(guide["category"], []).append(guide)
@@ -8326,7 +8358,7 @@ def _render_fix_index(guides: list[dict[str, str]]) -> str:
     <p class="page-lede">Plain-language guides to GTFS findings and data gaps that
     affect riders most. Start with the code on your scorecard, then follow the steps and
     republish the feed.</p>
-    {"".join(sections)}"""
+    {common}{"".join(sections)}"""
     jsonld = {
         "@context": "https://schema.org",
         "@type": "CollectionPage",
@@ -8431,6 +8463,66 @@ def _render_crosswalk_page(document: _AuthoredMarkdown) -> str:
         body=body,
         jsonld=jsonld,
     )
+
+
+#: Meta description for /fix/common-validator-findings/ (50-155 characters).
+COMMON_FINDINGS_DESCRIPTION = (
+    "The five gtfs-validator notices found in the most feeds on the scorecard, "
+    "with counts and the usual fix for each one."
+)
+
+
+def _render_common_findings_page(document: _AuthoredMarkdown) -> str:
+    """The five most common validator findings (docs/common-validator-findings.md).
+
+    The counts are authored and dated in the document; /problems/ carries the
+    live ones. Like /gtfs-validator/, the H1 is the page title and drops the
+    site name when both will not fit the title budget."""
+    canonical = f"{BASE_URL}{COMMON_FINDINGS_PATH}"
+    body_html, title_text = _md_to_html(document.body)
+    title_text = title_text or "Fix the five most common validator findings"
+    branded = f"{title_text} — GTFS Scorecard"
+    page_title = branded if len(branded) <= _TITLE_MAX else title_text
+    body_html = _insert_authored_dates(body_html, document)
+    crumb = _breadcrumb(
+        [("Home", "/"), ("GTFS errors and fixes", "/fix/"), ("Most common findings", None)]
+    )
+    body = f"""    {crumb}
+    <a class="backlink" href="/fix/">&larr; All GTFS fixes</a>
+    <article class="feed-details">{body_html}</article>"""
+    jsonld = _tech_article_jsonld(
+        headline=title_text,
+        description=COMMON_FINDINGS_DESCRIPTION,
+        canonical=canonical,
+    )
+    jsonld["datePublished"] = document.date_published
+    jsonld["dateModified"] = document.date_modified
+    return _page(
+        title=page_title,
+        description=COMMON_FINDINGS_DESCRIPTION,
+        canonical=canonical,
+        body=body,
+        jsonld=jsonld,
+    )
+
+
+def _write_common_findings_page(root: Path, write: Callable[..., None]) -> bool:
+    """Write the common-findings guide when its document exists, list it in the
+    sitemap with the authored ``date_modified``, and turn on the finding links
+    to it. Returns whether the page was written. Kept out of render_site() so
+    the orchestrator gains no branch (docs/lint-complexity-ratchet.md)."""
+    common_file = root / "docs" / "common-validator-findings.md"
+    if not common_file.exists():
+        return False
+    document = _parse_authored_markdown(common_file.read_text(), str(common_file))
+    write(
+        "fix/common-validator-findings/index.html",
+        _render_common_findings_page(document),
+        f"{BASE_URL}{COMMON_FINDINGS_PATH}",
+        lastmod=document.date_modified,
+    )
+    COMMON_FINDINGS_LINKED.update(COMMON_VALIDATOR_FINDINGS)
+    return True
 
 
 #: Meta description for /gtfs-validator/ (50-155 characters by site-seo.json).
@@ -14295,6 +14387,7 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
     ]
     sitemap_lastmods: dict[str, str] = {}
     FIX_CODES_WITH_PAGES.clear()  # rebuilt below; never carry state across calls
+    COMMON_FINDINGS_LINKED.clear()
 
     def write(
         rel: str, content: str, url: str | None = None, *, lastmod: str | None = None
@@ -14335,7 +14428,11 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
             f"{BASE_URL}/fix/{code}/",
             lastmod=document.date_modified,
         )
-    write("fix/index.html", _render_fix_index(fix_guides), f"{BASE_URL}/fix/")
+    write(
+        "fix/index.html",
+        _render_fix_index(fix_guides, common_guide=_write_common_findings_page(root, write)),
+        f"{BASE_URL}/fix/",
+    )
 
     write("how-to-read/index.html", _render_guide(), f"{BASE_URL}/how-to-read/")
     # Retire the hand-built visual prototype now that its strongest ideas live

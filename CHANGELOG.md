@@ -29,6 +29,12 @@ the declared public surface).
 
 ### Added
 
+- **A guide to the five most common validator findings**
+  (`/fix/common-validator-findings/`, from `docs/common-validator-findings.md`).
+  It ranks the five gtfs-validator notices in the most comparable feed records
+  as of 2026-12-19, with counts, and gives the usual fix for each, adapted from
+  the gtfs-quality-workshop self-study guide (CC BY-SA 4.0). The guides index
+  links to it, and so do agency findings for those five codes.
 - **Errors hidden by a file the validator could not read keep counting
   (rubric 1.6).** When a new mistake stops the validator from reading a file,
   every check that reads that file is skipped, and its old errors used to stop
