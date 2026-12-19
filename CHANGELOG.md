@@ -64,6 +64,19 @@ the declared public surface).
 
 ### Changed
 
+- **The validator is now MobilityData gtfs-validator 9.0.1 (was 8.0.1).**
+  The jar is pinned by its published SHA-256 in `validate.py` and both
+  Dockerfiles. A canary over the 100-agency sample (79 scored) moved the median
+  score by -0.9 points and six agencies down one band, mostly from two new
+  warnings: stops less than 2 meters apart, and a request for `trip_headsign`
+  (`docs/validator-canary-8.0.1-vs-9.0.1.md`, METHODOLOGY_CHANGELOG
+  2026-12-19). The 19 new notices have plain-language wording in
+  `notices.py`, and the `missing_recommended_file` wording now covers
+  `shapes.txt`. The check-to-file table behind rubric 1.6 is rebuilt from the
+  9.0.1 source. The container CVE exceptions drop from 12 to 1: 9.0.1 ships
+  fixed Gson, BeanUtils, Commons Compress, HttpComponents and Guava, and the
+  one left (jsoup, CVE-2026-75140) was measured again on the 9.0.1 jar and
+  renewed to 2027-03-19.
 - **A finding hidden by an unreadable file is no longer called cleared.** The
   validator skips every check that needs a file it could not read, so one new bad
   row can make old errors leave the report. The fix log, the agency page, the

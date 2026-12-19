@@ -128,6 +128,28 @@ def qualified_grade(grade: object, qualifier: object) -> str:
 # upgrades").
 METHODOLOGY_CHANGELOG: list[dict[str, str]] = [
     {
+        "rubric_version": "1.6",  # unchanged: validator upgrade only
+        "effective_date": "2026-12-19",
+        "summary": (
+            "Validator 8.0.1→9.0.1: median score shift -0.9 points, 6 of 79 "
+            "sampled agencies changed grade band, driven by "
+            "missing_recommended_field. The rubric, weights and bands are "
+            "unchanged; every move comes from what validator 9 reports. All six "
+            "moved down one band, and no score went up. Validator 9 asks for "
+            "trip_headsign (flagged at 24 of 79 sampled feeds, 18 of which had "
+            "no missing_recommended_field before) and adds 19 checks, chiefly "
+            "stops less than 2 meters apart (17 feeds), translations that match "
+            "nothing, and exact duplicate trips. It also asks for shapes.txt when "
+            "a feed has no demand-responsive service. Stops less than 2 meters "
+            "apart moved three of the six bands and the trip_headsign request "
+            "moved one; the other two moved on several new checks at once. "
+            "Validator 9 does not accept a stop_headsign at every stop in place "
+            "of trip_headsign, which rubric 1.4 does for the headsign score; 4 "
+            "sampled feeds lost points to that, and none changed band. Report: "
+            "docs/validator-canary-8.0.1-vs-9.0.1.md."
+        ),
+    },
+    {
         "rubric_version": "1.6",
         "effective_date": "2026-12-18",
         "summary": (

@@ -1,51 +1,15 @@
 vulnerabilities:
-  # MobilityData 8.0.1 is still the latest official gtfs-validator release as
-  # of 2026-10-06 (checked against the GitHub releases API). Its shaded CLI jar
-  # carries these fixed transitive-library CVEs, but no patched upstream
-  # artifact exists, and repackaging the jar ourselves would break the sha256
-  # pin to the published release that both Dockerfiles verify. Every entry here
-  # is about that one jar; vex.json records the code-path or archive-preflight
-  # justification for each time-bounded exception. CI tests keep this list, the
-  # VEX, and the validator pin synchronized. Expiries were renewed on 2026-10-06
-  # to 2027-01-04, the 90-day ceiling test_security_vex.py enforces, after
-  # re-checking the upstream release list and confirming that the sha256-pinned
-  # jar and the test-pinned invariants behind each justification are unchanged.
-  - id: CVE-2022-25647
-    statement: "Gson deserialization path is not used for untrusted GTFS input; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2014-0114
-    statement: "BeanUtils property binding is not invoked by the validator CLI; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2019-10086
-    statement: "BeanUtils property binding is not invoked by the validator CLI; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2025-48734
-    statement: "BeanUtils property binding is not invoked by the validator CLI; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2021-35515
-    statement: "GTFS archive size, entry, and compression limits run before Java; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2021-35516
-    statement: "GTFS archive size, entry, and compression limits run before Java; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2021-35517
-    statement: "GTFS archive size, entry, and compression limits run before Java; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2021-36090
-    statement: "GTFS archive size, entry, and compression limits run before Java; see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2026-54399
-    statement: "Validator is only ever given a local zip, so its Apache HTTP parser never loads; measured, see vex.json."
-    expired_at: 2027-01-04
-  - id: CVE-2026-54428
-    statement: "Validator is only ever given a local zip, so its HTTP/2 HPACK decoder never loads; measured, see vex.json."
-    expired_at: 2027-01-04
+  # gtfs-validator 9.0.1 (pinned 2026-12-19) ships fixed versions of every
+  # library behind the eleven 8.0.1 exceptions this file used to carry: Gson
+  # 2.15.0, commons-beanutils 1.11.0, commons-compress 1.28.0, httpcore5 and
+  # httpcore5-h2 5.4.4, and Guava 33.8.0-jre. A Trivy 0.77.0 scan of the
+  # sha256-pinned 9.0.1 CLI jar on 2026-12-19 (fresh vulnerability and Java
+  # DBs, HIGH/CRITICAL, fixable only, as container-scan.yml runs it) reports
+  # one finding, below. No MobilityData release ships the fix yet, and
+  # repackaging the jar ourselves would break the sha256 pin to the published
+  # release that both Dockerfiles verify. vex.json records the measured
+  # justification. CI tests keep this list, the VEX, and the validator pin
+  # synchronized, and hold the expiry to the 90-day ceiling.
   - id: CVE-2026-75140
-    statement: "jsoup is only referenced by flexmark's HTML-to-Markdown and PDF converters, which nothing in the validator calls; measured, see vex.json."
-    expired_at: 2027-01-04
-  # Added 2026-10-30 (Guava 31.0.1-jre shaded in the same 8.0.1 jar; fixed in
-  # Guava 33.7.2, which no MobilityData release ships yet). The flaw needs Java
-  # native deserialization of attacker bytes; nothing in the validator does that.
-  - id: CVE-2026-102554
-    statement: "Guava collections are never Java-deserialized from feed input; no org.mobilitydata class references ObjectInputStream; measured, see vex.json."
-    expired_at: 2027-01-04
+    statement: "jsoup is only referenced by flexmark's HTML-to-Markdown and PDF converters, which nothing in the validator calls; measured on 9.0.1, see vex.json."
+    expired_at: 2027-03-19

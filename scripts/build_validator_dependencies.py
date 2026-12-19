@@ -13,8 +13,8 @@ they are not listed. foreign_key_violation comes from generated checks over
 many pairs of files, so it is listed as "*".
 
 Usage:
-    git clone --depth 1 --branch v8.0.1 https://github.com/MobilityData/gtfs-validator.git SRC
-    python3 scripts/build_validator_dependencies.py SRC 8.0.1 \
+    git clone --depth 1 --branch v9.0.1 https://github.com/MobilityData/gtfs-validator.git SRC
+    python3 scripts/build_validator_dependencies.py SRC 9.0.1 \
         > pipeline/src/scorecard_pipeline/data/validator_dependencies.json
 """
 

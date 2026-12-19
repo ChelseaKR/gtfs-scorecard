@@ -27,7 +27,7 @@ from .net import safe_get
 
 log = logging.getLogger(__name__)
 
-VALIDATOR_VERSION = "8.0.1"
+VALIDATOR_VERSION = "9.0.1"
 VALIDATOR_JAR_URL = (
     "https://github.com/MobilityData/gtfs-validator/releases/download/"
     "v{version}/gtfs-validator-{version}-cli.jar"
@@ -53,6 +53,7 @@ VALIDATOR_JAR_URL = (
 #: ``scorecard reproduce`` can still run the validator a past grade used.
 VALIDATOR_JAR_SHA256: dict[str, str] = {
     "8.0.1": "19293ddd9b6f954f216d4f12054bd8a3232921751c4484339e339764a91000e2",
+    "9.0.1": "59616efa88ea0abe83feb00bc961f925e7ac6ea5629bf5e0ca8a1cc6cc4e2ccb",
 }
 
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")

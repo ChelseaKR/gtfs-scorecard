@@ -74,7 +74,8 @@
     "exclusion_counts": {
       "rubric_version_mismatch": 3,
       "scoring_profile_missing": 3,
-      "scoring_profile_rubric_missing": 3
+      "scoring_profile_rubric_missing": 3,
+      "validator_version_mismatch": 3
     },
     "individual_percentiles_published": false,
     "measured_category_cohorts": {},
@@ -83,7 +84,7 @@
     "required_reader_archive_profile": "raw-v1",
     "required_rubric_version": "1.6",
     "required_scoring_profile_id": "gtfs-scorecard-1.6",
-    "required_validator_version": "8.0.1"
+    "required_validator_version": "9.0.1"
   },
   "count": 3,
   "fields": [
