@@ -145,6 +145,36 @@ freshness (3.3, two days of runway). Removing the mixed-case notice entirely
 would have left that feed at F 52.9. No separate cap is applied to style
 notices; ADR 0062 records why.
 
+### Errors hidden by a file the validator could not read (rubric 1.6)
+
+The validator skips every check that needs a file it could not fully read.
+One short row in `stops.txt` is reported, and the errors that need stops
+leave the report although nothing about them changed. Before rubric 1.6 those
+errors stopped costing points, so a new mistake could raise the grade. Nassau
+Inter-County Express went from F 48.4 to D 61.5 on such a day.
+
+Each run now compares the validator's report with the agency's previous
+record. A finding that record carried is still counted when this check does
+not report it and a file the finding's check reads became unreadable since the
+check that last reported it. Which files each check reads comes from the
+validator's own source (`scripts/build_validator_dependencies.py` writes
+`validator_dependencies.json`), and which file became unreadable comes from
+the new unreadable-file notice. A notice raised while rows are loaded, such as
+`mixed_case_recommended_field`, belongs to no check, so it is carried only when
+a whole file could not be read (a missing file, an empty file, or an unreadable
+header). A carried finding is deducted at the severity and count last
+reported, and marked `not_rechecked` with that date. It stays until a check
+can look again, and then it is either reported again or gone. The scorecard's
+own findings (`scorecard_*`) read the feed directly and are never carried.
+
+Limits: the file comes from the first five examples of each notice, so a
+notice spread over more files may name only some of them. A notice that names
+no file counts as the whole feed. Errors already hidden when rubric 1.6 took
+effect are not recovered, because the record before them did not list them.
+When the previous record cannot be read, nothing is carried. The table of
+files is for validator 8.0.1 and must be rebuilt with every validator upgrade. The evidence is in
+`docs/findings/2026-12-17-errors-hidden-by-unreadable-files.md`.
+
 ## Freshness (20%)
 
 What it measures: how far into the future the feed remains usable, the

@@ -30,7 +30,7 @@ import re
 import shutil
 import sys
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
@@ -1469,6 +1469,23 @@ def _feeddiff_section(
         f'<p class="page-lede">{_feeddiff_summary_line(diff)}</p>'
         f'<p class="diff-feedstate">{_feeddiff_feedstate_line(diff)}</p>'
         f"{''.join(blocks)}{subscribe}</section>"
+    )
+
+
+def _not_rechecked_note(finding: Mapping[str, Any]) -> str:
+    """The line under a finding carried from an earlier check (rubric 1.6).
+
+    Without it a carried finding reads as found today, at today's size.
+    """
+    carried = finding.get("not_rechecked")
+    if not isinstance(carried, Mapping):
+        return ""
+    last = str(carried.get("last_reported") or "")
+    when = f" since {esc(last)}" if last else ""
+    return (
+        f'<p class="fineprint">Not checked again{when}. A file the validator needs '
+        "could not be read this time, so this still counts against the grade at "
+        "the size last reported.</p>"
     )
 
 
@@ -4309,6 +4326,7 @@ def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
         f"{_finding_severity_badge(f.get('severity'))}"
         f'<span class="count">{f.get("count", 0)} {"instance" if f.get("count", 0) == 1 else "instances"}</span></div>'
         f'<p class="what">{esc(f.get("what", ""))}</p><p class="why">{esc(f.get("why", ""))}</p>'
+        f"{_not_rechecked_note(f)}"
         f'<p class="how"><strong>Fix:</strong> {esc(f.get("fix", ""))} <em>({esc(f.get("effort", ""))})</em></p>'
         f"{_effort_band_html(str(f.get('code', '')), effort_bands)}"
         f'<p class="code">Finding code: {esc(f.get("code", ""))}{_fix_guide_link(str(f.get("code", "")))}{_rule_ref_link(str(f.get("code", "")))}</p></li>'

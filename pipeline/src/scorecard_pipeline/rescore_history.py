@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import Any
 
 from . import RUBRIC_VERSION, SCORING_PROFILE_ID
+from .clearance import HiddenFinding
 from .comparisons import reader_archive_profile
 from .corrections import grades_a_feed_with_nothing_in_it
 from .metrics import CategoryResult, correctness, freshness
@@ -64,7 +65,7 @@ RESCORED_HISTORY_SCHEMA = "rescored-history/1"
 #: Rubric versions whose realtime rule is the current one (rubric 1.2, ADR in
 #: METHODOLOGY_CHANGELOG: "Realtime quality now assesses only the GTFS-Realtime
 #: feed kinds an agency publishes").
-REALTIME_RULE_SINCE = ("1.2", "1.3", "1.4", "1.5")
+REALTIME_RULE_SINCE = ("1.2", "1.3", "1.4", "1.5", "1.6")
 
 _CATEGORY_ORDER = ("correctness", "freshness", "completeness", "realtime")
 
@@ -132,10 +133,23 @@ def native_completeness_scores(
 def _correctness(cat: Mapping[str, Any]) -> CategoryResult | None:
     details = cat.get("details") or {}
     groups: list[NoticeGroup] = []
+    hidden: list[HiddenFinding] = []
     for finding in cat.get("findings") or []:
         code, severity, count = finding.get("code"), finding.get("severity"), finding.get("count")
         if not isinstance(code, str) or not isinstance(severity, str) or not isinstance(count, int):
             return None
+        carried = finding.get("not_rechecked")
+        if isinstance(carried, Mapping):
+            # Rubric 1.6: carried from an earlier check, not reported by this one.
+            raw = carried.get("unreadable_then")
+            then = {
+                str(k): v
+                for k, v in (raw.items() if isinstance(raw, Mapping) else ())
+                if isinstance(v, int)
+            }
+            last = str(carried.get("last_reported") or "")
+            hidden.append(HiddenFinding(code, severity, count, last, then))
+            continue
         groups.append(NoticeGroup(code=code, severity=severity, total=count))
     report = ValidationReport(
         validator_version=str(details.get("validator_version") or ""), notices=groups
@@ -147,7 +161,7 @@ def _correctness(cat: Mapping[str, Any]) -> CategoryResult | None:
         key: value for key, value in report.count_by_severity().items() if value
     } != {key: value for key, value in stored_counts.items() if value}:
         return None
-    return correctness(report)
+    return correctness(report, hidden)
 
 
 def _completeness(

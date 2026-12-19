@@ -245,7 +245,8 @@ def _findings_by_category(artifact: dict[str, Any]) -> dict[str, tuple[str, dict
             continue
         for f in cat.get("findings", []):
             code = f.get("code")
-            if code and str(code) not in out:
+            # Carried from an earlier check (rubric 1.6), not seen in this one.
+            if code and str(code) not in out and "not_rechecked" not in f:
                 out[str(code)] = (key, f)
     return out
 

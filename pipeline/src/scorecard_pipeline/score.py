@@ -128,6 +128,20 @@ def qualified_grade(grade: object, qualifier: object) -> str:
 # upgrades").
 METHODOLOGY_CHANGELOG: list[dict[str, str]] = [
     {
+        "rubric_version": "1.6",
+        "effective_date": "2026-12-18",
+        "summary": (
+            "When the validator cannot read a file, it skips every check that "
+            "needs that file, so a new mistake could hide old errors and raise "
+            "the grade. Those errors now keep counting at the size last reported "
+            "until a check can see them again. Each one is marked as not checked "
+            "again, with the date it was last reported (not_rechecked on the "
+            "finding). Errors that were already hidden on the day this took "
+            "effect are not recovered. See "
+            "docs/findings/2026-12-17-errors-hidden-by-unreadable-files.md."
+        ),
+    },
+    {
         "rubric_version": "1.5",
         "effective_date": "2026-11-05",
         "summary": (

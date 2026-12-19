@@ -256,8 +256,16 @@ def run_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
             country_code=agency.country,
         )
 
+    # Rubric 1.6: errors the last record reported that a newly unreadable file
+    # hides from this check stay counted until a check can see them again
+    # (clearance.still_hidden). The previous record is staged beside this
+    # agency's artifacts before the run; without it nothing is carried.
+    from .clearance import hidden_from_report, previous_record
+    from .config import artifacts_dir as _prior_dir
+
+    hidden = hidden_from_report(previous_record(_prior_dir() / agency.id, date), report)
     cats = [
-        correctness(report),
+        correctness(report, hidden),
         *score_feed_content(
             str(reader_path),
             today=date,

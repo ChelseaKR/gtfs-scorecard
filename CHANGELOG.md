@@ -29,6 +29,16 @@ the declared public surface).
 
 ### Added
 
+- **Errors hidden by a file the validator could not read keep counting
+  (rubric 1.6).** When a new mistake stops the validator from reading a file,
+  every check that reads that file is skipped, and its old errors used to stop
+  costing points. Each run now compares with the agency's previous record and
+  keeps those errors at the severity and count last reported, marked
+  `not_rechecked` with that date, until a check can see them again. Which
+  files each check reads comes from the validator 8.0.1 source
+  (`scripts/build_validator_dependencies.py`). Fix receipts, the feed diff,
+  retests and evidence-packet acceptance treat a carried error as not checked.
+  Artifact schema 1.21; typed clients and goldens regenerated.
 - **The history tables page offers a free sample.** `/data/history/` links two
   CSV files holding every row of both tables for three feed records whose
   publishers state CC BY 4.0 or CC0 terms, beside the data dictionary, so a

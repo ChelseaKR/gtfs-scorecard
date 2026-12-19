@@ -47,6 +47,8 @@ from .instance import SITE_NAME as _SITE_NAME
 # 1.7 introduced state_percentile on per-state rollups. Public percentile
 # claims are now retired; current rollups retain that key as null for v1
 # compatibility and carry guarded comparison cohort metadata instead.
+# 1.21: a correctness finding carried from an earlier check because a file
+# the validator could not read hides it carries ``not_rechecked`` (rubric 1.6).
 # 1.6: additive measurement-confidence read on every artifact (a confidence
 # block: level, measured vs total categories, fetch source, realtime sampling
 # depth, snapshot age, plain-language notes), so a reader can tell a
@@ -60,7 +62,7 @@ from .instance import SITE_NAME as _SITE_NAME
 # reproducible, joinable to the Mobility Database, and reusable.
 # 1.3: additive freshness fields exposed to consumers (days_until_expiry in
 # index history, expiry_status in the catalog and rollup members).
-SCHEMA_VERSION = "1.20"
+SCHEMA_VERSION = "1.21"
 
 # The license the public scorecard data is offered under. Carried on the catalog
 # and directory documents so a consumer (OSS project, consultant, researcher)
@@ -73,7 +75,7 @@ DATA_ATTRIBUTION = (
 
 # Bump when the rubric (weights, deductions, grade bands, or what is measured)
 # changes, so a trend can tell a feed change apart from a methodology change.
-RUBRIC_VERSION = "1.5"
+RUBRIC_VERSION = "1.6"
 
 # Stable identity for the scoring contract. This is deliberately distinct from
 # SCHEMA_VERSION: adding an API field must not imply a methodology change.

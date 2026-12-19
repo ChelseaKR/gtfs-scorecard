@@ -313,6 +313,21 @@ def _evaluate(
     if not isinstance(result, dict) or result.get("status") != "measured":
         entry["reason"] = f"the retest did not measure {category}"
         return entry
+    carried = next(
+        (
+            f.get("not_rechecked")
+            for f in result.get("findings") or []
+            if isinstance(f, dict) and f.get("code") == code and "not_rechecked" in f
+        ),
+        None,
+    )
+    if isinstance(carried, dict):
+        entry["reason"] = (
+            "the retested feed has a problem that stopped a file from being read, so this "
+            f"notice could not be checked and is still counted as last reported on "
+            f"{carried.get('last_reported') or 'an earlier check'}"
+        )
+        return entry
     observation = observe_notice(result, code)
     if observation is None:
         entry["reason"] = (

@@ -224,7 +224,7 @@ def test_run_agency_routes_raw_archive_and_reader_view_to_their_owners(  # noqa:
     monkeypatch.setattr(cli, "run_validator", validate_raw)
     monkeypatch.setattr(cli, "parse_report", lambda _path: report)
     monkeypatch.setattr(vcache, "store_cached", store_report)
-    monkeypatch.setattr(cli, "correctness", lambda checked: _category("correctness"))
+    monkeypatch.setattr(cli, "correctness", lambda checked, hidden=(): _category("correctness"))
     monkeypatch.setattr(cli, "score_feed_content", score_feed_content)
     monkeypatch.setattr(cli, "_realtime_categories", score_realtime)
     monkeypatch.setattr(modes, "mode_profile_from_zip", read_modes)

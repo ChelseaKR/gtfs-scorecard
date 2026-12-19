@@ -117,12 +117,11 @@ def _full_artifact() -> dict[str, Any]:
 
 
 def test_methodology_version_is_bumped_with_a_dated_note() -> None:
-    assert RUBRIC_VERSION == "1.5"
-    assert SCORING_PROFILE_ID == "gtfs-scorecard-1.5"
-    newest = METHODOLOGY_CHANGELOG[0]
-    assert newest["rubric_version"] == RUBRIC_VERSION
-    assert newest["effective_date"] == "2026-11-05"
-    assert LABEL in newest["summary"]
+    # Rubric 1.5 introduced the qualifier; later versions keep its dated note.
+    assert f"gtfs-scorecard-{RUBRIC_VERSION}" == SCORING_PROFILE_ID
+    (note,) = [n for n in METHODOLOGY_CHANGELOG if n["rubric_version"] == "1.5"]
+    assert note["effective_date"] == "2026-11-05"
+    assert LABEL in note["summary"]
 
 
 def test_a_held_freshness_keeps_the_letter_and_names_the_qualifier(

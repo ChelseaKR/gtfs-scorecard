@@ -84,7 +84,9 @@ def _wire_categories(  # type: ignore[no-untyped-def]
     monkeypatch: pytest.MonkeyPatch, *, correctness=95.0, freshness=100.0, completeness=80.0
 ) -> None:
     monkeypatch.setattr(
-        reproduce, "correctness", lambda report: CategoryResult("correctness", correctness, "s")
+        reproduce,
+        "correctness",
+        lambda report, hidden=(): CategoryResult("correctness", correctness, "s"),
     )
     # The two feed-content categories now come back from one call, which is
     # also where an archive that could not be read is refused outright, so the
@@ -215,7 +217,7 @@ def test_reproduce_validates_raw_wasco_archive_but_scores_normalized_reader_view
     )
     monkeypatch.setattr(reproduce, "score_feed_content", feed_content)
     monkeypatch.setattr(
-        reproduce, "correctness", lambda report: CategoryResult("correctness", 95.0, "s")
+        reproduce, "correctness", lambda report, hidden=(): CategoryResult("correctness", 95.0, "s")
     )
 
     result = reproduce.reproduce(AGENCY, DATE)
@@ -271,7 +273,7 @@ def test_reproduce_without_published_flag_keeps_historical_raw_reader_behavior(
 
     monkeypatch.setattr(reproduce, "score_feed_content", feed_content)
     monkeypatch.setattr(
-        reproduce, "correctness", lambda report: CategoryResult("correctness", 95.0, "s")
+        reproduce, "correctness", lambda report, hidden=(): CategoryResult("correctness", 95.0, "s")
     )
 
     result = reproduce.reproduce(AGENCY, DATE)

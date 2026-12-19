@@ -206,6 +206,9 @@ def get_scorecard(fetch: Fetch, agency_id: str) -> dict[str, Any]:
                     "effort": f.get("effort"),
                     "code": f.get("code"),
                     "fix_guide_url": f"{_base_url()}/fix/{f.get('code')}/",
+                    # Set when the finding is carried from an earlier check because
+                    # a file could not be read this time (rubric 1.6).
+                    **({"not_rechecked": f["not_rechecked"]} if "not_rechecked" in f else {}),
                 }
             )
     return {

@@ -47,7 +47,8 @@ def finding_codes(artifact: dict[str, Any]) -> dict[str, str]:
         if cat.get("status") == "measured":
             for f in cat.get("findings", []):
                 code = f.get("code")
-                if code:
+                # Carried from an earlier check (rubric 1.6), not seen in this one.
+                if code and "not_rechecked" not in f:
                     out.setdefault(str(code), str(f.get("what", "")))
     return out
 

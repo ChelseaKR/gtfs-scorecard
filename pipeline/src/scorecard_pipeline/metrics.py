@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .gtfs import FeedDates
 from .notices import translate
 from .validate import ValidationReport
+
+if TYPE_CHECKING:
+    from .clearance import HiddenFinding
 
 # Correctness deductions per distinct notice code, by severity. A code's
 # deduction grows gently with instance count (an error appearing 500 times
@@ -49,9 +52,13 @@ class Finding:
     fix: str
     effort: str
     deduction: float
+    #: Set on a validator finding carried from an earlier check because a file
+    #: this check could not read hides it (clearance.still_hidden): when it was
+    #: last reported and the unreadable-file notices that check already had.
+    not_rechecked: Mapping[str, Any] | None = None
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "code": self.code,
             "severity": self.severity,
             "count": self.count,
@@ -67,6 +74,9 @@ class Finding:
             # export knows whether to act or to forward it. "" when unclear.
             "owner": _fix_owner(self.effort, self.fix, self.what),
         }
+        if self.not_rechecked is not None:
+            payload["not_rechecked"] = dict(self.not_rechecked)
+        return payload
 
 
 # Survey-style work needs the agency's own knowledge of the world (which stops
@@ -107,7 +117,7 @@ class CategoryResult:
         }
 
 
-def correctness(report: ValidationReport) -> CategoryResult:
+def correctness(report: ValidationReport, hidden: Sequence[HiddenFinding] = ()) -> CategoryResult:
     """Score validator notices, weighted by severity and (gently) by count.
 
     Rationale (rubric.md "Correctness"): start at 100 and deduct per distinct
@@ -115,6 +125,12 @@ def correctness(report: ValidationReport) -> CategoryResult:
     widespread notices. Per-code rather than per-instance deduction keeps one
     systemic export bug from zeroing the score while still ranking feeds with
     many distinct problems below feeds with one.
+
+    ``hidden`` (rubric 1.6) are notices an earlier check reported that this one
+    could not see, because the validator skips every check that needs a file
+    it could not read (clearance.still_hidden). They are deducted exactly as
+    when last reported, so a new mistake cannot raise the score by hiding old
+    ones, and they carry ``not_rechecked`` so every surface can say so.
     """
     findings: list[Finding] = []
     score = 100.0
@@ -135,15 +151,36 @@ def correctness(report: ValidationReport) -> CategoryResult:
                 deduction=deduction,
             )
         )
+    for item in hidden:
+        t = translate(item.code)
+        base = SEVERITY_BASE_DEDUCTION.get(item.severity, SEVERITY_BASE_DEDUCTION["INFO"])
+        deduction = base * _count_multiplier(item.count)
+        score -= deduction
+        findings.append(
+            Finding(
+                code=item.code,
+                severity=item.severity,
+                count=item.count,
+                what=t.what,
+                why=t.why,
+                fix=t.fix,
+                effort=t.effort,
+                deduction=deduction,
+                not_rechecked=item.to_json(),
+            )
+        )
     score = max(0.0, score)
 
     counts = report.count_by_severity()
+    reported = len(findings) - len(hidden)
     if not findings:
         summary = (
             "The validator found no problems in this feed. That is rare and worth celebrating."
         )
+    elif not reported:
+        summary = "The validator reported no problems it could check."
     else:
-        n_codes = len(findings)
+        n_codes = reported
         total = counts["ERROR"] + counts["WARNING"] + counts["INFO"]
         summary = (
             f"The MobilityData validator flagged {n_codes} "
@@ -151,6 +188,13 @@ def correctness(report: ValidationReport) -> CategoryResult:
             f"{'instance' if total == 1 else 'instances'} "
             f"({counts['ERROR']} error, {counts['WARNING']} warning, "
             f"{counts['INFO']} informational)."
+        )
+    if hidden:
+        n_hidden = len(hidden)
+        summary += (
+            f" {n_hidden} {'kind' if n_hidden == 1 else 'kinds'} of issue reported "
+            f"before {'is' if n_hidden == 1 else 'are'} still counted: a file the "
+            "validator needs to check for them could not be read this time."
         )
     return CategoryResult(
         name="correctness",
@@ -160,7 +204,8 @@ def correctness(report: ValidationReport) -> CategoryResult:
         details={
             "validator_version": report.validator_version,
             "instances_by_severity": counts,
-            "distinct_codes": len(findings),
+            "distinct_codes": reported,
+            **({"not_rechecked_codes": len(hidden)} if hidden else {}),
         },
     )
 
