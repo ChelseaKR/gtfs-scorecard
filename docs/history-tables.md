@@ -64,7 +64,11 @@ records are `nevada-county-connects-gold-country-stage`,
 `piedmont-authority-for-regional-transportation-part`, and
 `national-park-service`, chosen because their registry notes state CC BY 4.0 or
 CC0 terms and each has more than twenty dated checks in the committed snapshot.
-Every number in the sample is already free on those records' scorecard pages.
+For the sample's current dates, every number in it comes from dated artifacts
+that are free in this repository under `data/artifacts/`. If a refresh carries
+the sample past 2026-08-07, the page says instead that most later checks are
+kept in full only in the monthly build; `history_sample.free_sentence` picks
+the sentence from the sample's dates.
 
 **Refreshed monthly.** `history-export.yml` cuts the sample again from each
 month's build, after the paid object is written, and hands the three sample
