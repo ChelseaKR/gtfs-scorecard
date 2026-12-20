@@ -169,7 +169,7 @@ function render(plan) {
   if (sale) {
     setNotice("Checkout is open. After paying, the page you land on shows your download link, and the same link is emailed to you. It stays valid for 30 days.", "info");
   } else {
-    setNotice("The history tables are not yet on sale. Every dated scorecard they are built from is free at its own address, and the export command is open source.", "info");
+    setNotice("The history tables are not yet on sale. The two newest dated scorecards for each feed record are free at their own addresses, the dated scorecards through 2026-08-07 are free in the public GitHub repository, and the export command is open source.", "info");
   }
   if (fineprint) fineprint.hidden = !sale;
 }

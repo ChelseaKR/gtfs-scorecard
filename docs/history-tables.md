@@ -205,12 +205,15 @@ and off until the owner registers as a seller.
 
 ## What stays free
 
-Everything that is free today. Every dated artifact
+Everything that is free today. Each feed record's two newest dated artifacts
 (`/data/artifacts/<id>/<date>.json`), `index.json` and its compact history,
 `catalog.*`, `dataset.*`, every `api/v1/` file including `agencies.parquet`,
 the monthly `dataset-YYYY-MM` release, `/query/`, and the `history-export`
-command itself, which is Apache-2.0 like the rest of the pipeline. A buyer who
-would rather build the tables from the free files can. What is sold is the
+command itself, which is Apache-2.0 like the rest of the pipeline. Every dated
+artifact from 2026-06-11 through 2026-08-07 is also free in this repository
+under `data/artifacts/`, so a buyer can build the tables for those dates from
+free files. The full checks from 2026-08-08 up to each record's two newest
+dates are kept only in the private bucket and the monthly build. What is sold is the
 built artifact and its refresh, not the facts and not the code.
 
 Grades, methodology, weights, and which agencies are listed are not for sale,

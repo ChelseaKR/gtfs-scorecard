@@ -1,6 +1,7 @@
 """The scorecard history tables (ADR 0063): every dated check, as two tables.
 
-The free site publishes every dated artifact one file at a time, and
+The free site publishes each feed record's two newest dated artifacts one file
+at a time (the repository keeps the committed archive through 2026-08-07), and
 ``index.json`` keeps a compact trend per feed record. Nothing publishes the
 corpus's check-level and finding-level history as a table. This module builds
 that: ``checks`` (one row per feed record per dated check) and ``findings``
