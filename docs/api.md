@@ -43,8 +43,10 @@ determination.
 
 A packaged export of the corpus's check-level and finding-level history, built
 by `scorecard history-export` and licensed separately to the organization that
-buys it, is described in [history-tables.md](history-tables.md). It is not yet
-on sale, and nothing listed on this page changes because of it.
+buys it, is described in [history-tables.md](history-tables.md). It is on sale
+at [/data/history/](https://gtfsscorecard.org/data/history/), with a
+[free sample](https://gtfsscorecard.org/data/history/#sample-h) of both tables
+for three feed records, and nothing listed on this page changes because of it.
 
 ## Coverage and sampling frame
 
