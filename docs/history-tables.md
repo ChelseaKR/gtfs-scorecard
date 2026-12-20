@@ -306,10 +306,13 @@ They are licensed to the purchasing organization, not to the public.
    sublicense, or share the tables, in whole or in substantial part, outside
    its organization. Figures, charts, and findings derived from the tables may
    be published freely.
-3. The facts stay free. Every number in these tables is derived from a dated
-   scorecard artifact that gtfsscorecard.org publishes free of charge under
-   CC BY 4.0, and the export command that built them is open source. Nothing in
-   this license restricts the use of those free sources.
+3. The free sources stay free. Every number in these tables is derived from a
+   dated scorecard artifact produced by gtfsscorecard.org. Each feed record's
+   two newest dated scorecards on gtfsscorecard.org, and the dated scorecards
+   through 2026-08-07 in the project's public GitHub repository, are published
+   free of charge under CC BY 4.0, and the export command that built these
+   tables is open source. Nothing in this license restricts the use of those
+   free sources.
 4. Share-alike rows. A row whose license_notice names a share-alike license is
    licensed to the purchaser under that license, not under clauses 1 and 2, and
    may be redistributed on that license's terms.
