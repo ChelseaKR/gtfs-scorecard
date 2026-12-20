@@ -29,6 +29,14 @@ the declared public surface).
 
 ### Added
 
+- **Query the history sample in the browser.** `/query/` loads the history
+  tables' free sample beside the `agencies` table, as `sample_checks` and
+  `sample_findings`, with three example queries (each check's grade and expiry,
+  checks where something changed, how long each finding lasted). The columns
+  are the full tables' columns, so a query written there runs on the full
+  build. If the sample does not load, the status line says so and `agencies`
+  still works. Date and timestamp columns now print as ISO dates rather than
+  epoch numbers.
 - **Errors hidden by a file the validator could not read keep counting
   (rubric 1.6).** When a new mistake stops the validator from reading a file,
   every check that reads that file is skipped, and its old errors used to stop

@@ -4595,6 +4595,61 @@ def test_query_page_is_lazy_local_and_honest_about_frame() -> None:
     assert "never failing" in html
 
 
+def test_query_page_loads_the_history_sample_beside_the_agencies_table() -> None:
+    """/query/ also loads the history tables' free sample, so a researcher can
+    run SQL against the paid tables' own columns before deciding anything. The
+    views are named as a sample, the files exist where the page fetches them,
+    the agencies table still works when the sample does not load, and the page
+    names no price."""
+    from html import escape as html_escape
+
+    from scorecard_pipeline.pages_tools import (
+        _HISTORY_QUERY_EXAMPLES,
+        _HISTORY_SAMPLE_TABLES,
+        _render_query_page,
+    )
+
+    repo = Path(__file__).resolve().parents[2]
+    html = _render_query_page()
+    for name, path in _HISTORY_SAMPLE_TABLES:
+        assert name.startswith("sample_"), name
+        assert f'["{name}", "{path}"]' in html, name
+        local = repo / "web" / path.lstrip("/")
+        assert local.is_file(), f"{path}: the page fetches a file the site does not carry"
+    for label, sql in _HISTORY_QUERY_EXAMPLES:
+        assert f">{html_escape(label)}</button>" in html, label
+        assert "sample_" in sql, label
+    # A failed sample load is said, not hidden, and leaves agencies usable.
+    assert "the agencies table is ready" in html
+    assert 'href="/data/history/#sample-h"' in html
+    assert 'href="/data/history/sample/DATA-DICTIONARY.md"' in html
+    assert "a sample, not the covered set" in " ".join(html.split())
+    # Dates print as dates, not as epoch numbers.
+    assert "toISOString" in html
+    # No price on a free tool page; the plan file owns it.
+    main = html.partition("<main")[2].partition("</main>")[0]
+    assert "$" not in main
+
+
+def test_every_history_sample_example_returns_rows_from_the_committed_sample() -> None:
+    """Each history example runs, through the page's own view definition,
+    against the committed sample CSVs and returns at least one row, so a
+    column rename in the export or a sample refresh cannot leave a button that
+    errors or comes back empty."""
+    duckdb = pytest.importorskip("duckdb")
+    from scorecard_pipeline.pages_tools import _HISTORY_QUERY_EXAMPLES, _HISTORY_SAMPLE_TABLES
+
+    repo = Path(__file__).resolve().parents[2]
+    con = duckdb.connect()
+    for name, path in _HISTORY_SAMPLE_TABLES:
+        local = (repo / "web" / path.lstrip("/")).as_posix()
+        assert "'" not in local, local
+        con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_csv('{local}', header = true)")
+    for label, sql in _HISTORY_QUERY_EXAMPLES:
+        rows = con.execute(sql).fetchall()
+        assert rows, f"{label}: returns nothing against the committed sample"
+
+
 def test_check_page_is_private_accessible_and_defers_to_validator() -> None:
     from scorecard_pipeline.pages_tools import _render_check_page
 

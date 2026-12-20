@@ -618,6 +618,52 @@ _QUERY_EXAMPLES = [
     ),
 ]
 
+# The history tables' free sample (docs/history-tables.md, "The free sample on
+# the page"): every row of both tables for three openly licensed feed records,
+# as CSV, refreshed each month by history-export.yml. Loaded beside the
+# agencies table so a reader can run real SQL against the paid tables' exact
+# columns before deciding anything. The view names say "sample" so no result
+# reads as the whole covered set.
+_HISTORY_SAMPLE_TABLES = (
+    ("sample_checks", "/data/history/sample/sample-checks.csv"),
+    ("sample_findings", "/data/history/sample/sample-findings.csv"),
+)
+
+# Written against columns, never against record ids or dates, so the monthly
+# sample refresh cannot leave an example pointing at rows that are gone.
+_HISTORY_QUERY_EXAMPLES = [
+    (
+        "Each check's grade and expiry",
+        "SELECT agency_id, snapshot_date, grade, score, expiry_status,\n"
+        "       days_until_expiry, finding_count\n"
+        "FROM sample_checks\nORDER BY agency_id, snapshot_date",
+    ),
+    (
+        "Checks where something changed",
+        "SELECT agency_id, snapshot_date,\n"
+        "       lag(grade) OVER w AS previous_grade, grade,\n"
+        "       lag(score) OVER w AS previous_score, score,\n"
+        "       lag(finding_count) OVER w AS previous_findings, finding_count\n"
+        "FROM sample_checks\n"
+        "WINDOW w AS (PARTITION BY agency_id ORDER BY snapshot_date)\n"
+        "QUALIFY previous_score IS NOT NULL\n"
+        "    AND (previous_score IS DISTINCT FROM score\n"
+        "         OR previous_grade IS DISTINCT FROM grade\n"
+        "         OR previous_findings IS DISTINCT FROM finding_count)\n"
+        "ORDER BY agency_id, snapshot_date",
+    ),
+    (
+        "How long each finding lasted",
+        "SELECT agency_id, code, severity,\n"
+        "       min(snapshot_date) AS first_seen,\n"
+        "       max(snapshot_date) AS last_seen,\n"
+        "       count(DISTINCT snapshot_date) AS checks_with_finding\n"
+        "FROM sample_findings\n"
+        "GROUP BY agency_id, code, severity\n"
+        "ORDER BY agency_id, checks_with_finding DESC, code",
+    ),
+]
+
 
 def _render_query_page() -> str:
     """The in-browser SQL page (/query/): DuckDB-WASM over the published
@@ -635,6 +681,12 @@ def _render_query_page() -> str:
         f"{esc(label)}</button>"
         for label, sql in _QUERY_EXAMPLES
     )
+    history_buttons = "".join(
+        f'<button type="button" class="copy-btn query-example" data-sql="{esc(sql)}">'
+        f"{esc(label)}</button>"
+        for label, sql in _HISTORY_QUERY_EXAMPLES
+    )
+    sample_tables_js = ", ".join(f'["{name}", "{path}"]' for name, path in _HISTORY_SAMPLE_TABLES)
     default_sql = _QUERY_EXAMPLES[0][1]
     body = f"""    {_breadcrumb([("Home", "/"), ("Query the dataset", None)])}
     <a class="backlink" href="/">&larr; Home</a>
@@ -658,13 +710,27 @@ def _render_query_page() -> str:
     <code>comparison_eligible = true</code> and inspect the current contract in
     <a href="/api/v1/agencies.json">agencies.json</a>. The examples below are support
     worklists and provenance checks, not rankings.</p>
+    <h2 class="section-title" id="sample-tables-h">Two more tables: the history sample</h2>
+    <p><code>sample_checks</code> (one row per dated check) and <code>sample_findings</code>
+    (one row per finding in each check) hold every row of the
+    <a href="/data/history/#sample-h">history tables' free sample</a>: three openly
+    licensed feed records, refreshed monthly. They have the same columns as the full
+    tables, described in the
+    <a href="/data/history/sample/DATA-DICTIONARY.md">sample's data dictionary</a>, so
+    a query written here also runs on the full build. Three records are a sample, not
+    the covered set: nothing here describes how feeds in general are doing.</p>
     <form aria-label="SQL query" class="query-form">
-      <label for="query-sql">SQL to run against the <code>agencies</code> table</label>
+      <label for="query-sql">SQL to run against the <code>agencies</code>,
+      <code>sample_checks</code>, and <code>sample_findings</code> tables</label>
       <textarea id="query-sql" class="outreach-text" rows="6"
         spellcheck="false">{esc(default_sql)}</textarea>
       <div class="map-filter-row">
         <button type="submit" class="copy-btn" id="query-run">Run</button>
         {example_buttons}
+      </div>
+      <div class="map-filter-row" role="group" aria-label="History sample examples">
+        <span>History sample:</span>
+        {history_buttons}
       </div>
     </form>
     <p id="query-status" role="status">The query engine (about 6&nbsp;MB) downloads the
@@ -682,6 +748,7 @@ def _render_query_page() -> str:
         var statusEl = document.getElementById("query-status");
         var result = document.getElementById("query-result");
         var conn = null;
+        var sampleNote = "";
         document.querySelectorAll(".query-example").forEach(function (btn) {{
           btn.addEventListener("click", function () {{
             sqlEl.value = btn.getAttribute("data-sql");
@@ -709,16 +776,47 @@ def _render_query_page() -> str:
           var buf = new Uint8Array(
             await (await fetch("/api/v1/agencies.parquet")).arrayBuffer());
           await db.registerFileBuffer("agencies.parquet", buf);
-          conn = await db.connect();
-          await conn.query(
+          var c = await db.connect();
+          await c.query(
             "CREATE VIEW agencies AS SELECT * FROM read_parquet('agencies.parquet')");
+          // The history sample is a second, optional source: if it does not
+          // load, the agencies table still works and the status says which
+          // tables are missing rather than leaving a query to fail silently.
+          var missing = [];
+          for (var [name, path] of [{sample_tables_js}]) {{
+            try {{
+              var resp = await fetch(path);
+              if (!resp.ok) throw new Error(String(resp.status));
+              await db.registerFileBuffer(
+                name + ".csv", new Uint8Array(await resp.arrayBuffer()));
+              await c.query("CREATE VIEW " + name + " AS SELECT * FROM read_csv('" +
+                name + ".csv', header = true)");
+            }} catch (err) {{
+              missing.push(name);
+            }}
+          }}
+          sampleNote = missing.length
+            ? " The history sample did not load (" + missing.join(", ") +
+              "); the agencies table is ready."
+            : "";
+          conn = c;
           return conn;
+        }}
+        function cell(value, type) {{
+          if (value === null || value === undefined) return "";
+          // Arrow hands DATE and TIMESTAMP columns over as epoch milliseconds;
+          // print them as the ISO dates and times the files carry.
+          var id = type && type.typeId;
+          if (id === 8) return new Date(Number(value)).toISOString().slice(0, 10);
+          if (id === 10) return new Date(Number(value)).toISOString();
+          return String(value);
         }}
         async function run(sql) {{
           var c = await ensureEngine();
           statusEl.textContent = "Running\\u2026";
           var res = await c.query(sql);
-          var cols = res.schema.fields.map(function (f) {{ return f.name; }});
+          var fields = res.schema.fields;
+          var cols = fields.map(function (f) {{ return f.name; }});
           var rows = res.toArray();
           var table = el("table");
           table.className = "leaderboard";
@@ -733,18 +831,17 @@ def _render_query_page() -> str:
           var tbody = el("tbody");
           rows.slice(0, 500).forEach(function (row) {{
             var tr = el("tr");
-            cols.forEach(function (cname) {{
-              var v = row[cname];
-              tr.appendChild(el("td", v === null || v === undefined ? "" : String(v)));
+            fields.forEach(function (f) {{
+              tr.appendChild(el("td", cell(row[f.name], f.type)));
             }});
             tbody.appendChild(tr);
           }});
           table.appendChild(tbody);
           result.textContent = "";
           result.appendChild(table);
-          statusEl.textContent = rows.length > 500
+          statusEl.textContent = (rows.length > 500
             ? rows.length + " rows; showing the first 500."
-            : rows.length + " row" + (rows.length === 1 ? "" : "s") + ".";
+            : rows.length + " row" + (rows.length === 1 ? "" : "s") + ".") + sampleNote;
         }}
         form.addEventListener("submit", function (ev) {{
           ev.preventDefault();
@@ -758,7 +855,8 @@ def _render_query_page() -> str:
         title="Query the dataset in your browser — GTFS Scorecard",
         description=(
             "Run SQL against the covered GTFS quality dataset in your browser with "
-            "DuckDB: grades, category scores, and freshness for every tracked feed record."
+            "DuckDB: grades, category scores, and freshness for every tracked feed record, "
+            "plus a free sample of the dated history tables."
         ),
         canonical=f"{BASE_URL}/query/",
         body=body,
