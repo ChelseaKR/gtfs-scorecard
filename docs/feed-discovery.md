@@ -1,6 +1,6 @@
 # Feed-discovery check against the Mobility Database
 
-Run 2026-12-07. Source: mobilitydatabase.org catalog CSV.
+Run 2026-12-21. Source: mobilitydatabase.org catalog CSV.
 
 This checks whether the feed URL each agency is tracked on still appears in the Mobility Database, and where it doesn't, proposes the catalog feed that looks like the same agency. Candidates are suggestions to verify by hand, not automatic edits.
 
@@ -17,7 +17,7 @@ This checks whether the feed URL each agency is tracked on still appears in the 
 
 ### Muncie Indiana Transit System (MITS) (`muncie-indiana-transit-system-mits`)
 - Tracked URL (not in catalog): https://www.mitsbus.org/wp-content/uploads/2026/04/MITS2026GTFS.zip
-- Candidate (mdb 719, Muncie Indiana Transit System (MITS)): http://www.mitsbus.org/wp-content/uploads/2016/11/GTFS.zip
+- Candidate (mdb 719, Muncie Indiana Transit System (MITS)): https://www.mitsbus.org/wp-content/uploads/2016/11/GTFS.zip
 
 ## Held — the registry notes pin the host we track
 
@@ -91,7 +91,7 @@ The catalog lists a different URL for these agencies, and this job will not appl
 ### HDPT (`harrisonburg-department-of-public-transportation-hdpt`)
 - Tracked URL, pinned by note: https://passio3.com/harrisonburg/passioTransit/gtfs/google_transit.zip
 - Note: Checked 2026-11-08: the feed URL on file had stopped working, so this record now tracks passio3.com, the current address Transitland lists for this feed. The agency name and service area in that file match this record. Grades dated before this change came from an older Mobility Database mirror copy.
-- Not applied (mdb 382, Harrisonburg Department of Public Transportation (HDPT)): http://harrisonburgva.gov/sites/default/files/Transit/files/gtfs/google_transit_Working%20%281%29.zip
+- Not applied (mdb 382, Harrisonburg Department of Public Transportation (HDPT)): https://harrisonburgva.gov/sites/default/files/Transit/files/gtfs/google_transit_Working%20%281%29.zip
 
 ### JAUNT Inc (`jaunt-inc`)
 - Tracked URL, pinned by note: https://gtfs.remix.com/jaunt_charlottesville_va_us.zip
@@ -126,7 +126,7 @@ The catalog lists a different URL for these agencies, and this job will not appl
 ### Rabbit Transit (`rabbit-transit`)
 - Tracked URL, pinned by note: https://realtime.rabbittransit.org/InfoPoint/GTFS-Zip.ashx
 - Note: Checked 2026-11-08: the feed URL on file had stopped working, so this record now tracks realtime.rabbittransit.org, the current address Transitland lists for this feed. The agency name and service area in that file match this record. Grades dated before this change came from an older Mobility Database mirror copy.
-- Not applied (mdb 499, Rabbit Transit): http://www.rabbittransit.org/infopoint/gtfs/google_transit.zip
+- Not applied (mdb 499, Rabbit Transit): https://www.rabbittransit.org/infopoint/gtfs/google_transit.zip
 
 ### Ridgecrest Transit (`ridgecrest-transit`)
 - Tracked URL, pinned by note: https://ridgecrest-ca.gov/DocumentCenter/View/8038/Ridgecrest-GTFS-03052026
@@ -151,7 +151,7 @@ The catalog lists a different URL for these agencies, and this job will not appl
 ### Tideline Water Taxi (`tideline-water-taxi`)
 - Tracked URL, pinned by note: https://data.trilliumtransit.com/gtfs/tidelinewatertaxi-ca-us/tidelinewatertaxi-ca-us.zip
 - Note: Checked 2026-11-08: the feed URL on file had stopped working, so this record now tracks data.trilliumtransit.com, the current address Transitland lists for this agency. The agency name and service area in that file match this record. Grades dated before this change came from an older Mobility Database mirror copy.
-- Not applied (mdb 52, Tideline Water Taxi): http://trilliumtransit.com/transit_feeds/tidelinewatertaxi-ca-us/tidelinewatertaxi-ca-us.zip
+- Not applied (mdb 52, Tideline Water Taxi): https://trilliumtransit.com/transit_feeds/tidelinewatertaxi-ca-us/tidelinewatertaxi-ca-us.zip
 
 ### Transfort – City of Fort Collins (Transfort) (`transfort-city-of-fort-collins-transfort`)
 - Tracked URL, pinned by note: https://ridetransfort.com/wp-content/uploads/transfort_gtfs.zip
@@ -249,7 +249,7 @@ The Mobility Database lists the same download URL we already track, so there is 
 - City of Madera (`city-of-madera`): https://data.trilliumtransit.com/gtfs/cityofmadera-ca-us/cityofmadera-ca-us.zip
 - City of Show Low (`city-of-show-low`): https://mjcaction.com/MJC_GTFS_Public/showlow_gtfs.zip
 - City of Sierra Vista (`city-of-sierra-vista`): http://demopro.nationalrtap.org/admin/GTFSzipFiles/3746/google_transit.zip
-- City of Tracy (TRACER) (`city-of-tracy-tracer`): https://data.trilliumtransit.com/gtfs/tracy-ca-us/tracy-ca-us.zip
+- City of Tracy (TRACER) (`city-of-tracy-tracer`): https://s3.amazonaws.com/etatransit.gtfs/tracer.etaspot.net/gtfs.zip
 - City of Winona MN - Winona Transit Service (`city-of-winona-mn-winona-transit-service`): https://www.cityofwinona.com/DocumentCenter/View/4850/WinonaMN-TXT-GTFS-Feed
 - Clackamas Community College (CCC) Xpress (`clackamas-community-college-ccc-xpress`): https://oregon-gtfs.trilliumtransit.com/gtfs_data/cccxpress-or-us/cccxpress-or-us.zip
 - Clemson Area Transit (CAT) (`clemson-area-transit-cat`): https://data.trilliumtransit.com/gtfs/clemson-sc-us/clemson-sc-us.zip
@@ -345,7 +345,7 @@ The Mobility Database lists the same download URL we already track, so there is 
 - Massachusetts Ferry Service (`massachusetts-ferry-service`): https://transitfeeds.com/p/massdot/109/latest/download
 - MATBUS (`matbus`): https://transitfeeds.com/p/matbus/833/latest/download
 - METRO Houston (`metro-houston-2060`): https://metro.resourcespace.com/pages/download.php?ref=4835&ext=zip
-- Metropolitan Area Commuter System (`metropolitan-area-commuter-system`): https://www.fnsb.gov/DocumentCenter/View/690/General-Transit-Feed-Specification-ZIP
+- Metropolitan Area Commuter System (`metropolitan-area-commuter-system`): https://fnsb.gov/DocumentCenter/View/24935/General-Transit-Feed-Specification-2025zip
 - Metropolitan Tulsa Transit Authority (MTTA) (`metropolitan-tulsa-transit-authority-mtta`): http://gtfs.tulsatransit.org/google_transit.zip
 - Michigan Flyer (`michigan-flyer`): https://data.trilliumtransit.com/gtfs/michiganflyer-mi-us/michiganflyer-mi-us.zip
 - Microsoft Shuttles (`microsoft-shuttles`): https://github.com/cookieguru/microsoft-gtfs/releases/download/20150518150359/gtfs_20150518150359.zip
@@ -373,7 +373,7 @@ The Mobility Database lists the same download URL we already track, so there is 
 - Peter Pan (`peter-pan`): https://data.trilliumtransit.com/gtfs/peterpan-ma-us/peterpan-ma-us.zip
 - Pinellas Suncoast Transit Authority (PSTA) (`pinellas-suncoast-transit-authority-psta`): http://www.psta.net/latest/Google_transit.zip
 - Playa Vista Shuttle (`playa-vista-shuttle`): https://data.trilliumtransit.com/gtfs/playavistashuttle-ca-us/playavistashuttle-ca-us.zip
-- Port Authority Trans-Hudson (PATH) (`port-authority-trans-hudson-path`): https://data.trilliumtransit.com/gtfs/path-nj-us/path-nj-us.zip
+- Port Authority Trans-Hudson (PATH) (`port-authority-trans-hudson-path`): https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/14843/PATHGTFS.zip
 - Porterville Transit (`porterville-transit`): https://data.trilliumtransit.com/gtfs/porterville-ca-us/porterville-ca-us.zip
 - Puget Sound Express (`puget-sound-express`): https://mjcaction.com/MJC_GTFS_Public/pse_google_transit.zip
 - Qline Detroit (`qline-detroit`): https://data.trilliumtransit.com/gtfs/qline-mi-us/qline-mi-us.zip
