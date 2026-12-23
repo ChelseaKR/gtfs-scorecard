@@ -94,12 +94,13 @@ agencies:
     mdb_id: 267
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
+  # Mobility Database mdb-268 is deprecated and redirects to mdb-3728; the feed URL follows it (ADR 0069).
   - id: sound-transit
     name: Sound Transit
     subdivision_code: US-WA
     subdivision_name: Washington
-    static_gtfs_url: https://gtfs.sound.obaweb.org/prod/40_gtfs.zip
-    mdb_id: 268
+    static_gtfs_url: https://feeds.soundtransit.org/schedule.zip
+    mdb_id: 3728
     rt_note: This agency publishes realtime, but the feed needs an access key we don't have yet. Nothing here counts against the grade.
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
