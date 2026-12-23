@@ -103,8 +103,10 @@ and a refresh plan waits for the first sale on either storefront.
 AWS Data Exchange's publishing guidelines forbid using a listing to promote a
 product that is not on AWS Marketplace, so the listing copy does not link the
 Stripe checkout or `/data/history/`. It may link the free site and the
-documentation. It names the free sources plainly: every number in the tables
-is already free, one file at a time, under CC BY 4.0.
+documentation. It names the free sources plainly, under CC BY 4.0: each feed
+record's two newest dated scorecards and its grade history on the site, and the
+dated scorecards through 2026-08-07 in the public repository. It does not say
+every number in the tables is free, because the full checks in between are not.
 
 ## Fields a marketplace reviewer should know about
 

@@ -152,7 +152,7 @@ def test_the_landing_page_states_what_the_contract_states() -> None:
         'id="license"',
         "One organization.",
         "No redistribution of the package.",
-        "The facts stay free.",
+        "The free sources stay free.",
         "Share-alike rows.",
         "Publisher terms travel with the rows.",
         "Attribution.",

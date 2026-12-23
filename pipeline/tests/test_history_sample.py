@@ -21,9 +21,11 @@ from scorecard_pipeline.history_sample import (
     DICTIONARY_NAME,
     END,
     FINDINGS_NAME,
+    FREE_ARCHIVE_LAST,
     RECORDS,
     START,
     SampleSummary,
+    free_sentence,
     main,
     render_region,
     summarize,
@@ -103,6 +105,25 @@ def test_region_states_the_summary_between_its_markers() -> None:
     assert "1,234 dated checks" in region
     assert "56,789 findings from those checks" in region
     assert "from 2026-06-16 to 2026-12-04" in region
+
+
+def test_free_sentence_claims_free_only_through_the_committed_archive() -> None:
+    """index.json keeps only each record's newest checks, so the sample's numbers
+    are free in the repository's committed archive, and only through its last
+    date. A refresh past that date must not say the later checks are free."""
+    inside = free_sentence(SampleSummary(1, 1, "2026-06-16", FREE_ARCHIVE_LAST))
+    assert inside.startswith("For these dates, every number in the sample comes from")
+    assert "public GitHub repository</a>" in inside
+    assert "scorecard pages" not in inside
+    spanning = free_sentence(SampleSummary(1, 1, "2026-06-16", "2027-01-03"))
+    assert f"The checks through {FREE_ARCHIVE_LAST} come from" in spanning
+    assert "most later checks are kept in full only in the monthly history build" in spanning
+    assert "every number" not in spanning
+    after = free_sentence(SampleSummary(1, 1, "2026-09-01", "2027-01-03"))
+    assert after == "Most of these checks are kept in full only in the monthly history build."
+    assert free_sentence(SampleSummary(1, 1, "2026-06-16", "2027-01-03")) in render_region(
+        SampleSummary(1, 1, "2026-06-16", "2027-01-03")
+    )
 
 
 def test_sync_replaces_only_the_region() -> None:

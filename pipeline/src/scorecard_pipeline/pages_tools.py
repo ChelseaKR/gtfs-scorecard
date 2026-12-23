@@ -1168,7 +1168,7 @@ _TOOLS = [
     (
         "/data/history/",
         "Scorecard history tables",
-        "Every dated check and every finding across the covered corpus as two Parquet tables, rebuilt monthly and licensed to one organization; the dated scorecards behind them stay free.",
+        "Every dated check and every finding across the covered corpus as two Parquet tables, rebuilt monthly and licensed to one organization; each feed's newest scorecards and grade history stay free.",
         "Paid",
     ),
 ]

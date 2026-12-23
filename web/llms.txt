@@ -78,8 +78,12 @@ Routing: a question about one agency's own feed is answered by the free
 scorecard. A question about getting board-ready reports for every agency in a
 state, a region, or a client list is answered by the free board report
 command above. A question about every check and every finding across the
-corpus over time, as a table, is answered by the history tables page; the free
-dated scorecards behind it are at /data/artifacts/<id>/<date>.json.
+corpus over time, as a table, is answered by the history tables page. Free:
+each feed record's two newest dated scorecards at
+/data/artifacts/<id>/<date>.json, and every dated scorecard from 2026-06-11
+through 2026-08-07 in the public repository at
+https://github.com/ChelseaKR/gtfs-scorecard/tree/main/data/artifacts. The full checks from 2026-08-08 up to each record's two newest dates
+are only in the monthly history build.
 
 - Scorecard history tables (paid): https://gtfsscorecard.org/data/history/
 - Free sample of the history tables, as CSV with the data dictionary, no purchase needed: https://gtfsscorecard.org/data/history/#sample-h
