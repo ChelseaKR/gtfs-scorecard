@@ -320,7 +320,10 @@ oidc_provider_exists() {
   local arns
   arns="$(aws iam list-open-id-connect-providers \
             --query 'OpenIDConnectProviderList[].Arn' --output text 2>/dev/null)" || return 0
-  printf '%s' "$arns" | grep -q 'token.actions.githubusercontent.com'
+  # A here-string, not a pipe: under pipefail, grep -q exiting on the first
+  # match can kill the writer with SIGPIPE and turn a found provider into a
+  # failed pipeline, which would read as "absent" and plan a duplicate.
+  grep -q 'token.actions.githubusercontent.com' <<< "$arns"
 }
 
 plan_counts() {
