@@ -43,6 +43,7 @@ from scorecard_pipeline.score import (
     qualified_grade,
     score_feed_content,
 )
+from scorecard_pipeline.validate import VALIDATOR_VERSION
 
 LABEL = "partial: freshness not measured"
 TODAY = dt.date(2026, 11, 5)
@@ -90,7 +91,9 @@ def _artifact(card: dict[str, Any] | None = None, **extra: Any) -> dict[str, Any
         "schema_version": SCHEMA_VERSION,
         "rubric_version": RUBRIC_VERSION,
         "scoring_profile": {"id": SCORING_PROFILE_ID, "rubric_version": RUBRIC_VERSION},
-        "validator_version": "8.0.1",
+        # The current pin: rescore_artifact refuses a record from any other
+        # validator, and these fixtures are about the grade, not the validator.
+        "validator_version": VALIDATOR_VERSION,
         "snapshot_date": "2026-11-05",
         "agency": {"id": "sampletown", "name": "Sampletown Transit"},
         "feed": {"static_url": URL, "sha256": "ab" * 32},

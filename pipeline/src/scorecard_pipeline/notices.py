@@ -163,13 +163,16 @@ TRANSLATIONS: dict[str, Translation] = {
         "that uses the ID. Keep all names and headsigns in their original language.",
         effort="A planned ID change, not a quick text cleanup.",
     ),
+    # Validator 9.0.0 also raises this when shapes.txt is missing from a feed
+    # with no demand-responsive service, so the wording names both files.
     "missing_recommended_file": Translation(
-        what="A file GTFS asks for (usually feed_info.txt) is missing.",
+        what="A file GTFS asks for, such as feed_info.txt or shapes.txt, is missing.",
         why="feed_info.txt tells apps who publishes the feed and when it "
-        "expires; without it nobody is warned before data goes stale.",
-        fix="Add feed_info.txt with publisher name, URL, language, and "
-        "feed_start_date/feed_end_date.",
-        effort="One small file, set once in export settings.",
+        "expires. shapes.txt lets apps draw the path the bus takes.",
+        fix="Add the flagged file. For feed_info.txt, give the publisher name, URL, "
+        "language, and feed_start_date/feed_end_date. For shapes.txt, turn on "
+        "shape export in your scheduling software.",
+        effort="Usually set once in export settings.",
     ),
     "missing_recommended_field": Translation(
         what="Some files leave out fields that GTFS asks for but does not require.",
@@ -312,6 +315,143 @@ TRANSLATIONS: dict[str, Translation] = {
         "name can send them the wrong way.",
         fix="Set trip_headsign to the trip's last stop or its overall destination.",
         effort="Usually a bulk edit in your scheduling software.",
+    ),
+    # Notices new in gtfs-validator 9.0.0 (all 19 are in 9.0.1, the pinned
+    # release). Each entry follows the validator's own rule text at
+    # https://gtfs-validator.mobilitydata.org/rules.html#<code>-rule and the
+    # notice's Javadoc in the 9.0.1 source; severity is the validator's, never
+    # restated here.
+    "empty_required_file": Translation(
+        what="A required file has its header row but no data rows.",
+        why="Apps need the rows in required files. With none, they may not load the feed at all.",
+        fix="Check the export settings for the flagged file, then export "
+        "again and confirm the file has rows.",
+        effort="Usually an export setting or a vendor question.",
+    ),
+    "invalid_line_ending": Translation(
+        what="A file ends its lines in a way GTFS does not allow.",
+        why="Some apps read the whole file as one long line, or skip rows.",
+        fix="Save the file again with standard line endings (LF or CRLF). "
+        "A text editor that shows line endings can do this.",
+        effort="Often caused by saving from a spreadsheet; one re-save.",
+    ),
+    "forbidden_license_spdx_id_or_custom_license_url": Translation(
+        what="A row in licenses.txt gives both a license ID and a custom license link.",
+        why="Each row must name one license. With two, data users can't tell which terms apply.",
+        fix="Keep license_spdx_id or custom_license_url on the flagged row, not both.",
+        effort="One field per flagged row.",
+    ),
+    "missing_license_spdx_id_or_custom_license_url": Translation(
+        what="A row in licenses.txt names no license.",
+        why="Data users can't tell what terms apply to your data.",
+        fix="Fill in license_spdx_id or custom_license_url on the flagged row.",
+        effort="One field per flagged row.",
+    ),
+    "invalid_license_spdx_id": Translation(
+        what="licenses.txt names a license ID that is not on the SPDX list.",
+        why="Data users and tools match the ID against that list. An unknown "
+        "ID points to no license.",
+        fix="Look up your license at spdx.org/licenses and copy its ID exactly.",
+        effort="One field per flagged row.",
+    ),
+    "deprecated_license_spdx_id": Translation(
+        what="licenses.txt uses an old license ID that SPDX has replaced.",
+        why="The old ID still points to a license, but tools may not read it the way you meant.",
+        fix="Replace it with the current ID from spdx.org/licenses, such as "
+        "GPL-3.0-only in place of GPL-3.0.",
+        effort="One field per flagged row.",
+    ),
+    "licenses_unknown_table_name": Translation(
+        what="licenses.txt names a file that is not a GTFS file.",
+        why="A license that points to no file covers nothing, so the terms "
+        "you meant to set are not applied.",
+        fix="Use the GTFS file name without .txt, such as stops for stops.txt.",
+        effort="One field per flagged row.",
+    ),
+    "child_stop_too_far_from_parent_station": Translation(
+        what="Some stops are more than 10 km from the station they belong to.",
+        why="Apps may send riders to the station when the stop is far away. "
+        "One of the two places is likely wrong.",
+        fix="Check the coordinates of the flagged stop and its station, and "
+        "check that parent_station names the right station.",
+        effort="A few minutes per flagged stop.",
+    ),
+    "child_stop_far_from_parent_station": Translation(
+        what="Some stops are more than 1 km from the station they belong to.",
+        why="That is far for a stop inside one station. It may mean a wrong "
+        "location or the wrong station.",
+        fix="Check the coordinates of the flagged stop and its station.",
+        effort="A few minutes per flagged stop.",
+    ),
+    "stops_too_close": Translation(
+        what="Some stops are less than 2 meters apart.",
+        why="Two stops in nearly the same spot are often one stop listed "
+        "twice. Apps then split its trips across two entries.",
+        fix="Check the flagged stops. Merge true copies, or fix the location of one.",
+        effort="A few minutes per flagged pair.",
+    ),
+    "stations_too_close": Translation(
+        what="Some stations are less than 2 meters apart.",
+        why="Two stations in nearly the same spot are often one station listed twice.",
+        fix="Check the flagged stations. Merge true copies, or fix the location of one.",
+        effort="A few minutes per flagged pair.",
+    ),
+    "stop_too_close_to_non_parent_station": Translation(
+        what="Some stops are less than 2 meters from a station they are not part of.",
+        why="The stop may have the wrong location, or it may belong to that "
+        "station but not say so.",
+        fix="Fix the stop's location, or set its parent_station to that station.",
+        effort="A few minutes per flagged stop.",
+    ),
+    "parent_station_missing_timezone": Translation(
+        what="Some stops set a time zone, but the station they belong to does not.",
+        why="A stop inside a station uses the station's time zone, so the "
+        "stop's own setting is ignored.",
+        fix="Set stop_timezone on the station, or remove it from the stop if "
+        "the station's time zone is right.",
+        effort="One field per flagged station.",
+    ),
+    "irrelevant_max_slope_set_for_pathway_mode": Translation(
+        what="Some pathways that are not walkways set max_slope.",
+        why="GTFS uses max_slope only on walkways and moving walks. On stairs "
+        "or a lift it has no meaning, so it may be a mistake.",
+        fix="Remove max_slope from the flagged pathways, or check that pathway_mode is right.",
+        effort="One field per flagged pathway.",
+    ),
+    "duplicate_trips": Translation(
+        what="Some trips are exact copies: same service days, same stops, same times.",
+        why="Apps may show the same bus twice, so riders think service is "
+        "more frequent than it is.",
+        fix="Remove the extra copy of each flagged trip in your scheduling software.",
+        effort="Often an export problem worth a vendor question.",
+    ),
+    "too_many_consecutive_stop_times_with_same_time": Translation(
+        what="Some trips list more than five stops in a row with the same time.",
+        why="Riders see the bus at many stops at once, which can't be right. "
+        "The real times are likely missing.",
+        fix="Give each stop its own time, or leave the times blank between "
+        "timepoints so apps can estimate them.",
+        effort="Usually an export setting for timepoints.",
+    ),
+    "transfer_walking_speed_too_fast": Translation(
+        what="Some transfers allow less time than a fast walk between the two stops needs.",
+        why="Trip planners may offer riders a connection they can't make on foot.",
+        fix="Raise min_transfer_time for the flagged transfers, or check the stop locations.",
+        effort="A few minutes per flagged transfer.",
+    ),
+    "translation_unknown_field_name": Translation(
+        what="translations.txt names a field that the named file does not have.",
+        why="Apps can't apply the translation, so riders see the name in its first language only.",
+        fix="Correct field_name on the flagged rows so it matches a field in "
+        "the file named in table_name.",
+        effort="One field per flagged row.",
+    ),
+    "translation_unknown_field_value": Translation(
+        what="translations.txt translates a value that no row in the named file has.",
+        why="The translation is never shown, so riders see the name in its first language only.",
+        fix="Make field_value match the text in the feed exactly, or remove "
+        "translations for names you no longer use.",
+        effort="One field per flagged row.",
     ),
 }
 

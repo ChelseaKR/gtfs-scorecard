@@ -36,7 +36,8 @@ and nothing else changes.
 
 The home page (one sentence on the "Use the public data" card, beside the
 `/data/` link it already carried), `/tools/` (an entry marked "Paid", as the
-bundle's is), `/data/` (the open-data page, in its own section), `/support/`
+bundle's is), `/data/` (the open-data page, in its own section, which also
+links the free sample and its data dictionary directly), `/support/`
 (a second paid card beside the bundle's), `/bundle/` (one line for the reader
 who needs tables rather than board reports; the history page carries one line
 back to the bundle the same way), the shared footer only through `/support/`,
@@ -50,6 +51,11 @@ agency pages, call briefs, and board one-pagers name nothing about it, as ADR
 0058 requires of every paid surface.
 
 ## The free sample on the page
+
+A reader can reach the sample without first landing on the price: `/data/`,
+`web/llms.txt`, `README.md`, and `docs/api.md` each link
+`/data/history/#sample-h` directly, and `test_paid_tier_visibility.py` holds
+those links in place.
 
 `/data/history/` links a sample a reader can open before paying: every row of
 both tables for three feed records, as two CSV files, beside the data

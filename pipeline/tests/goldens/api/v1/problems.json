@@ -7,7 +7,8 @@
     "exclusion_counts": {
       "rubric_version_mismatch": 3,
       "scoring_profile_missing": 3,
-      "scoring_profile_rubric_missing": 3
+      "scoring_profile_rubric_missing": 3,
+      "validator_version_mismatch": 3
     },
     "individual_percentiles_published": false,
     "measured_category_cohorts": {},
@@ -16,13 +17,13 @@
     "required_reader_archive_profile": "raw-v1",
     "required_rubric_version": "1.6",
     "required_scoring_profile_id": "gtfs-scorecard-1.6",
-    "required_validator_version": "8.0.1"
+    "required_validator_version": "9.0.1"
   },
   "comparison_eligible_count": 0,
   "comparison_feed_record_count": 0,
   "distinct_problems": 0,
   "feed_record_count": 3,
-  "generated_at": "2026-12-18T00:08:53+00:00",
+  "generated_at": "2026-12-19T16:14:14+00:00",
   "license": "CC-BY-4.0",
   "prevalence_by_code": {},
   "problems": [],

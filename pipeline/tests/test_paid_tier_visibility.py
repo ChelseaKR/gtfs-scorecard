@@ -223,6 +223,27 @@ def test_each_landing_surface_reaches_the_history_tables_too() -> None:
     assert "sold separately" not in history, "/data/history/ still offers the closed bundle"
 
 
+def test_the_free_history_sample_is_reachable_without_the_price_page() -> None:
+    """The history tables' free sample sat only on the price page, below the
+    plan, so a reader had to land on a price to find it. The open-data page,
+    llms.txt, the README, and the API reference link it directly, and the
+    anchor they name is the sample section the page really carries."""
+    sample_anchor = "/data/history/#sample-h"
+    history = (_WEB / "data" / "history" / "index.html").read_text()
+    assert 'id="sample-h"' in history, "the anchor the pointers name is gone"
+
+    data_head, separator, _footer = (
+        (_WEB / "data" / "index.html").read_text().partition(_FOOTER_TAG)
+    )
+    assert separator, "data/index.html: no footer found; the split proves nothing"
+    assert f'href="{sample_anchor}"' in data_head
+    assert 'href="/data/history/sample/DATA-DICTIONARY.md"' in data_head
+    assert (_WEB / "data" / "history" / "sample" / "DATA-DICTIONARY.md").is_file()
+
+    for path in (_WEB / "llms.txt", _REPO / "README.md", _REPO / "docs" / "api.md"):
+        assert f"https://gtfsscorecard.org{sample_anchor}" in path.read_text(), path.name
+
+
 def test_the_tools_page_marks_every_paid_entry_and_no_free_one() -> None:
     """/tools/ states what each entry costs beside its link. Both paid tiers
     carry "Paid" there and no free entry does, so the list cannot describe a

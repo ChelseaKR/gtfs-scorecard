@@ -316,7 +316,9 @@ monthly and licensed to one organization
 delivery terms live on the
 [history tables page](https://gtfsscorecard.org/data/history/), which reads
 them from the live plan data; they are not copied into this file, where they
-would go stale. A purchase buys no influence over grades, methodology, or
+would go stale. A [free sample](https://gtfsscorecard.org/data/history/#sample-h),
+every row of both tables for three feed records as CSV, can be opened first
+without buying anything. A purchase buys no influence over grades, methodology, or
 which agencies are listed, and nothing was subtracted from the free tier to
 create it. The program report bundle, its monthly refresh, and purchase by
 invoice were closed on 2026-12-07
