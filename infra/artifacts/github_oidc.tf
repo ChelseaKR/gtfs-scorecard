@@ -157,6 +157,8 @@ data "aws_iam_policy_document" "pages_read_s3" {
       values = [
         "data/artifacts",
         "data/artifacts/*",
+        "data/rt-health",
+        "data/rt-health/*",
         "cache/fixlog",
         "cache/fixlog/*",
       ]
@@ -182,6 +184,7 @@ data "aws_iam_policy_document" "pages_read_s3" {
       "${aws_s3_bucket.artifacts.arn}/data/artifacts/*/geometry.geojson",
       "${aws_s3_bucket.artifacts.arn}/data/artifacts/*/????-??-??.json",
       "${aws_s3_bucket.artifacts.arn}/data/liveness.json",
+      "${aws_s3_bucket.artifacts.arn}/data/rt-health/*",
       "${aws_s3_bucket.artifacts.arn}/cache/fixlog/*",
     ]
   }

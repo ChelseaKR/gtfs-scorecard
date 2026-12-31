@@ -358,8 +358,12 @@ declared here; none is silently skipped.
 | Responsible-Tech Framework | Applies (audits A-F; AI-governance rows N/A — no AI system) | [`RESPONSIBLE-TECH-FRAMEWORK.md`](docs/standards/RESPONSIBLE-TECH-FRAMEWORK.md) |
 | Incident Response | Applies — deployed static site and scheduled pipeline; incidents use the shared severity, label, postmortem, and secret-leak conventions | [`INCIDENT-RESPONSE-STANDARD.md`](docs/standards/INCIDENT-RESPONSE-STANDARD.md) |
 | Data Governance | Applies — public civic datasets, feed provenance, licenses, retention, and publication lineage are core product concerns | [`DATA-GOVERNANCE-STANDARD.md`](docs/standards/DATA-GOVERNANCE-STANDARD.md) |
+| Discovery & Adoption | Applies — advisory controls per v3.0.1; money-page link check (`DISC-08`) runs in `links.yml` and outward sends require human approval records (`DISC-07`) in [`docs/outreach/`](docs/outreach/README.md) | [`DISCOVERY-AND-ADOPTION-STANDARD.md`](docs/standards/DISCOVERY-AND-ADOPTION-STANDARD.md) |
 
-Open gaps per standard, as of the most recent conformance audit, are tracked
+Public capability claims and their explicit limits live in
+[`docs/capabilities.md`](docs/capabilities.md) (`DOC-21`), and stable published
+identifiers live in [`CONTRACTS.md`](CONTRACTS.md) (`DOC-23`). Open gaps per
+standard, as of the most recent conformance audit, are tracked
 in [docs/standards-conformance-gaps.md](docs/standards-conformance-gaps.md)
 rather than restated here.
 
