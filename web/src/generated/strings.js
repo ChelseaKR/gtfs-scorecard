@@ -133,5 +133,20 @@ export const STRINGS = {
   "feature_use_case_realtime_multilingual": "Multilingual live-service information",
   "feature_use_case_step_free": "Step-free station navigation",
   "feature_use_case_trip_predictions": "Trip prediction endpoint review",
-  "feature_use_case_vehicle_map": "Vehicle map endpoint review"
+  "feature_use_case_vehicle_map": "Vehicle map endpoint review",
+  "rider_reality_day_many": "days",
+  "rider_reality_day_one": "day",
+  "rider_reality_expired_ago": "Service calendar ended {days} {unit} ago{routes}: major trip planners drop expired schedules until current service dates are published.",
+  "rider_reality_expired_today": "Service calendar runs out today{routes}: major trip planners drop schedules once their published dates end.",
+  "rider_reality_heading_general": "What riders hit in trip planners",
+  "rider_reality_heading_spec_clean": "Valid file, rider-facing gaps",
+  "rider_reality_lede_general": "Checks beyond file syntax flagged items that affect how riders find or plan service:",
+  "rider_reality_lede_spec_clean": "This feed has zero critical GTFS validator errors, yet checks beyond file syntax found gaps that affect riders in trip planners:",
+  "rider_reality_no_wheelchair": "Wheelchair access is unstated across {places} and trips: riders using wheelchairs cannot filter for accessible trips in trip planners.",
+  "rider_reality_otp": "Sampled trip-planner check: {routable} of {total} origin-destination pairs returned an itinerary in OpenTripPlanner.",
+  "rider_reality_routability": "Valid file syntax, unroutable elements: {what}",
+  "rider_reality_route_many": " ({count} published routes)",
+  "rider_reality_route_one": " ({count} published route)",
+  "rider_reality_rt_down": "Configured live feed did not answer during sampling: riders see scheduled times without live arrival updates or alerts.",
+  "rider_reality_under_28d": "Under the 28-day trip-planner coverage bar: {days} {unit} of published service remain before apps such as Google Maps and Apple Maps can drop the schedule."
 };
