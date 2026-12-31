@@ -29,6 +29,12 @@ the declared public surface).
 
 ### Added
 
+- **A guide to the five most common validator findings**
+  (`/fix/common-validator-findings/`, from `docs/common-validator-findings.md`).
+  It ranks the five gtfs-validator notices in the most comparable feed records
+  as of 2026-12-19, with counts, and gives the usual fix for each, adapted from
+  the gtfs-quality-workshop self-study guide (CC BY-SA 4.0). The guides index
+  links to it, and so do agency findings for those five codes.
 - **Reproducible empirical corpus study and `DISC-07` outreach packets.**
   `pipeline/scripts/corpus_empirical_brief.py` reproduces the "Valid Spec,
   Rider-Facing Gaps" analysis across the committed 2,174-feed snapshot

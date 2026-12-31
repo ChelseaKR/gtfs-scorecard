@@ -240,6 +240,18 @@ OPTIONAL_RULES: list[tuple[str, str, str, str]] = [
 # from becoming a place where real drift can hide.
 POINT_IN_TIME: list[tuple[str, str, str]] = [
     (
+        "docs/common-validator-findings.md",
+        r"They cover ([\d,]+) feed records that can be compared",
+        "the comparison cohort in the published problem counts of 2026-12-19, "
+        "which the page dates; /problems/ carries the live figure",
+    ),
+    (
+        "docs/common-validator-findings.md",
+        r"The directory lists ([\d,]+) feed records in all",
+        "the published feed-record count in the problem counts of 2026-12-19, "
+        "which the page dates; /problems/ carries the live figure",
+    ),
+    (
         "docs/global-coverage-roadmap.md",
         r"registry holding ([\d,]+) records across",
         "the registry size on the stated day the twenty-lane pass was "
