@@ -3345,7 +3345,7 @@ function riderRealityLead(artifact) {
   const fresh = artifact?.categories?.freshness;
   if (fresh?.status === "measured") {
     const details = fresh.details || {};
-    const horizon = resolveServiceHorizonStatus(details, artifact?.snapshot_date);
+    const horizon = effectiveServiceHorizonStatus(details, artifact?.snapshot_date);
     const days = details.days_until_expiry;
     if (horizon !== "unusually_distant" && typeof days === "number" && Number.isFinite(days)) {
       const d = Math.trunc(days);
@@ -3408,7 +3408,7 @@ function riderRealityLead(artifact) {
     const tripsWc = access.trips_stated_pct ?? comp.details.wheelchair_accessible_pct;
     if (stopsWc === 0 && tripsWc === 0) {
       const places = t(
-        boardingPlaceNoun(artifact) === "terminal"
+        modeLanguageKind(artifact) === "ferry"
           ? "conformance_place_terminals"
           : "conformance_place_stops",
       );
