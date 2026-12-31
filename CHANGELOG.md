@@ -97,6 +97,13 @@ the declared public surface).
 
 ### Changed
 
+- **Decomposed `render_site.py` and `cli.py` and ratcheted `C901` debt from 14
+  to 8.** Extracted `pages_programs.py`, `pages_docs.py`, and
+  `pages_coverage.py` from `render_site.py`, and `cli_catalog.py`,
+  `cli_outputs.py`, and `cli_parser.py` from `cli.py`, with PEP 484 re-exports
+  preserving existing imports. Refactored `render_site`, `_render_brief`,
+  `_render_agency`, `_board_hero`, `_cmd_liveness`, and `run_agency` below
+  `max-complexity = 10` (`docs/lint-complexity-ratchet.md`).
 - **The validator is now MobilityData gtfs-validator 9.0.1 (was 8.0.1).**
   The jar is pinned by its published SHA-256 in `validate.py` and both
   Dockerfiles. A canary over the 100-agency sample (79 scored) moved the median
