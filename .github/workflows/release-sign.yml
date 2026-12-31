@@ -1,60 +1,97 @@
 name: Sign release
 
-# Verifies the maintainer-signed full SemVer tag, then keyless-signs a manifest
-# binding that tag name to the exact commit it points at.
-# Same pattern as tods-validate's docker.yml image signing: Sigstore/cosign
-# via the runner's OIDC identity, no long-lived key material to manage or
-# leak. Runs on tag push, or manually (workflow_dispatch) for a tag that
-# already exists and predates this workflow.
+# Hardened trusted-main release signing workflow (REL-29, REL-30, REL-31).
+# Triggered exclusively via workflow_dispatch from main against an existing
+# maintainer-signed annotated SemVer tag:
+#
+#   verify   runs with contents: read (plus OIDC id-token/attestations for
+#            keyless Sigstore signing and provenance). Asserts dispatch came
+#            from refs/heads/main, verifies the tag is an annotated tag object
+#            signed by a key in trusted main's .github/release-signers, proves
+#            the tagged commit is reachable from origin/main, detaches onto the
+#            verified tag commit, builds and validates CycloneDX 1.7 SBOM + VEX,
+#            keyless-signs release-manifest.txt, verifies the signature, and
+#            mints build provenance attestations.
+#   publish  runs with contents: write only, never checks out or executes
+#            repository code, re-verifies the live tag object SHA via the GitHub
+#            API immediately before uploading, and attaches the verified assets.
 
 on:
-  push:
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to sign (e.g. v1.0.0)"
+        description: "Existing signed SemVer tag to sign (e.g. v1.5.1)"
         required: true
+        type: string
 
 permissions:
-  contents: write # attach the signature/cert to the release
-  id-token: write # for keyless cosign signing
-  attestations: write # publish GitHub build provenance for the release manifest
+  contents: read
+
+concurrency:
+  group: release-sign
+  cancel-in-progress: false
 
 jobs:
-  sign:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # keyless cosign signing
+      attestations: write # GitHub build provenance for release artifacts
+    outputs:
+      tag: ${{ steps.release_tag.outputs.tag }}
+      tag_object_sha: ${{ steps.release_tag.outputs.tag_object_sha }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
 
       - name: Validate release tag
         id: release_tag
         env:
-          RESOLVED_TAG: ${{ inputs.tag || github.ref_name }}
+          DISPATCH_REF: ${{ github.ref }}
+          RESOLVED_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
+          if [[ "$DISPATCH_REF" != "refs/heads/main" ]]; then
+            echo "::error::Release signing must be dispatched from refs/heads/main (got $DISPATCH_REF)." >&2
+            exit 1
+          fi
           if [[ ! "$RESOLVED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Refusing unexpected release tag: $RESOLVED_TAG" >&2
+            echo "::error::Refusing unexpected release tag: $RESOLVED_TAG" >&2
             exit 1
           fi
           if ! git show-ref --verify --quiet "refs/tags/$RESOLVED_TAG"; then
-            echo "Refusing non-tag ref: $RESOLVED_TAG" >&2
+            echo "::error::Refusing non-tag ref: $RESOLVED_TAG" >&2
             exit 1
           fi
-          tag_commit="$(git rev-parse "refs/tags/${RESOLVED_TAG}^{commit}")"
-          head_commit="$(git rev-parse HEAD)"
-          if [[ "$tag_commit" != "$head_commit" ]]; then
-            echo "Checked-out commit does not match tag $RESOLVED_TAG." >&2
+          if [[ "$(git cat-file -t "refs/tags/$RESOLVED_TAG")" != "tag" ]]; then
+            echo "::error::Refusing lightweight tag $RESOLVED_TAG; an annotated signed tag object is required." >&2
             exit 1
           fi
           git config gpg.ssh.allowedSignersFile "$GITHUB_WORKSPACE/.github/release-signers"
-          git tag -v "$RESOLVED_TAG"
-          printf 'tag=%s\n' "$RESOLVED_TAG" >> "$GITHUB_OUTPUT"
+          git verify-tag "$RESOLVED_TAG"
+          tag_object_sha="$(git rev-parse "refs/tags/${RESOLVED_TAG}")"
+          tag_commit="$(git rev-parse "refs/tags/${RESOLVED_TAG}^{commit}")"
+          if ! git merge-base --is-ancestor "$tag_commit" "refs/remotes/origin/main"; then
+            echo "::error::Tagged commit $tag_commit for $RESOLVED_TAG is not reachable from origin/main." >&2
+            exit 1
+          fi
+          git checkout --detach "$tag_commit"
+          head_commit="$(git rev-parse HEAD)"
+          if [[ "$tag_commit" != "$head_commit" ]]; then
+            echo "::error::Checked-out commit does not match tag $RESOLVED_TAG." >&2
+            exit 1
+          fi
+          {
+            printf 'tag=%s\n' "$RESOLVED_TAG"
+            printf 'tag_commit=%s\n' "$tag_commit"
+            printf 'tag_object_sha=%s\n' "$tag_object_sha"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Install cosign
         uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -70,10 +107,6 @@ jobs:
       - name: Normalize and validate the CycloneDX 1.7 release documents
         run: |
           set -euo pipefail
-          # Syft catalogs the repo's workflow files as version-less
-          # `type: "file"` components (which failed the every-component-has-a-
-          # version check on the v1.1.0 tag). A file path is not a dependency;
-          # keep the SBOM to identifiable packages and drop the file entries.
           jq '.specVersion = "1.7" | .components |= map(select(.type != "file"))' \
             sbom.cdx.json > sbom.cdx.tmp
           mv sbom.cdx.tmp sbom.cdx.json
@@ -91,18 +124,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The digests used to be written as `$(sha256sum X | cut -d' ' -f1)`
-          # inside an `echo`. A sha256sum that failed — a missing or unreadable
-          # file — printed its error to stderr and contributed the empty string,
-          # `echo` exited 0, and the step wrote `sbom_sha256=` and carried on.
-          # The next steps then signed and attested that manifest: a signature
-          # asserting a BLANK hash, which verifies, publishes, and claims nothing.
-          # `pipefail` is not the repair. The status that gets discarded here is
-          # the command substitution's, thrown away by the assignment/`echo`
-          # around it, not the pipeline's — so `set -o pipefail` changes nothing.
-          # Each digest is therefore captured on its own, its exit status checked
-          # explicitly, and its shape checked, before any file is written. A
-          # release that cannot hash its own artifacts now fails closed.
           digest_of() {
             local path="$1"
             local line
@@ -153,16 +174,47 @@ jobs:
             sbom.cdx.json
             vex.json
 
-      - name: Wait for the release and attach verification assets
+      - name: Stage verified release assets for checkout-free publication
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-sign-assets-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            release-manifest.txt
+            release-manifest.txt.sig
+            release-manifest.txt.pem
+            sbom.cdx.json
+            vex.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Retrieve verified release assets
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-sign-assets-${{ github.run_id }}-${{ github.run_attempt }}
+          path: verified-assets
+
+      - name: Re-verify tag object identity and attach verification assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          EXPECTED_TAG_OBJECT_SHA: ${{ needs.verify.outputs.tag_object_sha }}
         run: |
+          set -euo pipefail
           tag="$RELEASE_TAG"
-          # Marketplace publication starts from an already-pushed protected
-          # tag, so the tag event can reach this job before the release form is
-          # published. Give the release a bounded window to appear instead of
-          # turning that normal ordering into a failed signing run.
+          ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}")"
+          live_type="$(jq -r '.object.type' <<<"$ref_json")"
+          live_sha="$(jq -r '.object.sha' <<<"$ref_json")"
+          if [[ "$live_type" != "tag" || "$live_sha" != "$EXPECTED_TAG_OBJECT_SHA" ]]; then
+            echo "::error::Tag ${tag} changed after verification (expected tag ${EXPECTED_TAG_OBJECT_SHA}, got ${live_type} ${live_sha})." >&2
+            exit 1
+          fi
           for attempt in $(seq 1 60); do
             if gh release view "$tag" --json id --jq .id >/dev/null 2>&1; then
               break
@@ -174,6 +226,9 @@ jobs:
             sleep 10
           done
           gh release upload "$tag" \
-            release-manifest.txt release-manifest.txt.sig release-manifest.txt.pem \
-            sbom.cdx.json vex.json \
+            verified-assets/release-manifest.txt \
+            verified-assets/release-manifest.txt.sig \
+            verified-assets/release-manifest.txt.pem \
+            verified-assets/sbom.cdx.json \
+            verified-assets/vex.json \
             --clobber
