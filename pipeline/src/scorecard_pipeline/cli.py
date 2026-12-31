@@ -31,12 +31,9 @@ scorecard report --agency unitrans [--brand b.yaml] [--out r.html]  # board-read
 from __future__ import annotations
 
 import argparse
-import csv
 import dataclasses
 import datetime as dt
-import functools
 import hashlib
-import importlib.metadata
 import json
 import logging
 import os
@@ -48,12 +45,21 @@ from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import jsonschema
 import requests
 
 from .agencies import AgencyConfigError, load_agencies
-from .catalog_api import CatalogPausedError
-from .config import AGENCIES, Agency, current_agency_ids, raw_dir, repo_root, utc_today
+from .config import (
+    AGENCIES as AGENCIES,
+)
+from .config import (
+    Agency,
+    current_agency_ids,
+    raw_dir,
+    repo_root,
+)
+from .config import (
+    utc_today as utc_today,
+)
 from .constants_export import GRADE_RANK
 from .fetch import FetchResult, fetch_static, prepare_reader_archive
 from .metrics import CategoryResult, correctness
@@ -61,7 +67,6 @@ from .net import UnsafeURLError
 from .publish import build_artifact, publish
 from .rt import capture_window, realtime, scheduled_trip_ids_at
 from .rt_drift import compute_drift, vehicle_plausibility
-from .s3_publish import DEFAULT_PUBLISH_WORKERS, MAX_PUBLISH_WORKERS
 from .score import build_scorecard, build_scorecard_for_fetch, score_feed_content
 from .url_redaction import redact_url_text
 from .validate import (
@@ -75,7 +80,176 @@ from .worklock import heavy_section, outside_heavy_section
 
 if TYPE_CHECKING:  # imported lazily at runtime, inside the commands that use it
     from .liveness import LivenessRecord
-    from .mobilitydb import CatalogFeed, FeedMatch
+
+from .cli_catalog import (
+    _CATALOG_PERMISSION_LIMITATION as _CATALOG_PERMISSION_LIMITATION,
+)
+from .cli_catalog import (
+    _DEFAULT_PROPOSAL_COLUMNS as _DEFAULT_PROPOSAL_COLUMNS,
+)
+from .cli_catalog import (
+    _SYNC_CANDIDATE_LEDGER_SCHEMA_VERSION as _SYNC_CANDIDATE_LEDGER_SCHEMA_VERSION,
+)
+from .cli_catalog import (
+    _SYNC_PROPOSAL_CONTRACT_VERSION as _SYNC_PROPOSAL_CONTRACT_VERSION,
+)
+from .cli_catalog import (
+    _SYNC_SOURCE_METADATA_FORMAT_CHECKER as _SYNC_SOURCE_METADATA_FORMAT_CHECKER,
+)
+from .cli_catalog import (
+    _SYNC_SOURCE_METADATA_SCHEMA_FILENAME as _SYNC_SOURCE_METADATA_SCHEMA_FILENAME,
+)
+from .cli_catalog import (
+    _SYNC_SOURCE_METADATA_SCHEMA_SHA256 as _SYNC_SOURCE_METADATA_SCHEMA_SHA256,
+)
+from .cli_catalog import (
+    _SYNC_SOURCE_METADATA_SCHEMA_URL as _SYNC_SOURCE_METADATA_SCHEMA_URL,
+)
+from .cli_catalog import (
+    _SYNC_SOURCE_METADATA_SCHEMA_VERSION as _SYNC_SOURCE_METADATA_SCHEMA_VERSION,
+)
+from .cli_catalog import (
+    CATALOG_PAUSED_EXIT as CATALOG_PAUSED_EXIT,
+)
+from .cli_catalog import (
+    _catalog_feeds as _catalog_feeds,
+)
+from .cli_catalog import (
+    _cmd_backfill_state as _cmd_backfill_state,
+)
+from .cli_catalog import (
+    _cmd_discover as _cmd_discover,
+)
+from .cli_catalog import (
+    _cmd_supersessions as _cmd_supersessions,
+)
+from .cli_catalog import (
+    _cmd_sync as _cmd_sync,
+)
+from .cli_catalog import (
+    _cmd_vendor_radar as _cmd_vendor_radar,
+)
+from .cli_catalog import (
+    _cmd_vendor_report as _cmd_vendor_report,
+)
+from .cli_catalog import (
+    _csv_header as _csv_header,
+)
+from .cli_catalog import (
+    _expiry_status_for as _expiry_status_for,
+)
+from .cli_catalog import (
+    _is_offset_datetime as _is_offset_datetime,
+)
+from .cli_catalog import (
+    _report_discovery as _report_discovery,
+)
+from .cli_catalog import (
+    _sync_proposal_outputs as _sync_proposal_outputs,
+)
+from .cli_catalog import (
+    _sync_registry_identity as _sync_registry_identity,
+)
+from .cli_catalog import (
+    _sync_registry_matches as _sync_registry_matches,
+)
+from .cli_catalog import (
+    _sync_source_metadata as _sync_source_metadata,
+)
+from .cli_catalog import (
+    _sync_source_metadata_schema_bytes as _sync_source_metadata_schema_bytes,
+)
+from .cli_catalog import (
+    _sync_source_metadata_schema_path as _sync_source_metadata_schema_path,
+)
+from .cli_catalog import (
+    _sync_source_metadata_validator as _sync_source_metadata_validator,
+)
+from .cli_catalog import (
+    _sync_source_reference as _sync_source_reference,
+)
+from .cli_catalog import (
+    _sync_tool_identity as _sync_tool_identity,
+)
+from .cli_catalog import (
+    _validate_sync_output_paths as _validate_sync_output_paths,
+)
+from .cli_catalog import (
+    _validate_sync_source_metadata as _validate_sync_source_metadata,
+)
+from .cli_catalog import (
+    _validated_sync_catalog as _validated_sync_catalog,
+)
+from .cli_outputs import (
+    _cmd_alerts as _cmd_alerts,
+)
+from .cli_outputs import (
+    _cmd_backfill_index_history as _cmd_backfill_index_history,
+)
+from .cli_outputs import (
+    _cmd_bundle as _cmd_bundle,
+)
+from .cli_outputs import (
+    _cmd_bundle_email as _cmd_bundle_email,
+)
+from .cli_outputs import (
+    _cmd_bundle_sample as _cmd_bundle_sample,
+)
+from .cli_outputs import (
+    _cmd_campaign as _cmd_campaign,
+)
+from .cli_outputs import (
+    _cmd_canary as _cmd_canary,
+)
+from .cli_outputs import (
+    _cmd_coverage_check as _cmd_coverage_check,
+)
+from .cli_outputs import (
+    _cmd_explain as _cmd_explain,
+)
+from .cli_outputs import (
+    _cmd_notify as _cmd_notify,
+)
+from .cli_outputs import (
+    _cmd_portfolio_digest as _cmd_portfolio_digest,
+)
+from .cli_outputs import (
+    _cmd_program_refunds as _cmd_program_refunds,
+)
+from .cli_outputs import (
+    _cmd_reindex as _cmd_reindex,
+)
+from .cli_outputs import (
+    _cmd_render_constants as _cmd_render_constants,
+)
+from .cli_outputs import (
+    _cmd_render_measure as _cmd_render_measure,
+)
+from .cli_outputs import (
+    _cmd_render_site as _cmd_render_site,
+)
+from .cli_outputs import (
+    _cmd_report as _cmd_report,
+)
+from .cli_outputs import (
+    _cmd_reproduce as _cmd_reproduce,
+)
+from .cli_outputs import (
+    _cmd_rescore_history as _cmd_rescore_history,
+)
+from .cli_outputs import (
+    _cmd_rollups as _cmd_rollups,
+)
+from .cli_outputs import (
+    _cmd_trend as _cmd_trend,
+)
+from .cli_outputs import (
+    _save_coverage_baseline as _save_coverage_baseline,
+)
+from .cli_outputs import (
+    _send_digests as _send_digests,
+)
+from .cli_parser import build_parser as _build_cli_parser
 
 log = logging.getLogger(__name__)
 
@@ -186,7 +360,55 @@ def _routability_block(reader_path: Path) -> dict[str, Any]:
     }
 
 
-def run_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _resolve_validation_report(
+    agency: Agency,
+    fetched: FetchResult,
+    date: dt.date,
+    *,
+    force_fetch: bool,
+) -> tuple[ValidationReport, bool]:
+    from .validate import VALIDATOR_VERSION
+    from .vcache import load_cached, store_cached
+
+    report = (
+        None
+        if force_fetch
+        else load_cached(
+            agency.id,
+            fetched.sha256,
+            VALIDATOR_VERSION,
+            country_code=agency.country,
+        )
+    )
+    if report is not None:
+        log.info("%s: validator cache hit (%s)", agency.id, fetched.sha256[:12])
+        return report, True
+    report = _maybe_api_report(agency, fetched.sha256, VALIDATOR_VERSION)
+    if report is None:
+        report_dir = country_scoped_output_dir(
+            raw_dir() / agency.id / date.isoformat() / "validator",
+            agency.country,
+        )
+        report_path = report_dir / "report.json"
+        if not report_path.exists() or force_fetch:
+            report_path = run_validator(
+                fetched.path,
+                report_dir,
+                country_code=agency.country,
+                large_feed=agency.large_feed,
+            )
+        report = parse_report(report_path)
+    store_cached(
+        agency.id,
+        fetched.sha256,
+        VALIDATOR_VERSION,
+        report,
+        country_code=agency.country,
+    )
+    return report, False
+
+
+def run_agency(
     agency_id: str,
     date: dt.date,
     force_fetch: bool = False,
@@ -210,51 +432,7 @@ def run_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     except OSError as exc:
         log.warning("%s: raw archive write failed: %s", agency.id, exc)
 
-    # Skip the Java validator when this exact feed (same bytes, same validator
-    # version) was already validated; reuse the cached normalized report.
-    from .validate import VALIDATOR_VERSION
-    from .vcache import load_cached, store_cached
-
-    report = (
-        None
-        if force_fetch
-        else load_cached(
-            agency.id,
-            fetched.sha256,
-            VALIDATOR_VERSION,
-            country_code=agency.country,
-        )
-    )
-    cache_hit = report is not None
-    if report is not None:
-        log.info("%s: validator cache hit (%s)", agency.id, fetched.sha256[:12])
-    else:
-        # Cost lever: if MobilityData already validated these exact bytes with our
-        # validator version, reuse their report instead of running Java. Guarded
-        # by an mdb id, a Feed API token, and an exact hash + version match; any
-        # miss falls through to a local run (feedapi.py).
-        report = _maybe_api_report(agency, fetched.sha256, VALIDATOR_VERSION)
-        if report is None:
-            report_dir = country_scoped_output_dir(
-                raw_dir() / agency.id / date.isoformat() / "validator",
-                agency.country,
-            )
-            report_path = report_dir / "report.json"
-            if not report_path.exists() or force_fetch:
-                report_path = run_validator(
-                    fetched.path,
-                    report_dir,
-                    country_code=agency.country,
-                    large_feed=agency.large_feed,
-                )
-            report = parse_report(report_path)
-        store_cached(
-            agency.id,
-            fetched.sha256,
-            VALIDATOR_VERSION,
-            report,
-            country_code=agency.country,
-        )
+    report, cache_hit = _resolve_validation_report(agency, fetched, date, force_fetch=force_fetch)
 
     # Rubric 1.6: errors the last record reported that a newly unreadable file
     # hides from this check stay counted until a check can see them again
@@ -1158,875 +1336,6 @@ def _cmd_run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     # "skipped (nothing to stage)" from "scored (stage the fresh artifact)".
     if skipped and len(targets) == 1:
         return 2
-    return 0
-
-
-_SYNC_SOURCE_METADATA_SCHEMA_VERSION = "1.2"
-_SYNC_SOURCE_METADATA_SCHEMA_URL = (
-    "https://gtfsscorecard.org/schemas/sync-source-metadata-1.2.schema.json"
-)
-_SYNC_SOURCE_METADATA_SCHEMA_FILENAME = "sync-source-metadata-1.2.schema.json"
-_SYNC_SOURCE_METADATA_SCHEMA_SHA256 = (
-    "efe5468c02220fabb99c544b9b47c278f7c242b65ef7ec50dc7739c95e551a96"
-)
-_SYNC_CANDIDATE_LEDGER_SCHEMA_VERSION = "1.0"
-_SYNC_PROPOSAL_CONTRACT_VERSION = "1.1"
-_CATALOG_PERMISSION_LIMITATION = (
-    "Catalog metadata is evidence for review; it does not grant permission to reuse "
-    "or republish a feed."
-)
-_SYNC_SOURCE_METADATA_FORMAT_CHECKER = jsonschema.FormatChecker()
-
-
-@_SYNC_SOURCE_METADATA_FORMAT_CHECKER.checks("date-time")
-def _is_offset_datetime(value: object) -> bool:
-    """RFC 3339-shaped timestamp check without an optional validator dependency."""
-    if not isinstance(value, str):
-        return True
-    try:
-        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return "T" in value and parsed.tzinfo is not None
-
-
-def _csv_header(raw_bytes: bytes) -> tuple[list[str], bytes]:
-    """Ordered CSV columns and the exact header record bytes, without its line ending."""
-    lines = raw_bytes.splitlines(keepends=True)
-    if not lines:
-        return [], b""
-    reader = csv.reader(line.decode("utf-8", errors="replace") for line in lines)
-    try:
-        columns = next(reader)
-    except (csv.Error, StopIteration):
-        return [], b""
-    header = b"".join(lines[: reader.line_num]).rstrip(b"\r\n")
-    return columns, header
-
-
-def _sync_tool_identity() -> dict[str, object]:
-    """Bind a proposal run to its executable code, data, and public contract."""
-    package_root = Path(__file__).resolve().parent
-    digest = hashlib.sha256()
-    source_files = sorted(package_root.rglob("*.py"))
-    for path in source_files:
-        relative = path.relative_to(package_root).as_posix().encode()
-        digest.update(relative)
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
-    try:
-        version = importlib.metadata.version("gtfs-scorecard")
-    except importlib.metadata.PackageNotFoundError:
-        version = "unknown"
-    jurisdiction_registry = package_root / "data" / "iso3166.json"
-    source_metadata_schema = _sync_source_metadata_schema_bytes()
-    return {
-        # The 1.2 receipt schema fixes this value as a constant, and that schema
-        # is frozen under an immutable public id (tests/test_schemas.py). It is
-        # the tool's name under the 1.2 contract, not the PyPI distribution,
-        # which has been `gtfs-scorecard` since 1.5.1. A later schema version is
-        # where this label would change.
-        "package": "scorecard-pipeline",
-        "version": version,
-        "proposal_contract_version": _SYNC_PROPOSAL_CONTRACT_VERSION,
-        "python_source_tree_sha256": digest.hexdigest(),
-        "python_source_file_count": len(source_files),
-        "jurisdiction_registry_sha256": hashlib.sha256(
-            jurisdiction_registry.read_bytes()
-        ).hexdigest(),
-        "source_metadata_schema_sha256": hashlib.sha256(source_metadata_schema).hexdigest(),
-    }
-
-
-def _sync_registry_identity() -> dict[str, object]:
-    """Fingerprint current registry assignments, not only independent value sets."""
-    from .identity import normalized_feed_url, normalized_mdb_id
-
-    records = [
-        {
-            "registry_id": registry_id,
-            "agency_id": agency.id,
-            "normalized_mdb_id": normalized_mdb_id(agency.mdb_id) if agency.mdb_id else "",
-            "normalized_feed_url": normalized_feed_url(agency.static_gtfs_url),
-        }
-        for registry_id, agency in sorted(AGENCIES.items())
-    ]
-    identity = {"records": records}
-    canonical = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
-    return {
-        "sha256": hashlib.sha256(canonical).hexdigest(),
-        "agency_id_count": len(records),
-        "normalized_mdb_id_count": len(
-            {record["normalized_mdb_id"] for record in records if record["normalized_mdb_id"]}
-        ),
-        "normalized_feed_url_count": len(
-            {record["normalized_feed_url"] for record in records if record["normalized_feed_url"]}
-        ),
-        "normalization": "sync-proposal-identity-v2",
-    }
-
-
-def _sync_source_metadata_schema_path() -> Path:
-    """Find the versioned receipt schema in a checkout or installed wheel."""
-    for root in (repo_root(), Path(__file__).resolve().parents[3]):
-        path = root / "web" / "schemas" / _SYNC_SOURCE_METADATA_SCHEMA_FILENAME
-        if path.exists():
-            return path
-    packaged = Path(__file__).resolve().parent / "data" / "schemas"
-    packaged /= _SYNC_SOURCE_METADATA_SCHEMA_FILENAME
-    if packaged.exists():
-        return packaged
-    raise FileNotFoundError(_SYNC_SOURCE_METADATA_SCHEMA_FILENAME)
-
-
-@functools.lru_cache(maxsize=1)
-def _sync_source_metadata_schema_bytes() -> bytes:
-    """Read one immutable schema snapshot for both hashing and validation."""
-    schema_bytes = _sync_source_metadata_schema_path().read_bytes()
-    actual_sha256 = hashlib.sha256(schema_bytes).hexdigest()
-    if actual_sha256 != _SYNC_SOURCE_METADATA_SCHEMA_SHA256:
-        raise ValueError("sync source metadata schema does not match its immutable 1.2 contract")
-    return schema_bytes
-
-
-@functools.lru_cache(maxsize=1)
-def _sync_source_metadata_validator() -> jsonschema.Draft202012Validator:
-    """Load and check the exact public schema used for fail-closed emission."""
-    schema = json.loads(_sync_source_metadata_schema_bytes())
-    jsonschema.Draft202012Validator.check_schema(schema)
-    return jsonschema.Draft202012Validator(
-        schema,
-        format_checker=_SYNC_SOURCE_METADATA_FORMAT_CHECKER,
-    )
-
-
-def _validate_sync_source_metadata(metadata: dict[str, object]) -> None:
-    """Refuse to emit a source receipt outside its published contract."""
-    _sync_source_metadata_validator().validate(metadata)
-
-
-def _sync_registry_matches() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
-    """Public registry ids grouped by each catalog and endpoint identity."""
-    mdb_matches: dict[str, set[str]] = {}
-    url_matches: dict[str, set[str]] = {}
-    for agency in AGENCIES.values():
-        if agency.mdb_id:
-            mdb_matches.setdefault(agency.mdb_id, set()).add(agency.id)
-        url_matches.setdefault(agency.static_gtfs_url, set()).add(agency.id)
-    return mdb_matches, url_matches
-
-
-def _validate_sync_output_paths(
-    *,
-    out: str | None,
-    metadata_out: str | None,
-    local_catalog: str | None,
-    parser: argparse.ArgumentParser,
-) -> None:
-    """Keep proposal outputs separate from inputs and the curated registry."""
-    outputs = [("--out", out), ("--source-metadata-out", metadata_out)]
-    resolved_outputs = [
-        (label, Path(value).expanduser().resolve()) for label, value in outputs if value is not None
-    ]
-    if len(resolved_outputs) == 2 and resolved_outputs[0][1] == resolved_outputs[1][1]:
-        parser.error("--source-metadata-out and --out must be different paths")
-
-    catalog_path = Path(local_catalog).expanduser().resolve() if local_catalog else None
-    root = repo_root().resolve()
-    legacy_registry = root / "agencies.yaml"
-    registry_dir = root / "registry"
-    for label, path in resolved_outputs:
-        if catalog_path is not None and path == catalog_path:
-            parser.error(f"{label} must not overwrite the local --catalog input")
-        if path == legacy_registry or path.is_relative_to(registry_dir):
-            parser.error(
-                f"{label} must not target the agency registry; sync only writes "
-                "reviewable proposal files"
-            )
-
-
-def _sync_source_reference(source: str) -> dict[str, object]:
-    """Record a useful source label without persisting URL credentials or home paths."""
-    if not source.startswith(("http://", "https://")):
-        return {
-            "url_or_path": f"<local>/{Path(source).name}",
-            "location_redacted": True,
-        }
-
-    parsed = urllib.parse.urlsplit(source)
-    hostname = parsed.hostname or ""
-    if ":" in hostname:
-        hostname = f"[{hostname}]"
-    try:
-        port = parsed.port
-    except ValueError:
-        port = None
-    netloc = f"{hostname}:{port}" if port is not None else hostname
-    query_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
-    redacted_pairs = [(key, "REDACTED") for key, _value in query_pairs]
-    display = urllib.parse.urlunsplit(
-        (
-            parsed.scheme,
-            netloc,
-            parsed.path,
-            urllib.parse.urlencode(redacted_pairs),
-            "",
-        )
-    )
-    return {
-        "url_or_path": display,
-        "location_redacted": display != source,
-    }
-
-
-def _sync_source_metadata(
-    *,
-    raw_bytes: bytes,
-    csv_text: str,
-    source: str,
-    fetched_at: str,
-    command_source: str,
-    country: str | None,
-    subdivision: str | None,
-    providers: list[str] | None,
-    proposal_count: int,
-    proposal_output: str,
-    mobilitydb_proposal_output: str,
-    candidate_records: list[dict[str, object]],
-    catalog_schema: str,
-) -> dict[str, object]:
-    """Reproducible envelope for one Mobility Database proposal run."""
-    from .mobilitydb import catalog_source_counts
-
-    columns, header = _csv_header(raw_bytes)
-    limitations = [_CATALOG_PERMISSION_LIMITATION]
-    excluded_sources: list[str] = []
-    if command_source == "all":
-        excluded_sources.append("Transitland Atlas")
-        limitations.append(
-            "This sidecar covers only the Mobility Database CSV. Transitland Atlas "
-            "source rows and per-source counts from --source all are excluded. The "
-            "proposal output hash still binds the combined rendered output."
-        )
-    proposal_bytes = proposal_output.encode()
-    mobilitydb_proposal_bytes = mobilitydb_proposal_output.encode()
-    source_reference = _sync_source_reference(source)
-
-    def record_values(record: dict[str, object], key: str) -> list[object]:
-        values = record.get(key)
-        return values if isinstance(values, list) else []
-
-    decision_counts = Counter(str(record["decision"]) for record in candidate_records)
-    reason_counts = Counter(
-        str(reason)
-        for record in candidate_records
-        for reason in record_values(record, "reason_codes")
-    )
-    review_flag_counts = Counter(
-        str(flag) for record in candidate_records for flag in record_values(record, "review_flags")
-    )
-    source_counts = catalog_source_counts(csv_text)
-    proposed_records = decision_counts["proposed_for_review"]
-    if len(candidate_records) != source_counts["schedule_records"]:
-        raise ValueError("candidate ledger does not account for every Schedule source record")
-    if (
-        sum(record.get("proposal_eligible") is True for record in candidate_records)
-        != source_counts["proposal_eligible_schedule_records"]
-    ):
-        raise ValueError("candidate ledger eligibility count does not match the source envelope")
-    if proposed_records != proposal_count:
-        raise ValueError("candidate ledger proposal count does not match rendered proposals")
-    candidate_ledger = {
-        "schema_version": _SYNC_CANDIDATE_LEDGER_SCHEMA_VERSION,
-        "scope": "mobilitydatabase_schedule_source_records",
-        "decision_layer": "mechanical_proposal_only",
-        "cross_source_deduplication": (
-            "not_represented" if command_source == "all" else "not_applicable"
-        ),
-        "counts": {
-            "source_schedule_records": source_counts["schedule_records"],
-            "proposal_eligible_source_records": source_counts["proposal_eligible_schedule_records"],
-            "filter_matched_source_records": sum(
-                record.get("filter_match") is True for record in candidate_records
-            ),
-            "eligible_filter_matched_source_records": sum(
-                record.get("proposal_eligible") is True and record.get("filter_match") is True
-                for record in candidate_records
-            ),
-            "disposition_records": len(candidate_records),
-            "by_decision": dict(sorted(decision_counts.items())),
-            "by_reason": dict(sorted(reason_counts.items())),
-            "by_review_flag": dict(sorted(review_flag_counts.items())),
-        },
-        "mobilitydatabase_proposal_output": {
-            "sha256": hashlib.sha256(mobilitydb_proposal_bytes).hexdigest(),
-            "bytes": len(mobilitydb_proposal_bytes),
-            "format": "registry-yaml-fragment; charset=utf-8; line-endings=lf",
-        },
-        "records": candidate_records,
-        "limitations": [
-            "A proposed record is ready for human review, not admitted, licensed, "
-            "approved, or safe to republish.",
-            "The ledger records mechanical intake decisions only. Identity, rights, "
-            "attribution, and coverage decisions remain human review gates.",
-            "Raw feed URLs, authentication details, contacts, and per-endpoint hashes "
-            "are omitted. The exact source snapshot hash is the evidence anchor.",
-        ],
-    }
-    return {
-        "schema_version": _SYNC_SOURCE_METADATA_SCHEMA_VERSION,
-        "schema_url": _SYNC_SOURCE_METADATA_SCHEMA_URL,
-        "source": {
-            "name": "Mobility Database",
-            "command_source": command_source,
-            "excluded_sources": excluded_sources,
-            "catalog_schema": catalog_schema,
-            **source_reference,
-        },
-        "fetched_at": fetched_at,
-        "raw_bytes_sha256": hashlib.sha256(raw_bytes).hexdigest(),
-        "columns": columns,
-        "header_sha256": hashlib.sha256(header).hexdigest(),
-        "record_counts": source_counts,
-        "filters": {
-            "country": country,
-            "subdivision": subdivision,
-            "providers": providers or [],
-        },
-        "proposal_count": proposal_count,
-        "proposal_count_scope": "mobilitydatabase_only",
-        "proposal_output": {
-            "sha256": hashlib.sha256(proposal_bytes).hexdigest(),
-            "bytes": len(proposal_bytes),
-            "format": "registry-yaml-fragment; charset=utf-8; line-endings=lf",
-            "scope": "all_sources" if command_source == "all" else "mobilitydatabase_only",
-        },
-        "registry_identity": _sync_registry_identity(),
-        "tool": _sync_tool_identity(),
-        "candidate_ledger": candidate_ledger,
-        "limitations": limitations,
-    }
-
-
-def _validated_sync_catalog(
-    raw_bytes: bytes,
-    *,
-    source: str,
-    default_source: str,
-    parser: argparse.ArgumentParser,
-) -> tuple[str, str]:
-    """Decode a proposal catalog and fail closed on schema drift."""
-    from .mobilitydb import proposal_catalog_schema
-
-    csv_text = raw_bytes.decode("utf-8", errors="replace")
-    try:
-        catalog_schema = proposal_catalog_schema(csv_text)
-    except ValueError as exc:
-        parser.error(f"cannot use proposal catalog: {exc}")
-    if source == default_source:
-        # ADR 0070: the default is the storage.googleapis.com export. It must
-        # prove the eligibility columns are present, so a truncated or wrong
-        # response cannot become an empty, apparently successful intake run.
-        header = {c.strip() for c in next(iter(csv.reader([csv_text.partition("\n")[0]])), [])}
-        missing = sorted(_DEFAULT_PROPOSAL_COLUMNS - header)
-        if catalog_schema != "mobilitydatabase-legacy" or missing:
-            parser.error(
-                "the default Mobility Database proposal URL must return the full export "
-                "schema" + (f" (missing: {', '.join(missing)})" if missing else "")
-            )
-    return csv_text, catalog_schema
-
-
-_DEFAULT_PROPOSAL_COLUMNS = frozenset(
-    {
-        "mdb_source_id",
-        "data_type",
-        "status",
-        "is_official",
-        "urls.direct_download",
-        "urls.authentication_type",
-    }
-)
-
-
-def _sync_proposal_outputs(
-    *,
-    feeds: list[Any],
-    mobilitydb_records: list[Any],
-    proposal_args: dict[str, Any],
-    command_source: str,
-    include_metadata: bool,
-) -> tuple[list[Any], str, list[Any], str, int]:
-    """Run the disposition engine once when it can serve both MDB outputs."""
-    from .mobilitydb import propose_agencies, propose_agencies_with_dispositions, render_yaml
-
-    if not include_metadata:
-        proposals = propose_agencies(feeds, **proposal_args)
-        return proposals, render_yaml(proposals), [], "", 0
-
-    mobilitydb_proposals, dispositions = propose_agencies_with_dispositions(
-        mobilitydb_records,
-        **proposal_args,
-    )
-    proposals = (
-        mobilitydb_proposals
-        if command_source == "mobilitydb"
-        else propose_agencies(feeds, **proposal_args)
-    )
-    return (
-        proposals,
-        render_yaml(proposals),
-        dispositions,
-        render_yaml(mobilitydb_proposals),
-        len(mobilitydb_proposals),
-    )
-
-
-def _cmd_sync(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .mobilitydb import (
-        DEFAULT_PROPOSAL_CATALOG_URL,
-        fetch_catalog_bytes,
-        parse_catalog,
-        parse_catalog_records,
-    )
-
-    which = getattr(args, "source", "mobilitydb")
-    metadata_out = getattr(args, "source_metadata_out", None)
-    if metadata_out and which == "transitland":
-        parser.error(
-            "--source-metadata-out requires --source mobilitydb or --source all; "
-            "Transitland is not part of the CSV sidecar"
-        )
-    source = (
-        args.catalog or DEFAULT_PROPOSAL_CATALOG_URL if which in ("mobilitydb", "all") else None
-    )
-    local_catalog = (
-        source if source is not None and not source.startswith(("http://", "https://")) else None
-    )
-    _validate_sync_output_paths(
-        out=args.out,
-        metadata_out=metadata_out,
-        local_catalog=local_catalog,
-        parser=parser,
-    )
-
-    feeds = []
-    mobilitydb_feeds = []
-    mobilitydb_records = []
-    raw_bytes = b""
-    csv_text = ""
-    fetched_at = ""
-    catalog_schema = ""
-    if which in ("mobilitydb", "all"):
-        if source is None:  # pragma: no cover - argparse choices make this unreachable
-            parser.error("Mobility Database source is unavailable")
-        is_url = source.startswith(("http://", "https://"))
-        raw_bytes = fetch_catalog_bytes(source) if is_url else Path(source).read_bytes()
-        fetched_at = dt.datetime.now(dt.UTC).isoformat().replace("+00:00", "Z")
-        csv_text, catalog_schema = _validated_sync_catalog(
-            raw_bytes,
-            source=source,
-            default_source=DEFAULT_PROPOSAL_CATALOG_URL,
-            parser=parser,
-        )
-        mobilitydb_records = parse_catalog_records(csv_text)
-        mobilitydb_feeds = parse_catalog(csv_text)
-        feeds.extend(mobilitydb_feeds)
-    if which in ("transitland", "all"):
-        from .transitland import fetch_feeds
-
-        transitland_feeds = fetch_feeds()
-        log.info("Transitland Atlas contributed %d feed rows.", len(transitland_feeds))
-        feeds.extend(transitland_feeds)
-
-    existing_mdb_id_matches, existing_feed_url_matches = _sync_registry_matches()
-    proposal_args = {
-        "country": args.country,
-        "subdivision": args.state,
-        "providers": args.provider or None,
-        "existing_ids": set(AGENCIES),
-        "existing_mdb_ids": {agency.mdb_id for agency in AGENCIES.values() if agency.mdb_id},
-        "existing_feed_urls": {agency.static_gtfs_url for agency in AGENCIES.values()},
-        "existing_mdb_id_matches": existing_mdb_id_matches,
-        "existing_feed_url_matches": existing_feed_url_matches,
-    }
-    proposals, block, dispositions, mobilitydb_block, mobilitydb_proposal_count = (
-        _sync_proposal_outputs(
-            feeds=feeds,
-            mobilitydb_records=mobilitydb_records,
-            proposal_args=proposal_args,
-            command_source=which,
-            include_metadata=bool(metadata_out),
-        )
-    )
-
-    source_metadata: dict[str, object] | None = None
-    if metadata_out:
-        if source is None:  # pragma: no cover - rejected for Transitland above
-            parser.error("Mobility Database source metadata is unavailable")
-        source_metadata = _sync_source_metadata(
-            raw_bytes=raw_bytes,
-            csv_text=csv_text,
-            source=source,
-            fetched_at=fetched_at,
-            command_source=which,
-            country=args.country,
-            subdivision=args.state,
-            providers=args.provider or None,
-            proposal_count=mobilitydb_proposal_count,
-            proposal_output=block,
-            mobilitydb_proposal_output=mobilitydb_block,
-            candidate_records=[disposition.as_record() for disposition in dispositions],
-            catalog_schema=catalog_schema,
-        )
-        _validate_sync_source_metadata(source_metadata)
-
-    if args.out:
-        Path(args.out).write_bytes(block.encode())
-        log.info("Wrote %d proposed agencies to %s", len(proposals), args.out)
-    else:
-        print(block, end="")
-    if metadata_out and source_metadata is not None:
-        Path(metadata_out).write_text(json.dumps(source_metadata, indent=2, sort_keys=True) + "\n")
-        log.info("Wrote Mobility Database source metadata to %s", metadata_out)
-    if not proposals:
-        log.info("No reviewable, untracked agencies matched the source and filters.")
-        return 0
-    log.info("%d proposed; review and merge into the registry intake shard.", len(proposals))
-    return 0
-
-
-def _expiry_status_for(agency_id: str) -> str:
-    """Read an agency's latest artifact and bucket it by feed validity window.
-
-    Returns ``unknown`` when no artifact has been published yet, so the discover
-    command can run before a full pipeline pass without crashing.
-    """
-    from .config import artifacts_dir
-    from .metrics import expiry_status
-
-    latest = artifacts_dir() / agency_id / "latest.json"
-    if not latest.exists():
-        return "unknown"
-    artifact = json.loads(latest.read_text())
-    days = (
-        artifact.get("categories", {})
-        .get("freshness", {})
-        .get("details", {})
-        .get("days_until_expiry")
-    )
-    return expiry_status(days)
-
-
-def _cmd_backfill_state(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .mobilitydb import (
-        DEFAULT_CATALOG_URL,
-        apply_state_backfill,
-        fetch_catalog,
-        parse_catalog,
-        resolve_states,
-    )
-
-    source = args.catalog or DEFAULT_CATALOG_URL
-    is_url = source.startswith(("http://", "https://"))
-    csv_text = fetch_catalog(source) if is_url else Path(source).read_text()
-    resolved = resolve_states(AGENCIES.values(), parse_catalog(csv_text))
-    if not resolved:
-        log.info("No agencies need a state backfill (all set, or unresolvable from the catalog).")
-        return 0
-    if args.apply:
-        from .agencies import registry_paths
-
-        changed: list[str] = []
-        for registry_path in registry_paths(repo_root()):
-            updated, changed_here = apply_state_backfill(registry_path.read_text(), resolved)
-            if changed_here:
-                registry_path.write_text(updated)
-                changed.extend(changed_here)
-        log.info(
-            "Set state on %d agencies across the registry; re-score to persist it.", len(changed)
-        )
-    else:
-        for agency_id, state in sorted(resolved.items()):
-            print(f"{agency_id}\t{state}")
-        log.info("%d agencies would get a state (dry run; pass --apply to write).", len(resolved))
-    return 0
-
-
-def _report_discovery(
-    matches: list[FeedMatch], *, checked: int, out: str | None
-) -> list[FeedMatch]:
-    """Write the discovery report and return the replacements safe to apply.
-
-    A record whose notes name the host we already track carries a curator's
-    decision about provenance that the catalog cannot see, so the weekly job
-    proposes the listing regardless. Those are held here rather than applied,
-    and reported separately, so the report never counts an edit it did not make
-    and never hides a proposal a curator might still want to take.
-    """
-    from .mobilitydb import hold_pinned_hosts, pinning_note, render_replacements_md
-
-    appliable, held = hold_pinned_hosts(matches, AGENCIES)
-    notes = {m.agency_id: pinning_note(AGENCIES[m.agency_id], m.current_url) for m in held}
-    report = render_replacements_md(
-        appliable, today=utc_today().isoformat(), held=held, pinning_notes=notes
-    )
-    if out:
-        Path(out).write_text(report)
-        log.info("Wrote feed-discovery report for %d agencies to %s", checked, out)
-    else:
-        print(report, end="")
-    log.info(
-        "%d checked: %d replaced, %d missing, %d held by a pinning note.",
-        checked,
-        sum(1 for m in appliable if m.status == "replaced"),
-        sum(1 for m in appliable if m.status == "missing"),
-        len(held),
-    )
-    if held:
-        log.warning(
-            "%d replacement(s) are held: the registry notes name the host already "
-            "tracked, so a curator chose it. Following the catalog for these is a "
-            "hand edit that should also update the note: %s",
-            len(held),
-            ", ".join(m.agency_id for m in held),
-        )
-    return appliable
-
-
-# Exit code for "the catalog update is paused" (no API token): distinct from a
-# failure (1) and from the single-agency skip (2) so a workflow can say so.
-CATALOG_PAUSED_EXIT = 3
-
-
-def _catalog_feeds(catalog: str | None, default_url: str) -> list[CatalogFeed]:
-    """Catalog rows from the API (``--catalog api``), a local CSV, or a CSV URL.
-
-    ``api`` reads the Mobility Database API and raises ``CatalogPausedError``
-    before any request when the token is missing (ADR 0070). It never falls
-    back to another source. A URL on a host that disallows us is refused by
-    ``fetch_catalog``.
-    """
-    from .mobilitydb import fetch_catalog, parse_catalog
-
-    if catalog == "api":
-        from .catalog_api import load_api_catalog
-
-        return load_api_catalog()
-    source = catalog or default_url
-    if source.startswith(("http://", "https://")):
-        return parse_catalog(fetch_catalog(source))
-    return parse_catalog(Path(source).read_text())
-
-
-def _cmd_discover(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .config import repo_root
-    from .mobilitydb import (
-        DEFAULT_CATALOG_URL,
-        apply_replacements,
-        find_replacements,
-    )
-
-    try:
-        feeds = _catalog_feeds(args.catalog, DEFAULT_CATALOG_URL)
-    except CatalogPausedError as paused:
-        log.warning("%s", paused)
-        return CATALOG_PAUSED_EXIT
-
-    # Which tracked agencies to check. Default to the expired ones, since a
-    # current feed's URL is by definition still working; --all checks every one.
-    wanted_statuses = (
-        {"lapsed", "stale"}
-        if args.expired
-        else {"stale"}
-        if args.stale
-        else set()  # empty == no status filter
-    )
-    registry: list[tuple[str, str, str]] = []
-    mdb_ids: dict[str, str] = {}
-    for agency_id in current_agency_ids(sorted(AGENCIES)):
-        if wanted_statuses and _expiry_status_for(agency_id) not in wanted_statuses:
-            continue
-        a = AGENCIES[agency_id]
-        registry.append((a.id, a.name, a.static_gtfs_url))
-        if a.mdb_id:
-            mdb_ids[a.id] = a.mdb_id
-
-    if not registry:
-        log.info("No agencies matched the status filter.")
-        return 0
-
-    matches = find_replacements(feeds, registry, mdb_ids)
-    appliable = _report_discovery(matches, checked=len(registry), out=args.out)
-
-    if args.apply:
-        from .agencies import registry_paths
-
-        changed: list[str] = []
-        for registry_path in registry_paths(repo_root()):
-            updated, changed_here = apply_replacements(registry_path.read_text(), appliable)
-            if changed_here:
-                registry_path.write_text(updated)
-                changed.extend(changed_here)
-        if changed:
-            log.info(
-                "Updated static_gtfs_url for %d agency(ies): %s", len(changed), ", ".join(changed)
-            )
-        else:
-            log.info("No replacement URLs to apply.")
-    return 0
-
-
-def _cmd_supersessions(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Report (and optionally record) feed records the catalog has replaced.
-
-    Without this, a record the Mobility Database retired keeps publishing a
-    current scorecard beside the record that replaced it, so one agency carries
-    two grades and neither page mentions the other.
-    """
-    from .catalog_repoint import (
-        apply_repoints,
-        check_successor_robots,
-        find_repoints,
-        render_repoints_md,
-    )
-    from .config import repo_root
-    from .mobilitydb import (
-        DEFAULT_PROPOSAL_CATALOG_URL,
-        apply_supersessions,
-        find_supersessions,
-        hold_for_review,
-        render_supersessions_md,
-    )
-    from .robots_policy import shared_checker
-    from .supersession_review import REVIEW_FILENAME, read_review
-
-    try:
-        feeds = _catalog_feeds(args.catalog, DEFAULT_PROPOSAL_CATALOG_URL)
-    except CatalogPausedError as paused:
-        log.warning("%s", paused)
-        return CATALOG_PAUSED_EXIT
-    found, unresolved = find_supersessions(feeds, AGENCIES.values())
-    superseded, held = hold_for_review(found, read_review(repo_root()))
-    report = render_supersessions_md(
-        superseded, unresolved, today=utc_today().isoformat(), held=held
-    )
-    # ADR 0069: a retirement whose one current successor we do not track is a
-    # URL repair, not an alias. The successor host's robots.txt is read before
-    # the edit is proposed, under the same policy as the daily fetch (ADR
-    # 0070); a refusal holds it for a person.
-    repoints = check_successor_robots(
-        find_repoints(feeds, AGENCIES.values()),
-        shared_checker().check,
-    )
-    report = report.rstrip("\n") + "\n\n" + render_repoints_md(repoints)
-    if args.out:
-        Path(args.out).write_text(report)
-        log.info("Wrote the supersession report to %s", args.out)
-    else:
-        print(report, end="")
-    log.info(
-        "%d tracked records are superseded by a record published here; "
-        "%d are retired with no successor we publish.",
-        len(superseded),
-        len(unresolved),
-    )
-    if held:
-        log.warning(
-            "%d retirement(s) are held for review: the successor may not be the same "
-            "agency. Decide each one in %s; none of them is recorded here.",
-            len(held),
-            REVIEW_FILENAME,
-        )
-
-    if args.apply:
-        from .agencies import registry_paths
-
-        changed: list[str] = []
-        for registry_path in registry_paths(repo_root()):
-            updated, changed_here = apply_supersessions(registry_path.read_text(), superseded)
-            if changed_here:
-                registry_path.write_text(updated)
-                changed.extend(changed_here)
-        if changed:
-            log.info("Retired %d superseded record(s) in the registry.", len(changed))
-        else:
-            log.info("No superseded records to retire.")
-        moved: list[str] = []
-        for registry_path in registry_paths(repo_root()):
-            updated, moved_here = apply_repoints(registry_path.read_text(), repoints)
-            if moved_here:
-                registry_path.write_text(updated)
-                moved.extend(moved_here)
-        log.info(
-            "Moved %d record(s) to the catalog's successor feed; %d held for review.",
-            len(moved),
-            sum(1 for item in repoints if not item.ready),
-        )
-    return 0
-
-
-def _cmd_vendor_report(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Emit a freshness-by-host report for CI step summaries.
-
-    This is an operator's tool for state program staffers. It must not be written
-    to any public path (web/ or equivalent). The default output is Markdown so it
-    can be appended directly to GITHUB_STEP_SUMMARY.
-    """
-    from .vendors import (
-        render_vendor_report_csv,
-        render_vendor_report_markdown,
-        vendor_breakdown,
-    )
-
-    stats = vendor_breakdown()
-    if args.format == "csv":
-        report = render_vendor_report_csv(stats)
-    else:
-        report = render_vendor_report_markdown(stats)
-    if args.out:
-        Path(args.out).write_text(report)
-        log.info("Wrote vendor report to %s", args.out)
-    else:
-        print(report, end="")
-    return 0
-
-
-def _cmd_vendor_radar(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Run the standing vendor-regression radar over today's dated artifacts.
-
-    Grouped by detected producing tool and notice code, flags a same-day spike
-    in a code's incidence within a vendor cohort (EXP-07,
-    docs/ideation/03-expansions.md). Emits two artifacts: a private per-vendor
-    worklist (agency names included, never write this to a public path) and a
-    public de-identified aggregate digest (safe to publish; names no agency).
-    Default output is the public digest, matching `vendor-report`'s
-    CI-step-summary default; pass `--private` for the internal worklist.
-    """
-    from .vendor_regression_radar import (
-        detect_regressions,
-        load_runs,
-        render_private_worklist,
-        render_public_digest,
-    )
-
-    runs = load_runs()
-    regressions = detect_regressions(runs)
-    report = (
-        render_private_worklist(regressions) if args.private else render_public_digest(regressions)
-    )
-    if args.out:
-        Path(args.out).write_text(report)
-        log.info("Wrote vendor-radar %s to %s", "worklist" if args.private else "digest", args.out)
-    else:
-        print(report, end="")
-    if regressions:
-        log.info(
-            "%d same-day vendor-regression pattern(s) detected across %d tool(s).",
-            len(regressions),
-            len({r.tool_key for r in regressions}),
-        )
     return 0
 
 
@@ -3590,7 +2899,22 @@ def _liveness_targets(
     return targets
 
 
-def _cmd_liveness(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _print_liveness_outcomes(
+    state: dict[str, LivenessRecord],
+    changed: list[str],
+    unreachable: list[str],
+    recovered_ids: list[str],
+) -> None:
+    for agency_id in changed:
+        print(f"changed\t{agency_id}\t{state[agency_id].url}")
+    for agency_id in unreachable:
+        rec = state[agency_id]
+        print(f"unreachable\t{agency_id}\tstatus={rec.status} fails={rec.consecutive_failures}")
+    for agency_id in recovered_ids:
+        print(f"recovered\t{agency_id}")
+
+
+def _cmd_liveness(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from .config import repo_root
     from .liveness import (
         CHANGED,
@@ -3605,18 +2929,16 @@ def _cmd_liveness(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
     state_path = repo_root() / "data" / "liveness.json"
     state = load_state(state_path)
     if args.baseline_out:
-        # What every record looked like before this sweep, so a feed the
-        # rescore later defers can be put back (`scorecard rescore
-        # --liveness-baseline`) instead of reading as unchanged next cycle.
         save_state(Path(args.baseline_out), state)
     tally: Counter[str] = Counter()
     changed: list[str] = []
     unreachable: list[str] = []
     recovered_ids: list[str] = []
-
-    only: set[str] | None = None
-    if args.only:
-        only = {line.strip() for line in Path(args.only).read_text().splitlines() if line.strip()}
+    only = (
+        {line.strip() for line in Path(args.only).read_text().splitlines() if line.strip()}
+        if args.only
+        else None
+    )
 
     targets = _liveness_targets(state, only, tally)
     results = check_feeds(targets, workers=args.workers, timeout=args.timeout)
@@ -3631,21 +2953,11 @@ def _cmd_liveness(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         elif classification == UNREACHABLE:
             unreachable.append(agency_id)
 
-    for agency_id in changed:
-        print(f"changed\t{agency_id}\t{state[agency_id].url}")
-    for agency_id in unreachable:
-        rec = state[agency_id]
-        print(f"unreachable\t{agency_id}\tstatus={rec.status} fails={rec.consecutive_failures}")
-    for agency_id in recovered_ids:
-        print(f"recovered\t{agency_id}")
-
+    _print_liveness_outcomes(state, changed, unreachable, recovered_ids)
     if args.changed_out:
-        # One id per line for the refresh workflow to re-score; changed feeds
-        # plus recovered ones (back online, so worth a fresh full score).
         rescore = sorted(set(changed) | set(recovered_ids))
         Path(args.changed_out).write_text("".join(f"{aid}\n" for aid in rescore))
         log.info("Wrote %d feed id(s) to re-score to %s.", len(rescore), args.changed_out)
-
     if args.apply:
         save_state(state_path, state)
         log.info("Wrote liveness state for %d feeds.", len(state))
@@ -3901,1666 +3213,8 @@ def _cmd_run_summary(args: argparse.Namespace, parser: argparse.ArgumentParser) 
     return 0
 
 
-def _cmd_alerts(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .alerts import build_digest, render_digest
-
-    digest = build_digest(today=args.date, expiry_days=args.expiry_days)
-    text = render_digest(digest)
-    if args.out:
-        Path(args.out).write_text(text)
-        log.info("Wrote alert digest (%d items) to %s", len(digest.items), args.out)
-    else:
-        print(text, end="")
-    return 0
-
-
-def _cmd_trend(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Read a private workspace history as a trend, with its alerts (#362).
-
-    Exit 2 when there is nothing to read: no history under the directory, or a
-    named feed without one. A line the history cannot read is named in the
-    output and in the log, never dropped silently.
-    """
-    from .workspace import RENDERERS, WorkspaceError, build_trend
-
-    try:
-        trend = build_trend(Path(args.history), feeds=args.feed, expiry_days=args.expiry_days)
-    except WorkspaceError as exc:
-        log.error("%s", exc)
-        return 2
-    for skipped in trend.skipped:
-        log.warning("%s", skipped.message())
-    text = RENDERERS[args.format](trend)
-    if args.out:
-        out = Path(args.out)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(text)
-        log.info("Wrote the workspace trend for %d feed(s) to %s", len(trend.feeds), out)
-    else:
-        print(text, end="")
-    return 0
-
-
-def _send_digests(
-    args: argparse.Namespace,
-    parser: argparse.ArgumentParser,
-    emails: list[Any],
-    webhooks: list[Any],
-) -> int:
-    """Send the rendered digests. One recipient SES refuses does not stop the
-    others and is never named (see notify.send_via_ses); the step still fails, so
-    an operator looks, and the log carries counts and error codes only."""
-    from .notify import send_via_ses, send_webhooks
-
-    email_failures = 0
-    if emails:
-        sender = args.sender or os.environ.get("SES_FROM")
-        if not sender:
-            parser.error("--send requires --from or the SES_FROM environment variable")
-        region = os.environ.get("AWS_REGION", "us-west-2")
-        report = send_via_ses(emails, sender, region=region)
-        log.info("Sent %d of %d digest email(s) via SES.", report.sent, len(emails))
-        email_failures = report.failed
-    if webhooks:
-        sent_hooks = send_webhooks(webhooks)
-        log.info("Posted %d digest webhook(s) of %d configured.", sent_hooks, len(webhooks))
-    if email_failures:
-        log.error("%d digest email(s) could not be sent; see the warnings above.", email_failures)
-        return 1
-    return 0
-
-
-def _cmd_notify(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .alerts import build_digest
-    from .notify import (
-        build_emails,
-        build_webhook_notifications,
-        load_subscribers,
-        load_subscribers_from_dynamo,
-        mask_lines,
-    )
-
-    table = args.table or os.environ.get("SUBSCRIPTIONS_TABLE")
-    if table:
-        region = os.environ.get("AWS_REGION", "us-west-2")
-        subscribers = load_subscribers_from_dynamo(table, region=region)
-    else:
-        subs_path = Path(args.subscriptions) if args.subscriptions else None
-        subscribers = load_subscribers(subs_path)
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        # This repository is public, so its run logs are a publication. Register
-        # a mask for every address, webhook URL and token before anything that
-        # could print one runs: the dry-run listing below, a library error that
-        # quotes a recipient, or a future log line.
-        for command in mask_lines(subscribers, args.sender or os.environ.get("SES_FROM", "")):
-            print(command, flush=True)
-    digest = build_digest(today=args.date, expiry_days=args.expiry_days)
-    unsubscribe_base = os.environ.get("ALERTS_API_BASE")
-    emails = build_emails(subscribers, digest, unsubscribe_base=unsubscribe_base)
-    webhooks = build_webhook_notifications(subscribers, digest)
-
-    if not emails and not webhooks:
-        log.info(
-            "Nothing to send: %d subscriber(s), no followed feed needs attention.", len(subscribers)
-        )
-        return 0
-
-    if args.send:
-        return _send_digests(args, parser, emails, webhooks)
-
-    for email in emails:
-        print(f"=== To: {email.to}\nSubject: {email.subject}\n\n{email.body}")
-    for hook in webhooks:
-        print(f"=== Webhook: {hook.url}\n\n{hook.payload['text']}")
-    log.info(
-        "%d email(s), %d webhook(s) would be sent (dry run; pass --send to send).",
-        len(emails),
-        len(webhooks),
-    )
-    return 0
-
-
-def _cmd_portfolio_digest(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .portfolio_digest import (
-        build_portfolio_digest,
-        load_snapshot,
-        render_portfolio_digest,
-        save_snapshot,
-    )
-    from .rollups import load_rollups
-
-    rollups = load_rollups()
-    if args.rollup:
-        rollups = [r for r in rollups if r.id == args.rollup]
-        if not rollups:
-            parser.error(f"no rollup with id {args.rollup!r}")
-
-    sections: list[str] = []
-    for rollup in rollups:
-        previous = load_snapshot(rollup)
-        digest = build_portfolio_digest(rollup, today=args.date, previous_snapshot=previous)
-        sections.append(render_portfolio_digest(digest))
-        if args.save:
-            # Advance the baseline so next week diffs against this run. Off by
-            # default: a preview or re-run must not consume movement the next
-            # real weekly run should report. The scheduled send passes --save.
-            save_snapshot(rollup, digest.snapshot, digest.as_of)
-
-    text = "\n".join(sections)
-    if args.out:
-        Path(args.out).write_text(text)
-        log.info("Wrote portfolio digest for %d rollup(s) to %s", len(rollups), args.out)
-    else:
-        print(text, end="" if text.endswith("\n") else "\n")
-    return 0
-
-
-def _cmd_coverage_check(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """FIX-08's weekly advisory: warn when plain-language coverage drops.
-
-    Computes instance-weighted coverage over every latest.json the same way
-    the /problems/ render does, compares it to the saved baseline, and prints
-    either an OK line or a COVERAGE DROP advisory (always exit 0 — the check
-    warns, it never blocks a run). --save advances the baseline, the same
-    preview-vs-persist split as portfolio-digest.
-    """
-    from .config import artifacts_dir
-    from .findings_national import (
-        agency_findings,
-        coverage_regression,
-        national_problems,
-        plain_language_coverage,
-    )
-    from .publish import registered_agency_dirs
-
-    root = artifacts_dir()
-    per_agency: list[list[dict[str, Any]]] = []
-    scored = 0
-    if root.exists():
-        for agency_dir in registered_agency_dirs(root):
-            latest = agency_dir / "latest.json"
-            if not latest.exists():
-                continue
-            try:
-                artifact = json.loads(latest.read_text())
-            except (OSError, ValueError):
-                # One unreadable artifact must not abort the advisory; the
-                # render loop makes the same call.
-                continue
-            scored += 1
-            per_agency.append(agency_findings(artifact))
-    current = plain_language_coverage(national_problems(per_agency, total_agencies=scored))
-
-    baseline_path = root / "coverage-baseline.json"
-    previous: dict[str, Any] | None = None
-    if baseline_path.exists():
-        previous = json.loads(baseline_path.read_text())
-
-    message = coverage_regression(previous, current)
-    measured = current["instance_weighted_coverage"] is not None
-    if message:
-        print(message)
-    elif not measured:
-        print(
-            f"NOT MEASURED  no finding instances in the covered corpus "
-            f"({scored} scored agencies), so there is no coverage share to report"
-        )
-    else:
-        print(
-            f"OK  instance-weighted plain-language coverage "
-            f"{current['instance_weighted_coverage']}% "
-            f"({current['curated_codes']}/{current['total_codes']} codes curated, "
-            f"{scored} scored agencies)"
-        )
-    if args.save and not measured:
-        # Refused rather than swallowed. Saving would replace a real bar with a
-        # reading nobody took, and every later week would be measured against
-        # it. Same instinct as refusing to overwrite a corrupt rt-health record.
-        print("NOT SAVED  refusing to overwrite the baseline with an unmeasured reading")
-    elif args.save:
-        _save_coverage_baseline(baseline_path, current, args.date)
-    return 0
-
-
-def _save_coverage_baseline(path: Path, current: dict[str, Any], as_of: dt.date) -> None:
-    """Persist the coverage baseline every later week is measured against."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(
-            {
-                "as_of": as_of.isoformat(),
-                "distinct_code_coverage": current["distinct_code_coverage"],
-                "instance_weighted_coverage": current["instance_weighted_coverage"],
-            },
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n"
-    )
-
-
-def _cmd_rollups(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .rollups import publish_rollups
-
-    paths = publish_rollups()
-    for path in paths:
-        print(path)
-    return 0
-
-
-def _cmd_campaign(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Build one fix-themed support campaign for a configured rollup."""
-    from .campaigns import build_program_campaign, render_program_campaign_markdown
-    from .rollups import _load_latest, load_rollups, resolve_member_ids
-
-    rollup = next((candidate for candidate in load_rollups() if candidate.id == args.rollup), None)
-    if rollup is None:
-        parser.error(f"no rollup with id {args.rollup!r}")
-    artifacts = [
-        artifact
-        for agency_id in resolve_member_ids(rollup)
-        if (artifact := _load_latest(agency_id)) is not None
-    ]
-    campaign = build_program_campaign(
-        rollup_id=rollup.id,
-        rollup_name=rollup.name,
-        kind=args.kind,
-        artifacts=artifacts,
-        as_of=args.date,
-    )
-    output = (
-        render_program_campaign_markdown(campaign)
-        if args.format == "markdown"
-        else json.dumps(campaign, indent=2, sort_keys=True) + "\n"
-    )
-    if args.out:
-        Path(args.out).write_text(output)
-        log.info("Wrote %s campaign for %s to %s", args.kind, rollup.id, args.out)
-    else:
-        print(output, end="")
-    return 0
-
-
-def _cmd_reindex(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .publish import rebuild_index
-
-    print(rebuild_index())
-    return 0
-
-
-def _cmd_render_site(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .constants_export import write_constants
-    from .render_site import render_site
-
-    # Refresh the generated presentation constants first, so a full site render
-    # never ships an app whose labels or grade bands drifted from the pipeline.
-    write_constants()
-    written = render_site()
-    log.info("rendered %d static pages/files under web/", len(written))
-    return 0
-
-
-def _cmd_render_constants(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .constants_export import write_constants, write_strings
-
-    print(write_constants())
-    print(write_strings())
-    return 0
-
-
-def _cmd_render_measure(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .site_shell import (
-        GA4_ID_SETTING,
-        MEASURE_KEY_ENV,
-        ga4_measurement_id,
-        write_measure_script,
-    )
-
-    # The deploy's one chance to turn measurement on. An unset or empty secret
-    # writes the committed no-op shim; a malformed one fails the deploy with
-    # the reason, rather than shipping a broken file (ADR 0055). The GA4 id
-    # comes from site-seo.json, not the environment, and is held to the same
-    # rule (ADR 0056).
-    try:
-        ga4_id = ga4_measurement_id()
-        on = write_measure_script(Path(args.out), os.environ.get(MEASURE_KEY_ENV), ga4_id=ga4_id)
-    except ValueError as exc:
-        parser.error(str(exc))
-    state = "on" if on else f"off ({MEASURE_KEY_ENV} is not set; nothing will be sent)"
-    ga4_state = (
-        f"on ({ga4_id})"
-        if ga4_id
-        else f"off ({GA4_ID_SETTING} in site-seo.json is empty; nothing will load)"
-    )
-    print(f"wrote {args.out}: site measurement {state}; Google Analytics {ga4_state}")
-    return 0
-
-
-def _cmd_report(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .report import ReportError, generate_report, load_brand
-
-    try:
-        brand = load_brand(args.brand) if args.brand else None
-        path = generate_report(args.agency, brand=brand, out=args.out)
-    except ReportError as err:
-        print(f"error: {err}", file=sys.stderr)
-        return 2
-    print(path)
-    return 0
-
-
-def _cmd_bundle(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Program report bundle (docs/program-plan.md): validate a request, and
-    either print the build plan (--plan) or render the zip + manifest."""
-    from .bundle import MAX_AGENCIES, BundleError, build_bundle, parse_request, plan
-
-    try:
-        raw = json.loads(Path(args.request).read_text())
-    except (OSError, ValueError) as err:
-        print(f"error: could not read request {args.request}: {err}", file=sys.stderr)
-        return 2
-    try:
-        request = parse_request(
-            raw if isinstance(raw, dict) else {},
-            max_agencies=args.max_agencies or MAX_AGENCIES,
-        )
-        if args.plan is not None:
-            args.plan.parent.mkdir(parents=True, exist_ok=True)
-            args.plan.write_text(json.dumps(plan(request), indent=2) + "\n")
-            print(args.plan)
-            return 0
-        if args.out is None:
-            parser.error("--out is required unless --plan is given")
-        manifest = build_bundle(request, args.out)
-    except BundleError as err:
-        print(f"error: {err}", file=sys.stderr)
-        return 2
-    if args.manifest is not None:
-        args.manifest.parent.mkdir(parents=True, exist_ok=True)
-        args.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"{args.out}: {manifest['included']} of {manifest['requested']} agencies included")
-    return 0
-
-
-def _cmd_bundle_sample(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Render the on-site sample of a Program Report Bundle cover
-    (bundle_sample.py): one real, currently published agency, rendered
-    through the exact path a paid build uses, with placeholder branding and
-    marked SAMPLE throughout. Wired into pages.yml so it regenerates on
-    every deploy; see web/bundle/index.html's "See a sample report" link."""
-    from .bundle_sample import build_bundle_sample
-    from .report import ReportError
-
-    try:
-        path = build_bundle_sample(args.out)
-    except ReportError as err:
-        print(f"error: {err}", file=sys.stderr)
-        return 2
-    print(path)
-    return 0
-
-
-def _cmd_bundle_email(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Render (and with --send, send through SES) the delivery email for a
-    built bundle. Rendering never touches the network; --send needs boto3.
-
-    send_via_ses reports a refusal instead of raising, so a send SES refused
-    exits 1 with the count, as the workflow path (bundle_order.py email) fails.
-    Neither outcome prints the buyer's address: the repository is public, and a
-    run log of this command would be a publication. --out keeps the To: line,
-    in the operator's own file."""
-    from .bundle import BundleError, delivery_email, parse_request
-    from .notify import send_via_ses
-
-    try:
-        request = parse_request(json.loads(Path(args.request).read_text()))
-        manifest = json.loads(Path(args.manifest).read_text())
-    except (OSError, ValueError, BundleError) as err:
-        print(f"error: {err}", file=sys.stderr)
-        return 2
-    email = delivery_email(request, manifest, args.download_url, args.expires_on, args.promised_by)
-    if args.out is not None:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(f"To: {email.to}\nSubject: {email.subject}\n\n{email.body}")
-        print(args.out)
-    if args.send:
-        if not args.sender:
-            parser.error("--send needs --from (a verified SES sender)")
-        report = send_via_ses([email], args.sender)
-        if report.failed:
-            print(
-                f"error: {report.failed} of {report.sent + report.failed} delivery email(s) "
-                "not sent; see the warning above (the recipient is not printed)",
-                file=sys.stderr,
-            )
-            return 1
-        print(f"sent {report.sent} delivery email")
-    return 0
-
-
-def _cmd_program_refunds(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """List paid program orders past the two-business-day delivery promise.
-
-    Runs on the operator's machine with the operator's own AWS credentials.
-    The public reconciler issue carries counts only, because the repository is
-    public and a bundle id is a download capability; this is where the detail
-    lives. It reads DynamoDB and S3, prints the Stripe reference and the
-    commands that would refund each order, and **refunds nothing**: no Stripe
-    credential is used and no Stripe call is made.
-
-    Exit 1 when there is at least one breach, so it can gate a script.
-    """
-    import boto3  # type: ignore[import-not-found]
-
-    from .program_refunds import breached_orders, render
-
-    table = boto3.resource("dynamodb", region_name=args.region).Table(args.table)
-    s3 = boto3.client("s3", region_name=args.region)
-
-    rows: list[dict[str, object]] = []
-    scan: dict[str, object] = {}
-    while True:
-        page = table.scan(**scan)
-        rows.extend(page.get("Items") or [])
-        start = page.get("LastEvaluatedKey")
-        if not start:
-            break
-        scan = {"ExclusiveStartKey": start}
-
-    def present(bundle_id: str) -> bool:
-        from .bundle import archive_key
-
-        try:
-            s3.head_object(Bucket=args.bucket, Key=archive_key(bundle_id))
-        except Exception:  # botocore ClientError: absent, or unreadable
-            return False
-        return True
-
-    orders = breached_orders(rows, archive_present=present)
-    if args.json:
-        print(json.dumps(orders, indent=2, sort_keys=True))
-    else:
-        print(render(orders), end="")
-    return 1 if orders else 0
-
-
-def _cmd_canary(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .canary import run_canary
-    from .validate import VALIDATOR_VERSION
-
-    if args.candidate_version == VALIDATOR_VERSION:
-        parser.error(f"--candidate-version {args.candidate_version} is already the pinned version")
-    md_path, json_path = run_canary(
-        args.candidate_version,
-        sample_size=args.sample_size,
-        seed=args.seed,
-        date=args.date,
-        out_dir=Path(args.out) if args.out else None,
-        candidate_sha256=args.candidate_sha256,
-    )
-    print(md_path)
-    print(json_path)
-    return 0
-
-
-def _cmd_backfill_index_history(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Restore index.json rows that bounded checkouts dropped (see publish.py)."""
-    from .config import artifacts_dir
-    from .publish import _write_json, backfill_index_history
-
-    index_path = Path(args.index) if args.index else artifacts_dir() / "index.json"
-    mirror = Path(args.mirror)
-    if not mirror.is_dir():
-        parser.error(f"mirror directory not found: {mirror}")
-    index = json.loads(index_path.read_text())
-    counts = backfill_index_history(index, mirror)
-    print(json.dumps(counts, indent=2, sort_keys=True))
-    if args.write:
-        _write_json(index_path, index)
-        print(f"wrote {index_path}")
-    else:
-        print("dry run: pass --write to update the index")
-    return 0
-
-
-def _cmd_rescore_history(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Rescore stored earlier-rubric records under the current rubric (offline)."""
-    from .config import artifacts_dir
-    from .rescore_history import RESCORED_HISTORY_FILENAME, build_rescored_history
-
-    mirror = Path(args.mirror)
-    if not mirror.is_dir():
-        parser.error(f"mirror directory not found: {mirror}")
-    index_path = Path(args.index) if args.index else artifacts_dir() / "index.json"
-    index = json.loads(index_path.read_text())
-    agencies = index.get("agencies") or {}
-    through = {
-        str(agency_id): str(entry["history"][-1]["date"])
-        for agency_id, entry in agencies.items()
-        if entry.get("history")
-    }
-    document = build_rescored_history(mirror, through, through=through)
-    out = Path(args.out) if args.out else index_path.parent / RESCORED_HISTORY_FILENAME
-    # Compact on purpose: ~150,000 rows. The file is a derived input to the
-    # trend, not a page anyone reads by eye.
-    out.write_text(json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n")
-    print(json.dumps(document["coverage"], indent=2, sort_keys=True))
-    print(f"wrote {out}")
-    return 0
-
-
-def _cmd_reproduce(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    from .reproduce import ReproduceError, reproduce
-
-    agency = AGENCIES.get(args.agency)
-    if agency is None:
-        parser.error(f"unknown agency: {args.agency}")
-        return 2
-    try:
-        result = reproduce(agency, args.date)
-    except ReproduceError as exc:
-        log.error("%s", exc)
-        return 1
-    print(json.dumps(result, indent=2, sort_keys=True))
-    if result["identical"]:
-        print(
-            f"\nidentical: {agency.id}/{args.date} reproduces byte-for-byte against feed "
-            f"{result['sha256'][:12]} with validator {result['validator_version']}."
-        )
-        return 0
-    print(f"\nDIFFERS from the published artifact ({len(result['differences'])} field(s)):")
-    for line in result["differences"]:
-        print(f"  - {line}")
-    return 1
-
-
-def _cmd_explain(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    """Print the deduction-by-deduction trail behind one artifact's grade.
-
-    Exit 2 covers everything this command could not judge: an unreadable file
-    and an artifact from a rubric version whose constants this build does not
-    carry. Both are refusals rather than verdicts, so neither shares exit 1
-    with a real disagreement.
-    """
-    from .explain import RENDERERS, UnknownRubricVersion, build_trail
-
-    path = Path(args.artifact)
-    try:
-        artifact = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
-        log.error("could not read %s: %s", path, exc)
-        return 2
-    if not isinstance(artifact, dict):
-        log.error("%s is not a scorecard artifact", path)
-        return 2
-    try:
-        trail = build_trail(artifact)
-    except UnknownRubricVersion as exc:
-        log.error("%s", exc)
-        return 2
-    print(RENDERERS[args.format](trail), end="")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="scorecard", description=__doc__)
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    run = sub.add_parser("run", help="fetch, validate, score, and publish")
-    run.add_argument("--agency", help="one agency id")
-    run.add_argument("--all", action="store_true", help="run every current registered agency")
-    run.add_argument(
-        "--date",
-        type=dt.date.fromisoformat,
-        default=utc_today(),
-        help="snapshot date (default: today in UTC)",
-    )
-    run.add_argument("--force-fetch", action="store_true", help="re-download and re-validate")
-    run.add_argument("--rt-samples", type=int, default=3, help="realtime samples per endpoint")
-    run.add_argument("--rt-interval", type=int, default=30, help="seconds between realtime samples")
-    run.add_argument("--skip-rt", action="store_true", help="skip realtime sampling")
-    run.add_argument(
-        "--skip-unchanged",
-        action="store_true",
-        help="skip re-scoring only when a conditional GET confirms the feed is unchanged "
-        "and latest.json already uses the current artifact, rubric, scoring-profile, and "
-        "validator contract (exit 2 for a single skip)",
-    )
-    run.add_argument(
-        "--outcome-out",
-        help="append one ndjson outcome line per agency here (FIX-11 shard run-health log; "
-        "the CI shard loop calls `run` once per agency, so lines accumulate across "
-        "invocations, then `scorecard run-summary build` turns the log into a summary)",
-    )
-
-    adhoc = sub.add_parser("try", help="score any GTFS feed URL or local zip (not published)")
-    adhoc.add_argument(
-        "url",
-        nargs="?",
-        help="direct link or local path to a GTFS Schedule zip (leave out with --batch)",
-    )
-    adhoc.add_argument("--name", help="agency name to show (default: the feed host)")
-    adhoc.add_argument(
-        "--country",
-        type=_country_arg,
-        default="US",
-        help="assigned ISO 3166-1 alpha-2 feed country (default: US)",
-    )
-    adhoc.add_argument(
-        "--date",
-        type=dt.date.fromisoformat,
-        default=utc_today(),
-        help="snapshot date (default: today in UTC)",
-    )
-    adhoc.add_argument(
-        "--large-feed",
-        action="store_true",
-        help="apply the large-feed ingestion ceilings, as a record with large_feed: true gets",
-    )
-    adhoc.add_argument("--html", help="also write a standalone HTML scorecard to this path")
-    adhoc.add_argument(
-        "--comment",
-        help="also write a markdown comment summary to this path (for the onboarding bot)",
-    )
-    adhoc.add_argument(
-        "--json-out",
-        help="write the complete scorecard artifact as JSON before applying CI thresholds",
-    )
-    adhoc.add_argument(
-        "--history",
-        metavar="DIR",
-        help=(
-            "append this run to a private history at DIR/<feed>/history.jsonl, read back "
-            "with `scorecard trend --history DIR`; counts and codes only, nothing published"
-        ),
-    )
-    adhoc.add_argument(
-        "--page-url", help="link to the full scorecard, included in the --comment markdown"
-    )
-    adhoc.add_argument(
-        "--min-grade",
-        choices=["A", "B", "C", "D", "F"],
-        help="exit non-zero if the overall grade is below this (for CI gating)",
-    )
-    adhoc.add_argument(
-        "--min-days-to-expiry",
-        type=int,
-        help="exit non-zero if the feed expires within this many days (for CI gating)",
-    )
-    adhoc.add_argument(
-        "--sarif",
-        help="write validator notices as SARIF 2.1.0 to this path, for upload-sarif",
-    )
-    adhoc.add_argument(
-        "--sarif-base",
-        default="",
-        help=(
-            "directory the feed's files sit in inside the repository being annotated "
-            "(e.g. gtfs/); leave blank when the feed is a zip or sits at the root"
-        ),
-    )
-    adhoc.add_argument(
-        "--batch",
-        metavar="CSV",
-        help=(
-            "score every feed listed in this CSV (columns name, url, country, and optionally "
-            "ntd_id and large_feed) and write a private cohort rollup; see docs/batch-scoring.md"
-        ),
-    )
-    adhoc.add_argument(
-        "--out",
-        metavar="DIR",
-        help="with --batch: a new or empty directory for the per-feed scorecards and the rollup",
-    )
-    adhoc.add_argument(
-        "--batch-workers",
-        type=int,
-        choices=range(1, 5),
-        default=2,
-        metavar="N",
-        help="with --batch: how many feeds to score at once, 1 to 4 (default: 2)",
-    )
-    adhoc.add_argument(
-        "--strict",
-        action="store_true",
-        help="with --batch: exit 1 when any listed feed could not be scored",
-    )
-
-    diff = sub.add_parser(
-        "diff",
-        help="compare two scorecard artifacts, refusing across a measurement-contract boundary",
-    )
-    diff.add_argument(
-        "old",
-        help="older artifact: a file path, an http(s) URL, or agency@YYYY-MM-DD / agency@latest",
-    )
-    diff.add_argument("new", help="newer artifact, in any of the same three forms")
-    diff.add_argument(
-        "--format",
-        choices=["text", "markdown", "json"],
-        default="text",
-        help="output format (default: text)",
-    )
-    diff.add_argument("--out", help="write the rendered diff to this path instead of stdout")
-
-    onboard = sub.add_parser(
-        "onboard", help="parse a feed URL and name from a score-a-feed issue body"
-    )
-    onboard.add_argument("--body-file", required=True, help="path to the rendered issue body")
-    onboard.add_argument("--out", help="write the parsed request as JSON here (default: stdout)")
-
-    autofix = sub.add_parser(
-        "autofix", help="apply safe deterministic fixes to a GTFS zip, writing a patched copy"
-    )
-    autofix.add_argument("zip", help="path to a GTFS Schedule zip")
-    autofix.add_argument("--out", required=True, help="write the patched zip here")
-    autofix.add_argument("--report", help="also write a markdown record of the changes here")
-
-    gbfs = sub.add_parser("gbfs", help="GBFS version-currency report over the open GBFS catalog")
-    gbfs.add_argument("--catalog", help="catalog CSV path or URL (default: MobilityData GBFS)")
-    gbfs.add_argument("--country", help="ISO country code filter, e.g. US")
-    gbfs.add_argument("--out", help="write the report here instead of stdout")
-
-    equity = sub.add_parser(
-        "equity", help="equity overlay: where weak data meets high transit need (ACS)"
-    )
-    equity.add_argument("--json-out", help="write the overlay as JSON here")
-    equity.add_argument("--out", help="write the markdown report here instead of stdout")
-    equity.add_argument(
-        "--allow-empty",
-        action="store_true",
-        help="write a counts-only overlay even when ACS returns no need tiers (default: fail)",
-    )
-
-    canada_equity = sub.add_parser(
-        "canada-equity",
-        help="Canada equity: served-area CIMD need tier per Canadian agency (StatCan, gated)",
-    )
-    canada_equity.add_argument(
-        "--out", help="write canada-equity.json here (default: data/artifacts/canada-equity.json)"
-    )
-    canada_equity.add_argument(
-        "--allow-empty",
-        action="store_true",
-        help=(
-            "write the overlay even when it drops an agency that is already published, "
-            "or has no tiers at all (default: fail rather than empty the overlay)"
-        ),
-    )
-
-    query = sub.add_parser(
-        "query", help="run SQL over the covered dataset (DuckDB), or export Parquet"
-    )
-    query.add_argument("sql", nargs="?", help="SQL against the 'agencies' table")
-    query.add_argument("--export", help="write the dataset to this Parquet path and exit")
-
-    history_export = sub.add_parser(
-        "history-export",
-        help="build the scorecard history tables (checks + findings Parquet, ADR 0063)",
-    )
-    history_export.add_argument("--out", required=True, help="a new or empty directory")
-    history_export.add_argument("--zip", help="also pack the export into this zip")
-    history_export.add_argument(
-        "--artifacts", help="artifact root to read (default: data/artifacts)"
-    )
-    history_export.add_argument(
-        "--exclusions",
-        help="the opt-out ledger to apply (default: history-export-exclusions.yaml)",
-    )
-    history_export.add_argument(
-        "--generated-on",
-        help="ISO date for the provenance file (default: the newest snapshot date)",
-    )
-
-    otp = sub.add_parser(
-        "otp", help="routing QA: ask an OpenTripPlanner instance to plan sample trips"
-    )
-    otp.add_argument("--base", required=True, help="OTP base URL, e.g. http://localhost:8080")
-    otp.add_argument(
-        "--feed", required=True, help="GTFS zip to sample origin/destination stops from"
-    )
-    otp.add_argument("--pairs", type=int, default=3, help="how many O/D pairs to test")
-    otp.add_argument(
-        "--allow-loopback",
-        action="store_true",
-        help="allow the OTP base to be localhost (only for a trusted local QA server)",
-    )
-    otp.add_argument(
-        "--date",
-        default=utc_today().isoformat(),
-        help="service date (YYYY-MM-DD, default: today in UTC)",
-    )
-    otp.add_argument("--time", default="08:00", help="departure time (HH:MM)")
-
-    otp_batch = sub.add_parser(
-        "otp-batch",
-        help="weekly routing-QA batch: pick best/worst feeds for CI, or route one feed",
-    )
-    otp_batch.add_argument(
-        "--select",
-        choices=["best-worst"],
-        help="print the chosen feeds as a JSON matrix ({feed_id, feed_url, cohort}) and exit",
-    )
-    otp_batch.add_argument("--count", type=int, default=2, help="feeds per cohort (best and worst)")
-    otp_batch.add_argument("--base", help="OTP base URL, e.g. http://localhost:8080")
-    otp_batch.add_argument("--feed", help="GTFS zip to sample origin/destination stops from")
-    otp_batch.add_argument("--pairs", type=int, default=5, help="how many O/D pairs to test")
-    otp_batch.add_argument(
-        "--date",
-        default=utc_today().isoformat(),
-        help="service date (YYYY-MM-DD, default: today in UTC)",
-    )
-    otp_batch.add_argument("--time", default="08:00", help="departure time (HH:MM)")
-
-    otp_build_check = sub.add_parser(
-        "otp-build-check",
-        help="classify a failed OTP graph build: unparseable feed, or a broken run",
-    )
-    otp_build_check.add_argument("--log", required=True, help="path to the captured build log")
-    otp_build_check.add_argument(
-        "--exit-code",
-        type=int,
-        required=True,
-        help="the exit code the OTP build container returned",
-    )
-
-    sync = sub.add_parser("sync", help="propose registry entries from a feed catalog")
-    sync.add_argument(
-        "--source",
-        choices=("mobilitydb", "transitland", "all"),
-        default="mobilitydb",
-        help="discovery source: the Mobility Database (default), the Transitland "
-        "Atlas, or both concatenated (dedup handles overlap)",
-    )
-    sync.add_argument("--catalog", help="catalog CSV path or URL (default: Mobility Database)")
-    sync.add_argument("--country", help="ISO country code filter, e.g. US")
-    sync.add_argument("--state", help="state/subdivision filter, e.g. California")
-    sync.add_argument("--provider", action="append", help="provider name filter (repeatable)")
-    sync.add_argument("--out", help="write proposals here instead of stdout")
-    sync.add_argument(
-        "--source-metadata-out",
-        metavar="PATH",
-        help="write a versioned Mobility Database source-provenance sidecar here",
-    )
-
-    discover = sub.add_parser(
-        "discover", help="check tracked feed URLs against the Mobility Database for replacements"
-    )
-    discover.add_argument("--catalog", help="catalog CSV path or URL (default: Mobility Database)")
-    discover.add_argument(
-        "--expired", action="store_true", help="only check expired feeds (lapsed or stale)"
-    )
-    discover.add_argument(
-        "--stale", action="store_true", help="only check long-dead feeds (expired over a year)"
-    )
-    discover.add_argument("--out", help="write the report here instead of stdout")
-    discover.add_argument(
-        "--apply",
-        action="store_true",
-        help="rewrite static_gtfs_url in registry shards for agencies whose feed moved",
-    )
-
-    supersessions = sub.add_parser(
-        "supersessions",
-        help="check tracked feed records against the Mobility Database's own retirements",
-    )
-    supersessions.add_argument(
-        "--catalog", help="catalog CSV path or URL (default: Mobility Database feeds v2)"
-    )
-    supersessions.add_argument("--out", help="write the report here instead of stdout")
-    supersessions.add_argument(
-        "--apply",
-        action="store_true",
-        help="record the retirement (alias_of + feed_status) in the registry shards",
-    )
-
-    prune = sub.add_parser(
-        "prune", help="report artifact directories whose agency left the registry"
-    )
-    prune.add_argument(
-        "--delete",
-        action="store_true",
-        help="actually delete the orphaned directories (default: report only)",
-    )
-
-    vendors = sub.add_parser("vendors", help="operator view: expiry status aggregated by feed host")
-    vendors.add_argument("--rollup", help="scope to a rollup's members (default: all agencies)")
-    vendors.add_argument(
-        "--quality", action="store_true", help="benchmark data quality by feed host instead"
-    )
-    vendors.add_argument("--out", help="write the report here instead of stdout")
-
-    vendor_report = sub.add_parser(
-        "vendor-report",
-        help="markdown/CSV freshness-by-host report for CI step summaries (internal only)",
-    )
-    vendor_report.add_argument(
-        "--format",
-        choices=["markdown", "csv"],
-        default="markdown",
-        help="output format (default: markdown for GitHub Actions step summary)",
-    )
-    vendor_report.add_argument("--out", help="write the report here instead of stdout")
-
-    vendor_radar = sub.add_parser(
-        "vendor-radar",
-        help=(
-            "standing cross-corpus scan for same-day vendor regressions "
-            "(EXP-07: public digest by default, --private for the internal worklist)"
-        ),
-    )
-    vendor_radar.add_argument(
-        "--private",
-        action="store_true",
-        help="emit the private per-vendor worklist (names agencies; do not publish) "
-        "instead of the public de-identified digest",
-    )
-    vendor_radar.add_argument("--out", help="write the report here instead of stdout")
-
-    evidence_packet = sub.add_parser(
-        "evidence-packet",
-        help="turn one scorecard artifact into a reproducible vendor remediation packet",
-    )
-    evidence_packet.add_argument("artifact", help="path to a published scorecard artifact JSON")
-    evidence_packet.add_argument(
-        "--format",
-        choices=["json", "markdown"],
-        default="json",
-        help="output format (default: json)",
-    )
-    evidence_packet.add_argument("--scorecard-url", help="override the canonical scorecard URL")
-    evidence_packet.add_argument("--out", help="write the packet here instead of stdout")
-
-    retest = sub.add_parser(
-        "retest",
-        help=(
-            "score a new export and check it against an evidence packet's acceptance "
-            "tests: cleared, still present, or not comparable (#366)"
-        ),
-    )
-    retest.add_argument(
-        "packet", help="evidence packet JSON written by `scorecard evidence-packet --format json`"
-    )
-    retest.add_argument(
-        "feed",
-        nargs="?",
-        help="direct link or local path to the new GTFS Schedule zip (or use --artifact)",
-    )
-    retest.add_argument(
-        "--artifact",
-        help=(
-            "scorecard JSON the export was already scored into by `scorecard try "
-            "--json-out`, to retest instead of scoring FEED; the Action's "
-            "evidence-packet input uses this so the validator runs once"
-        ),
-    )
-    retest.add_argument(
-        "--country",
-        type=_country_arg,
-        required=True,
-        help=(
-            "ISO 3166-1 alpha-2 country the packet's scorecard was scored under; the packet "
-            "does not record it, and the validator's country setting changes some checks"
-        ),
-    )
-    retest.add_argument(
-        "--name", help="agency name for the scratch scorecard (default: the packet's)"
-    )
-    retest.add_argument(
-        "--date",
-        type=dt.date.fromisoformat,
-        help="snapshot date to score FEED under (default: today in UTC)",
-    )
-    retest.add_argument(
-        "--large-feed",
-        action="store_true",
-        help="apply the large-feed ingestion ceilings, as `scorecard try --large-feed` does",
-    )
-    retest.add_argument("--json-out", help="also write the retest record as JSON to this path")
-    retest.add_argument(
-        "--markdown-out", help="also write the retest record as Markdown to this path"
-    )
-    retest.set_defaults(registry_free=True)
-
-    fix_outcomes = sub.add_parser(
-        "fix-outcomes",
-        help="measure finding resolution time and recurrence from dated artifact history",
-    )
-    fix_outcomes.add_argument(
-        "--format",
-        choices=["json", "markdown"],
-        default="json",
-        help="output format (default: json)",
-    )
-    fix_outcomes.add_argument(
-        "--min-episodes",
-        type=int,
-        default=1,
-        help="minimum episodes per code in Markdown output (default: 1)",
-    )
-    fix_outcomes.add_argument("--out", help="write the report here instead of stdout")
-
-    dataset = sub.add_parser("dataset", help="build the open covered-set dataset (JSON + CSV)")
-    dataset.add_argument("--out", help="write dataset.json (and a sibling .csv) here")
-
-    sensitivity = sub.add_parser(
-        "sensitivity",
-        help="rubric weight-sensitivity study: grade churn under perturbed weights",
-    )
-    sensitivity.add_argument(
-        "--factor",
-        type=float,
-        default=0.2,
-        help="one-at-a-time weight perturbation, as a fraction (default 0.2 = ±20%%)",
-    )
-    sensitivity.add_argument(
-        "--out", help="write the study here (default: data/artifacts/sensitivity.json)"
-    )
-
-    ntd = sub.add_parser("ntd", help="NTD GTFS-readiness portfolio summary")
-    ntd.add_argument("--state", help="scope to one state (default: all agencies)")
-    ntd.add_argument("--out", help="write the summary here instead of stdout")
-
-    crosswalk = sub.add_parser(
-        "ntd-crosswalk", help="populate agency NTD IDs from the Transitland Atlas (by feed URL)"
-    )
-    crosswalk.add_argument(
-        "--apply", action="store_true", help="write matched ntd_id values into registry shards"
-    )
-
-    ridership = sub.add_parser(
-        "ntd-ridership", help="weight feed quality by NTD annual ridership (rider-trips)"
-    )
-    ridership.add_argument(
-        "--csv",
-        help="NTD ridership CSV (default: data/ntd-ridership.csv if present)",
-    )
-    ridership.add_argument(
-        "--fetch",
-        action="store_true",
-        help="fetch the latest NTD annual ridership from data.transportation.gov first",
-    )
-
-    shards = sub.add_parser("shards", help="emit a JSON fan-out plan for CI")
-    shards.add_argument("--count", type=int, default=4, help="number of shards")
-
-    publish_artifacts = sub.add_parser(
-        "publish-artifacts",
-        help="publish a tree to S3, uploading only objects whose content changed",
-    )
-    publish_artifacts.add_argument(
-        "--root", type=Path, required=True, help="local directory to publish"
-    )
-    publish_artifacts.add_argument("--bucket", required=True, help="destination S3 bucket")
-    publish_artifacts.add_argument(
-        "--prefix", required=True, help="destination key prefix, e.g. data/artifacts"
-    )
-    publish_artifacts.add_argument(
-        "--exclude",
-        action="append",
-        default=[],
-        help="glob of paths under --root never to publish (repeatable)",
-    )
-    publish_artifacts.add_argument(
-        "--cache-control", help="Cache-Control header to set on every uploaded object"
-    )
-    publish_artifacts.add_argument(
-        "--retirement-manifest",
-        type=Path,
-        help=(
-            "validated local manifest of retired agency ids whose mutable current "
-            "artifacts must be deleted; dated history is never deleted"
-        ),
-    )
-    publish_artifacts.add_argument(
-        "--workers",
-        type=int,
-        default=DEFAULT_PUBLISH_WORKERS,
-        help=f"parallel hash/upload workers (maximum {MAX_PUBLISH_WORKERS})",
-    )
-
-    activation_targets = sub.add_parser(
-        "activation-targets",
-        help="validate a bounded manual agency selection against the registry",
-    )
-    activation_targets.add_argument(
-        "--ids",
-        required=True,
-        help="agency ids separated by commas, spaces, or newlines (maximum 25)",
-    )
-    activation_targets.add_argument(
-        "--out",
-        type=Path,
-        help="write one validated agency id per line instead of stdout",
-    )
-    activation_hydrate = sub.add_parser(
-        "activation-hydrate",
-        help="hydrate the exact authoritative current corpus for targeted activation",
-    )
-    activation_hydrate.add_argument("--bucket", required=True, help="authoritative S3 bucket")
-    activation_hydrate.add_argument(
-        "--targets-file",
-        required=True,
-        type=Path,
-        help="validated file with one selected registry id per line",
-    )
-    activation_hydrate.add_argument(
-        "--index-before-out",
-        required=True,
-        type=Path,
-        help="preserve the exact captured index bytes here for merge and comparison",
-    )
-    activation_hydrate.add_argument(
-        "--etag-out",
-        required=True,
-        type=Path,
-        help="write the captured index ETag here for optimistic publication guards",
-    )
-    activation_hydrate.add_argument(
-        "--workers",
-        type=int,
-        default=16,
-        help="bounded concurrent exact S3 reads (default 16; maximum 32)",
-    )
-
-    run_summary = sub.add_parser(
-        "run-summary",
-        help="build/merge per-shard pipeline run-health summaries for /status/ (FIX-11)",
-    )
-    run_summary_sub = run_summary.add_subparsers(dest="run_summary_cmd", required=True)
-    rs_build = run_summary_sub.add_parser(
-        "build", help="turn one shard's --outcome-out ndjson log into its run-summary.json"
-    )
-    rs_build.add_argument("--shard", required=True, help="shard id (e.g. the matrix job index)")
-    rs_build.add_argument(
-        "--outcomes",
-        required=True,
-        help="ndjson outcome log written by `scorecard run --outcome-out`",
-    )
-    rs_build.add_argument(
-        "--started",
-        required=True,
-        type=dt.datetime.fromisoformat,
-        help="ISO 8601 shard start time",
-    )
-    rs_build.add_argument("--out", required=True, help="write this shard's run-summary.json here")
-    rs_merge = run_summary_sub.add_parser(
-        "merge", help="merge every shard's run-summary.json into data/artifacts/run/latest.json"
-    )
-    rs_merge.add_argument("summaries", nargs="+", help="paths to shard run-summary.json files")
-    rs_merge.add_argument("--out", required=True, help="write the merged run summary here")
-    rs_merge.add_argument(
-        "--expected-shards",
-        type=int,
-        default=None,
-        help=(
-            "how many shards the run planned. A shard whose runner died uploads no "
-            "summary at all, so without this the merge cannot tell a whole shard's "
-            "worth of missing feed records from a smaller run, and /status/ reports "
-            "the day as complete."
-        ),
-    )
-
-    alerts = sub.add_parser("alerts", help="build the expiry/regression alert digest")
-    alerts.add_argument(
-        "--date", type=dt.date.fromisoformat, default=utc_today(), help="as-of date (UTC)"
-    )
-    alerts.add_argument("--expiry-days", type=int, default=60, help="warn within this many days")
-    alerts.add_argument("--out", help="write the digest here instead of stdout")
-
-    trend = sub.add_parser(
-        "trend",
-        help=(
-            "read a private history written by `try --history` as a trend, with the "
-            "alerts `scorecard alerts` would raise (#362)"
-        ),
-    )
-    trend.add_argument(
-        "--history", required=True, metavar="DIR", help="the directory given to `try --history`"
-    )
-    trend.add_argument(
-        "--feed",
-        action="append",
-        metavar="NAME",
-        help="only this feed's history (its folder name under DIR); repeat for more",
-    )
-    trend.add_argument(
-        "--format",
-        choices=["text", "markdown", "html"],
-        default="text",
-        help="output format (default: text)",
-    )
-    trend.add_argument(
-        "--expiry-days",
-        type=int,
-        default=60,
-        help="warn within this many days, as `scorecard alerts` does (default: 60)",
-    )
-    trend.add_argument("--out", help="write the trend here instead of stdout")
-    trend.set_defaults(registry_free=True)
-
-    notify = sub.add_parser("notify", help="build per-subscriber feed-health emails")
-    notify.add_argument("--subscriptions", help="path to subscriptions.yaml")
-    notify.add_argument(
-        "--table",
-        help="read subscribers from this DynamoDB table instead of YAML "
-        "(or set SUBSCRIPTIONS_TABLE); the private opt-in store",
-    )
-    notify.add_argument(
-        "--date", type=dt.date.fromisoformat, default=utc_today(), help="as-of date (UTC)"
-    )
-    notify.add_argument("--expiry-days", type=int, default=60, help="warn within this many days")
-    notify.add_argument(
-        "--send", action="store_true", help="send via SES (needs --from or SES_FROM)"
-    )
-    notify.add_argument("--from", dest="sender", help="verified SES sender address")
-
-    portfolio = sub.add_parser(
-        "portfolio-digest", help="build the weekly cohort digest for a program liaison"
-    )
-    portfolio.add_argument("--rollup", help="scope to one rollup id (default: every rollup)")
-    portfolio.add_argument(
-        "--date", type=dt.date.fromisoformat, default=utc_today(), help="as-of date (UTC)"
-    )
-    portfolio.add_argument("--out", help="write the digest here instead of stdout")
-    portfolio.add_argument(
-        "--save",
-        action="store_true",
-        help="persist this run as the new weekly baseline (default: preview only, "
-        "so a re-run never silently consumes a week's movement)",
-    )
-
-    coverage = sub.add_parser(
-        "coverage-check",
-        help="weekly advisory: warn if plain-language coverage dropped (FIX-08)",
-    )
-    coverage.add_argument(
-        "--date", type=dt.date.fromisoformat, default=utc_today(), help="as-of date (UTC)"
-    )
-    coverage.add_argument(
-        "--save",
-        action="store_true",
-        help="persist this run's coverage as the new baseline (default: preview only)",
-    )
-
-    sub.add_parser("rollups", help="publish portfolio rollup artifacts")
-    campaign = sub.add_parser(
-        "campaign", help="build a bounded, fix-themed support campaign for a rollup"
-    )
-    campaign.add_argument("--rollup", required=True, help="configured rollup id")
-    campaign.add_argument(
-        "--kind",
-        required=True,
-        choices=["calendar-renewal", "accessibility-fields", "rider-information"],
-        help="campaign theme",
-    )
-    campaign.add_argument(
-        "--format",
-        choices=["json", "markdown"],
-        default="json",
-        help="output format (default: json)",
-    )
-    campaign.add_argument(
-        "--date", type=dt.date.fromisoformat, default=utc_today(), help="baseline date (UTC)"
-    )
-    campaign.add_argument("--out", help="write the campaign here instead of stdout")
-    sub.add_parser("reindex", help="rebuild index.json from artifacts on disk")
-    backfill = sub.add_parser(
-        "backfill-index-history",
-        help="restore index.json rows from a local mirror of the stored dated records",
-    )
-    backfill.add_argument(
-        "--mirror", required=True, help="local copy of data/artifacts dated files"
-    )
-    backfill.add_argument("--index", help="index.json to update (default: the artifacts dir)")
-    backfill.add_argument("--write", action="store_true", help="write the index (default: dry run)")
-    rescore_hist = sub.add_parser(
-        "rescore-history",
-        help="rescore stored earlier-rubric records under the current rubric, offline",
-    )
-    rescore_hist.add_argument("--mirror", required=True, help="local copy of the dated records")
-    rescore_hist.add_argument("--index", help="index.json naming the feed records and their tails")
-    rescore_hist.add_argument("--out", help="output path (default: beside the index)")
-    sub.add_parser("render-site", help="generate crawlable static HTML pages, sitemap, robots")
-    sub.add_parser(
-        "render-constants",
-        help="regenerate web/src/generated/constants.js from the Python definitions",
-    )
-    render_measure = sub.add_parser(
-        "render-measure",
-        help=(
-            "write web/src/measure.js with the POSTHOG_KEY from the environment and the "
-            "GA4 id from site-seo.json (deploy only)"
-        ),
-    )
-    render_measure.add_argument(
-        "--out",
-        required=True,
-        help="where to write the rendered shim, e.g. ../_site/src/measure.js",
-    )
-
-    report = sub.add_parser(
-        "report",
-        help="render one agency's scorecard as a self-contained board-ready HTML report",
-    )
-    report.add_argument("--agency", required=True, help="agency id, e.g. unitrans")
-    report.add_argument(
-        "--brand",
-        type=Path,
-        default=None,
-        help="brand YAML (name, optional logo path, optional #rrggbb accent) for the cover",
-    )
-    report.add_argument(
-        "--out",
-        type=Path,
-        default=None,
-        help="output path (default: <agency>-board-report.html in the current directory)",
-    )
-
-    bundle = sub.add_parser(
-        "bundle",
-        help="render a program's branded board reports for a cohort as one zip",
-    )
-    bundle.add_argument("--request", required=True, type=Path, help="request JSON (see bundle.py)")
-    bundle.add_argument("--out", type=Path, default=None, help="zip to write")
-    bundle.add_argument("--manifest", type=Path, default=None, help="also write the manifest here")
-    bundle.add_argument(
-        "--plan",
-        type=Path,
-        default=None,
-        help="write the build plan (ids to fetch, ids refused) and stop; renders nothing",
-    )
-    bundle.add_argument(
-        "--max-agencies",
-        type=int,
-        default=None,
-        metavar="N",
-        help="hold the cohort to what the order was sold with (setup route stores it)",
-    )
-    bundle_sample = sub.add_parser(
-        "bundle-sample",
-        help="render the on-site sample of a Program Report Bundle cover (web/bundle/sample/)",
-    )
-    bundle_sample.add_argument(
-        "--out",
-        type=Path,
-        default=None,
-        help="output path (default: web/bundle/sample/index.html at the repo root)",
-    )
-
-    bundle_email = sub.add_parser(
-        "bundle-email", help="render or send the delivery email for a built program bundle"
-    )
-    bundle_email.add_argument("--request", required=True, type=Path)
-    bundle_email.add_argument("--manifest", required=True, type=Path)
-    bundle_email.add_argument("--download-url", required=True)
-    bundle_email.add_argument("--expires-on", required=True, help="ISO date the link stops working")
-    bundle_email.add_argument(
-        "--out", type=Path, default=None, help="write the rendered email here"
-    )
-    bundle_email.add_argument("--send", action="store_true", help="send through SES (needs boto3)")
-    bundle_email.add_argument("--from", dest="sender", default="", help="verified SES sender")
-    bundle_email.add_argument(
-        "--promised-by",
-        default="",
-        help="the date this order was committed to at checkout, as the buyer was told it",
-    )
-
-    program_refunds = sub.add_parser(
-        "program-refunds",
-        help="list paid program orders past the delivery promise (reads DynamoDB; refunds nothing)",
-    )
-    program_refunds.add_argument(
-        "--table", default="gtfs-scorecard-program-bundles", help="DynamoDB table of capabilities"
-    )
-    program_refunds.add_argument("--bucket", required=True, help="artifacts bucket to check")
-    program_refunds.add_argument("--region", default="us-west-2")
-    program_refunds.add_argument("--json", action="store_true", help="machine-readable output")
-
-    backfill = sub.add_parser(
-        "backfill-state", help="fill missing agency state from the Mobility Database catalog"
-    )
-    backfill.add_argument("--catalog", help="catalog CSV path or URL (default: Mobility Database)")
-    backfill.add_argument("--apply", action="store_true", help="write state into registry shards")
-
-    lint = sub.add_parser("lint", help="check the agency registry for hygiene issues")
-    lint.add_argument(
-        "--strict",
-        action="store_true",
-        help=(
-            "exit non-zero for feed-descriptor names or duplicate canonical feed identity (for CI)"
-        ),
-    )
-
-    license_audit = sub.add_parser(
-        "license-audit",
-        help="count registry records by the license their license_note names (report only)",
-    )
-    license_audit.add_argument("--json", action="store_true", help="print the report as JSON")
-
-    license_lint = sub.add_parser(
-        "license-lint",
-        help=(
-            "report records with no structured license block or an inconsistent one "
-            "(advisory only; changes nothing about admission)"
-        ),
-    )
-    license_lint.add_argument("--json", action="store_true", help="print the report as JSON")
-    license_lint.add_argument(
-        "--all", action="store_true", help="also list every record that has no block yet"
-    )
-
-    license_migrate = sub.add_parser(
-        "license-migrate",
-        help=(
-            "propose structured license blocks from license notes; a dry run unless --apply "
-            "is given"
-        ),
-    )
-    license_migrate.add_argument("--json", action="store_true", help="print the report as JSON")
-    license_migrate.add_argument(
-        "--apply",
-        action="store_true",
-        help="write the proposed blocks into the registry shards (default: a dry run)",
-    )
-
-    identity = sub.add_parser(
-        "identity", help="report feed records, canonical feeds, organizations, and aliases"
-    )
-    identity.add_argument("--out", help="write the identity ledger JSON here")
-
-    sweep = sub.add_parser(
-        "freshness-sweep",
-        help="recompute freshness/expiry from the last score without re-fetching",
-    )
-    sweep.add_argument(
-        "--date", type=dt.date.fromisoformat, default=utc_today(), help="sweep as-of date (UTC)"
-    )
-    sweep.add_argument(
-        "--apply", action="store_true", help="publish refreshed artifacts (default: report only)"
-    )
-    sweep.add_argument(
-        "--changed-out",
-        help="write ids whose artifacts were refreshed (one per line)",
-    )
-    sweep.add_argument(
-        "--budget-seconds",
-        type=_positive_int,
-        default=None,
-        help="start no agency once this many seconds have passed; the rest keep their last "
-        "record and are named in the log (default: no budget)",
-    )
-
-    liveness = sub.add_parser(
-        "liveness",
-        help="conditionally check feeds for change/outage without a full score",
-    )
-    liveness.add_argument(
-        "--apply", action="store_true", help="persist liveness state (default: report only)"
-    )
-    liveness.add_argument(
-        "--timeout", type=float, default=30.0, help="per-feed request timeout in seconds"
-    )
-    liveness.add_argument(
-        "--changed-out",
-        dest="changed_out",
-        help="write the ids of changed/recovered feeds here (one per line) to re-score",
-    )
-    liveness.add_argument(
-        "--only", help="check only the feed ids listed in this file (one per line)"
-    )
-    liveness.add_argument(
-        "--workers",
-        type=_positive_int,
-        default=1,
-        help="hosts checked at the same time; never more than one request per host (default: 1)",
-    )
-    liveness.add_argument(
-        "--baseline-out",
-        dest="baseline_out",
-        help="write the liveness state as it was before this sweep here",
-    )
-
-    rescore = sub.add_parser(
-        "rescore",
-        help="re-score a list of feeds a few at a time within a deadline (intraday refresh)",
-    )
-    rescore.add_argument(
-        "--ids", required=True, help="feed ids to re-score, one per line (missing or empty: none)"
-    )
-    rescore.add_argument(
-        "--workers",
-        type=_positive_int,
-        default=1,
-        help="feeds in flight at once; they take turns validating and scoring (default: 1)",
-    )
-    rescore.add_argument(
-        "--started-epoch",
-        type=int,
-        required=True,
-        help="when the job began, in Unix seconds; the budget is measured from here",
-    )
-    rescore.add_argument(
-        "--budget-seconds",
-        type=_positive_int,
-        required=True,
-        help="start no feed once this many seconds have passed since --started-epoch",
-    )
-    rescore.add_argument(
-        "--heavy-lock",
-        type=Path,
-        help="lock file the runs take turns on for validating and scoring",
-    )
-    rescore.add_argument(
-        "--liveness-baseline",
-        type=Path,
-        help="put deferred feeds' liveness records back from this pre-sweep state file",
-    )
-    rescore.add_argument("--deferred-out", type=Path, help="write deferred feed ids here")
-
-    cadence = sub.add_parser(
-        "cadence",
-        help="list the feeds due for a liveness check this cycle, by tier",
-    )
-    cadence.add_argument(
-        "--at", type=int, help="hour of day 0-23 for the cycle (default: now, UTC)"
-    )
-    cadence.add_argument("--out", help="write due feed ids here (one per line)")
-
-    rthealth = sub.add_parser(
-        "rt-health",
-        help="sample realtime feeds and append an uptime/freshness observation",
-    )
-    rthealth.add_argument("--agency", help="one agency id (default: all)")
-    rthealth.add_argument("--samples", type=int, default=2, help="samples per feed this run")
-    rthealth.add_argument(
-        "--interval", type=int, default=30, help="seconds between samples (polling etiquette)"
-    )
-
-    rtarchive = sub.add_parser(
-        "rt-archive",
-        help="high-cadence realtime archiving session for one agency (ADR 0012)",
-    )
-    rtarchive.add_argument("--agency", required=True, help="agency id")
-    rtarchive.add_argument(
-        "--duration", type=int, default=600, help="session length in seconds (default: 600)"
-    )
-    rtarchive.add_argument(
-        "--interval", type=int, default=20, help="seconds between polls (spec cadence)"
-    )
-
-    feedapi = sub.add_parser(
-        "feedapi",
-        help="inspect a feed's Mobility Feed API dataset and validation summary",
-    )
-    feedapi.add_argument("feed_id", help="Feed API id (e.g. mdb-1234) or a bare mdb id")
-    feedapi.add_argument(
-        "--token",
-        help="Feed API bearer token (default: MOBILITY_FEED_API_TOKEN env var)",
-    )
-
-    canary = sub.add_parser(
-        "canary",
-        help="shadow-score a candidate validator version and write an impact report (FIX-06)",
-    )
-    canary.add_argument(
-        "--candidate-version",
-        required=True,
-        help="gtfs-validator version to shadow-score against the pinned one, e.g. 8.1.0",
-    )
-    canary.add_argument(
-        "--candidate-sha256",
-        required=True,
-        help=(
-            "SHA-256 of the candidate's gtfs-validator-<version>-cli.jar. The jar is run "
-            "only if its bytes match; get the digest from the release page and check it "
-            "against your own download (see VALIDATOR_JAR_SHA256 in validate.py)"
-        ),
-    )
-    canary.add_argument(
-        "--sample-size",
-        type=int,
-        default=100,
-        help="how many agencies to dual-score (deterministic stratified sample)",
-    )
-    canary.add_argument("--seed", type=int, default=0, help="rotate the deterministic sample")
-    canary.add_argument(
-        "--out",
-        help="directory for the Markdown + JSON impact report (default: data/canary)",
-    )
-    canary.add_argument(
-        "--date",
-        type=dt.date.fromisoformat,
-        default=utc_today(),
-        help="snapshot date to fetch/score (default: today in UTC)",
-    )
-
-    reproduce = sub.add_parser(
-        "reproduce",
-        help=(
-            "re-derive a published grade from the archived raw feed bytes and diff it "
-            "against the published artifact (FIX-02)"
-        ),
-    )
-    reproduce.add_argument("agency", help="agency id, e.g. unitrans")
-    reproduce.add_argument("date", help="published snapshot date, YYYY-MM-DD")
-
-    explain = sub.add_parser(
-        "explain",
-        help=(
-            "print the deduction-by-deduction arithmetic behind a published artifact's "
-            "grade, reading the artifact only (#364)"
-        ),
-    )
-    explain.add_argument("artifact", help="path to a scorecard artifact JSON file")
-    explain.add_argument(
-        "--format",
-        choices=("text", "markdown", "json"),
-        default="text",
-        help="output format (default: text)",
-    )
-    explain.set_defaults(registry_free=True)
-
+    parser = _build_cli_parser(country_arg=_country_arg, positive_int=_positive_int)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
