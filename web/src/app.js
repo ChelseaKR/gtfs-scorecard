@@ -2825,6 +2825,7 @@ function renderScorecard(artifact, history, dirRecord) {
       determination from any transit program.
       <a href="/how-to-read/">New to this? How to read your scorecard.</a></p>
 
+    ${sep(riderRealityLead(artifact))}
     ${routeRule()}
     <section aria-labelledby="fixes-h" class="reveal">
       <h2 class="section-title" id="fixes-h">Top things to fix</h2>
@@ -3339,6 +3340,100 @@ function mirrorCopyCaveat(artifact) {
 }
 
 /** @param {string} name @param {any} artifact @param {any[]} history @param {any} [dirRecord] */
+function riderRealityLead(artifact) {
+  const items = [];
+  const fresh = artifact?.categories?.freshness;
+  if (fresh?.status === "measured") {
+    const details = fresh.details || {};
+    const horizon = resolveServiceHorizonStatus(details, artifact?.snapshot_date);
+    const days = details.days_until_expiry;
+    if (horizon !== "unusually_distant" && typeof days === "number" && Number.isFinite(days)) {
+      const d = Math.trunc(days);
+      const rc = artifact?.mode_profile?.measured ? artifact.mode_profile.route_count : null;
+      const routes =
+        typeof rc === "number" && rc > 0
+          ? t(rc === 1 ? "rider_reality_route_one" : "rider_reality_route_many", {
+              count: formatNumber(rc),
+            })
+          : "";
+      if (d === 0) {
+        items.push(t("rider_reality_expired_today", { routes }));
+      } else if (d < 0) {
+        const past = Math.abs(d);
+        items.push(
+          t("rider_reality_expired_ago", {
+            days: formatNumber(past),
+            unit: t(past === 1 ? "rider_reality_day_one" : "rider_reality_day_many"),
+            routes,
+          }),
+        );
+      } else if (d < 28) {
+        items.push(
+          t("rider_reality_under_28d", {
+            days: formatNumber(d),
+            unit: t(d === 1 ? "rider_reality_day_one" : "rider_reality_day_many"),
+          }),
+        );
+      }
+    }
+  }
+  const rFindings = Array.isArray(artifact?.routability?.findings)
+    ? artifact.routability.findings
+    : [];
+  const whats = rFindings.map((f) => String(f?.what || "").trim()).filter(Boolean);
+  if (whats.length) {
+    items.push(t("rider_reality_routability", { what: whats.join(" ") }));
+  }
+  const rq = artifact?.routing_qa;
+  if (rq?.status === "measured" && rq.details) {
+    const total = rq.details.total_sampled;
+    const routable = rq.details.routable_trips;
+    if (
+      typeof total === "number" &&
+      total > 0 &&
+      typeof routable === "number" &&
+      routable < total
+    ) {
+      items.push(t("rider_reality_otp", { routable: String(routable), total: String(total) }));
+    }
+  }
+  const rt = artifact?.categories?.realtime;
+  if (rt?.status === "measured" && rt.details?.kinds_reachable === 0) {
+    items.push(t("rider_reality_rt_down"));
+  }
+  const comp = artifact?.categories?.completeness;
+  if (comp?.status === "measured" && comp.details) {
+    const access = comp.details.accessibility || {};
+    const stopsWc = access.stops_stated_pct ?? comp.details.wheelchair_boarding_pct;
+    const tripsWc = access.trips_stated_pct ?? comp.details.wheelchair_accessible_pct;
+    if (stopsWc === 0 && tripsWc === 0) {
+      const places = t(
+        boardingPlaceNoun(artifact) === "terminal"
+          ? "conformance_place_terminals"
+          : "conformance_place_stops",
+      );
+      items.push(t("rider_reality_no_wheelchair", { places }));
+    }
+  }
+  if (!items.length) return "";
+  const corr = artifact?.categories?.correctness;
+  const specClean =
+    corr?.status === "measured" &&
+    !(Array.isArray(corr.findings) ? corr.findings : []).some(
+      (f) => String(f?.severity || "").toUpperCase() === "ERROR",
+    );
+  const heading = t(
+    specClean ? "rider_reality_heading_spec_clean" : "rider_reality_heading_general",
+  );
+  const lede = t(specClean ? "rider_reality_lede_spec_clean" : "rider_reality_lede_general");
+  const cls = ["feed-details", "rider-reality", "reveal"].join(" ");
+  const lis = items
+    .map((item) => `<li class="finding"><p class="what">${esc(item)}</p></li>`)
+    .join("");
+  return `<section class="${cls}" aria-labelledby="rider-reality-h"><h2 class="section-title" id="rider-reality-h">${esc(heading)}</h2><p class="page-lede">${esc(lede)}</p><ul class="findings">${lis}</ul></section>`;
+}
+
+
 function boardHero(name, artifact, history, dirRecord) {
   const o = artifact.overall;
   const mode = serviceModeLabel(artifact);

@@ -165,6 +165,7 @@ def test_the_other_actions_are_text_links_in_one_labeled_row() -> None:
         "Board one-pager",
         "Call brief",
         "Compare",
+        "Check draft zip",
         "Clearance log",
     ]
     assert "Send fixes" not in html

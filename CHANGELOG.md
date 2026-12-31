@@ -29,6 +29,15 @@ the declared public surface).
 
 ### Added
 
+- **Pre-publish draft-vs-published comparator on `/check/` and rider consequence
+  lead.** `/check/` gains an optional agency selector (`?agency=<id>`, linked as
+  "Check draft zip" on agency scorecards), Web Crypto SHA-256 duplicate-file
+  detection against the live `feed.sha256`, a side-by-side Draft vs. Published
+  comparison table, top-fix checks, and a copyable plain-text acceptance
+  summary. Agency scorecards lead above "Top things to fix" with concrete
+  trip-planner consequences (`_rider_reality_lead` / `riderRealityLead`) when a
+  feed has expired or `< 28`-day calendars, routability gaps, unreachable live
+  feeds, or `0%` stated wheelchair coverage.
 - **A guide to the five most common validator findings**
   (`/fix/common-validator-findings/`, from `docs/common-validator-findings.md`).
   It ranks the five gtfs-validator notices in the most comparable feed records

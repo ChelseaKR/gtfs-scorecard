@@ -4194,6 +4194,143 @@ def _similar_feeds_section(record: dict[str, Any] | None, peers: list[dict[str, 
     )
 
 
+def _rider_reality_calendar_item(artifact: dict[str, Any], feed_context: FeedContext | None) -> str:
+    fresh = _artifact_category(artifact, "freshness")
+    if fresh.get("status") != "measured":
+        return ""
+    raw_details = fresh.get("details")
+    details = raw_details if isinstance(raw_details, dict) else {}
+    if (
+        resolve_service_horizon_status(details, artifact.get("snapshot_date"))
+        == "unusually_distant"
+    ):
+        return ""
+    raw_days = details.get("days_until_expiry")
+    if not isinstance(raw_days, (int, float)) or isinstance(raw_days, bool):
+        return ""
+    days = int(raw_days)
+    profile = artifact.get("mode_profile")
+    routes = (
+        _count(profile.get("route_count"))
+        if isinstance(profile, dict) and profile.get("measured")
+        else None
+    )
+    routes_note = f" ({routes:,} published route{'s' if routes != 1 else ''})" if routes else ""
+    ridership_note = ""
+    if (
+        feed_context is not None
+        and feed_context.ridership.annual_rider_trips is not None
+        and feed_context.ridership_source is not None
+    ):
+        ridership_note = f" {feed_context.ridership_line()}"
+    if days == 0:
+        return (
+            f"Service calendar runs out today{routes_note}: major trip planners drop "
+            f"schedules once their published dates end.{ridership_note}"
+        )
+    if days < 0:
+        past = abs(days)
+        unit = "day" if past == 1 else "days"
+        return (
+            f"Service calendar ended {past:,} {unit} ago{routes_note}: major trip planners "
+            f"drop expired schedules until current service dates are published.{ridership_note}"
+        )
+    if days < 28:
+        unit = "day" if days == 1 else "days"
+        return (
+            f"Under the 28-day trip-planner coverage bar: {days:,} {unit} of published "
+            "service remain before apps such as Google Maps and Apple Maps can drop the schedule."
+        )
+    return ""
+
+
+def _rider_reality_other_items(artifact: dict[str, Any]) -> list[str]:
+    from .mode_language import boarding_place_noun
+
+    items: list[str] = []
+    routability = artifact.get("routability")
+    r_findings = routability.get("findings") if isinstance(routability, dict) else None
+    if isinstance(r_findings, list):
+        whats = [
+            str(f.get("what", "")).strip()
+            for f in r_findings
+            if isinstance(f, dict) and str(f.get("what", "")).strip()
+        ]
+        if whats:
+            items.append(f"Valid file syntax, unroutable elements: {' '.join(whats)}")
+
+    rq = artifact.get("routing_qa")
+    rq_details = (
+        rq.get("details") if isinstance(rq, dict) and rq.get("status") == "measured" else None
+    )
+    if isinstance(rq_details, dict):
+        total = _count(rq_details.get("total_sampled"))
+        routable = _count(rq_details.get("routable_trips"))
+        if total and routable is not None and routable < total:
+            items.append(
+                f"Sampled trip-planner check: {routable} of {total} origin-destination pairs "
+                "returned an itinerary in OpenTripPlanner."
+            )
+
+    rt = _artifact_category(artifact, "realtime")
+    rt_details = rt.get("details") if rt.get("status") == "measured" else None
+    if isinstance(rt_details, dict) and rt_details.get("kinds_reachable") == 0:
+        items.append(
+            "Configured live feed did not answer during sampling: riders see scheduled times "
+            "without live arrival updates or alerts."
+        )
+
+    comp = _measured_details(_artifact_category(artifact, "completeness"))
+    raw_access = comp.get("accessibility")
+    access = raw_access if isinstance(raw_access, dict) else {}
+    stops_wc = _numeric_percent(access.get("stops_stated_pct", comp.get("wheelchair_boarding_pct")))
+    trips_wc = _numeric_percent(
+        access.get("trips_stated_pct", comp.get("wheelchair_accessible_pct"))
+    )
+    if stops_wc == 0.0 and trips_wc == 0.0:
+        places = boarding_place_noun(artifact, plural=True)
+        items.append(
+            f"Wheelchair access is unstated across {places} and trips: riders using wheelchairs "
+            "cannot filter for accessible trips in trip planners."
+        )
+    return items
+
+
+def _rider_reality_lead(artifact: dict[str, Any], feed_context: FeedContext | None = None) -> str:
+    """High-visibility summary of downstream rider-breaking gaps beyond spec syntax.
+
+    Surfaces calendar drop-offs, unroutable trips or orphan stops, failed OTP
+    itinerary checks, unreachable configured realtime endpoints, and completely
+    unstated wheelchair fields right above Top things to fix. Returns empty
+    when none of these downstream blind spots applies, and never flags an agency
+    without configured realtime.
+    """
+    cal = _rider_reality_calendar_item(artifact, feed_context)
+    items = ([cal] if cal else []) + _rider_reality_other_items(artifact)
+    if not items:
+        return ""
+    correctness = _artifact_category(artifact, "correctness")
+    spec_clean = correctness.get("status") == "measured" and not any(
+        str(f.get("severity", "")).upper() == "ERROR"
+        for f in (correctness.get("findings") or [])
+        if isinstance(f, dict)
+    )
+    heading = "Valid file, rider-facing gaps" if spec_clean else "What riders hit in trip planners"
+    lede = (
+        "This feed has zero critical GTFS validator errors, yet checks beyond file syntax "
+        "found gaps that affect riders in trip planners:"
+        if spec_clean
+        else "Checks beyond file syntax flagged items that affect how riders find or plan service:"
+    )
+    lis = "".join(f'<li class="finding"><p class="what">{esc(item)}</p></li>' for item in items)
+    return (
+        '<section class="feed-details rider-reality" aria-labelledby="rider-reality-h">'
+        f'<h2 class="section-title" id="rider-reality-h">{heading}</h2>'
+        f'<p class="page-lede">{lede}</p>'
+        f'<ul class="findings">{lis}</ul></section>'
+    )
+
+
 def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     artifact: dict[str, Any],
     history: list[dict[str, Any]] | None = None,
@@ -4404,6 +4541,7 @@ def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
         f'<a href="/agency/{esc(agency_id)}/board/">Board one-pager</a>',
         f'<a href="/agency/{esc(agency_id)}/brief/">Call brief</a>',
         f'<a href="/compare/?a={esc(agency_id)}">Compare</a>',
+        f'<a href="/check/?agency={esc(agency_id)}">Check draft zip</a>',
     ]
     if has_fixlog:
         action_links.append(f'<a href="/agency/{esc(agency_id)}/fixes/">Clearance log</a>')
@@ -4495,7 +4633,7 @@ def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     {_anomaly_note(history)}
     </div>
     {report_route}
-    <div class="report-content">{license_notice_block}
+    <div class="report-content">{license_notice_block}{_rider_reality_lead(artifact, feed_context)}
     <section aria-labelledby="fixes-h">
       <h2 class="section-title" id="fixes-h">Top things to fix</h2>
       {fixes_html}
@@ -15453,7 +15591,7 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
 
     # Pre-publish check: reads a GTFS zip client-side at the moment of export,
     # before it is published anywhere. No upload, no backend.
-    write("check/index.html", _render_check_page(), f"{BASE_URL}/check/")
+    write("check/index.html", _render_check_page(catalog), f"{BASE_URL}/check/")
 
     # National all-routes map: every agency's route shapes on one canvas, read
     # from a committed PMTiles archive (ADR 0023). The archive itself is built
