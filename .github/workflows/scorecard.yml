@@ -444,6 +444,10 @@ jobs:
           aws s3 sync "s3://${{ vars.ARTIFACTS_BUCKET }}/data/artifacts/rollups" \
             data/artifacts/rollups --exclude "*" --include "*.state.json" \
             --only-show-errors
+          # Hydrate realtime monitor observations from S3 so rollups and
+          # site deploys include every S3-recorded observation.
+          aws s3 sync "s3://${{ vars.ARTIFACTS_BUCKET }}/data/rt-health" \
+            data/rt-health --only-show-errors || true
           # coverage-baseline.json is one key. Look up exactly that key, so a
           # missing baseline stays missing, as it did under the old sync.
           baseline_key="data/artifacts/coverage-baseline.json"

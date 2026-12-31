@@ -38,10 +38,12 @@ Steps, in order:
    deployments bounded as the archive grows.
 3. **Stop committing generated data and pages — done.** Daily and intraday jobs
    publish score artifacts to S3. Pages renders the public tree in CI. Git keeps
-   the cutover snapshot as an outage/fork fallback. The intraday job publishes
-   `liveness.json` to S3, so no scheduled automation writes generated data to
-   `main`. `publish.rebuild_index()` preserves compact
-   S3-only trend points that are absent from a clean checkout.
+   the cutover snapshot as an outage/fork fallback. The intraday/daily liveness
+   check publishes `liveness.json` to S3, and `rt-monitor.yml` unions and
+   publishes `data/rt-health/*.json` to S3 via OIDC (with `infra/artifacts`
+   granting `pages_read` read access to `data/rt-health/*`), so no recurring
+   scheduled monitor writes generated data to `main`. `publish.rebuild_index()`
+   preserves compact S3-only trend points that are absent from a clean checkout.
 4. **Lifecycle policy — done.** `aws_s3_bucket_lifecycle_configuration.artifacts`
    in `infra/artifacts/main.tf` expires objects tagged `artifact-class=dated`
    after 400 days, plus a 30-day noncurrent-version expiration now that

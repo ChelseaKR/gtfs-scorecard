@@ -35,6 +35,24 @@ the declared public surface).
   as of 2026-12-19, with counts, and gives the usual fix for each, adapted from
   the gtfs-quality-workshop self-study guide (CC BY-SA 4.0). The guides index
   links to it, and so do agency findings for those five codes.
+- **Reproducible empirical corpus study and `DISC-07` outreach packets.**
+  `pipeline/scripts/corpus_empirical_brief.py` reproduces the "Valid Spec,
+  Rider-Facing Gaps" analysis across the committed 2,174-feed snapshot
+  (`docs/research/2026-08-07-valid-spec-broken-for-riders.md`), and
+  `pipeline/scripts/prepare_pilot_outreach.py` builds and verifies
+  human-approval-gated remediation and upstream portal TLS drafts under
+  `docs/outreach/`.
+- **Portfolio standards `v3.0.1` capability and contract registers.** Added
+  `docs/capabilities.md` (`DOC-21`), `CONTRACTS.md` (`DOC-23`), the Discovery
+  and Adoption conformance declaration, a 15-minute VoiceOver + Safari protocol
+  in `docs/accessibility-testing.md`, and hardened `release-sign.yml`
+  (`REL-29`, `REL-30`, `REL-31`) to `workflow_dispatch`-only with trusted-main
+  annotated tag verification and checkout-free publication.
+- **Realtime health history publishes to S3 instead of committing to `main`.**
+  `rt-monitor.yml` now hydrates, unions, and syncs `data/rt-health/*.json` to
+  S3 via AWS OIDC (with `pages.yml`, `scorecard.yml`, and `refresh.yml`
+  hydrating from S3 and `compare/index.html`'s page-size budget tightened to
+  48 KiB).
 - **Errors hidden by a file the validator could not read keep counting
   (rubric 1.6).** When a new mistake stops the validator from reading a file,
   every check that reads that file is skipped, and its old errors used to stop

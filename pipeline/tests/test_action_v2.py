@@ -34,24 +34,36 @@ def test_marketplace_metadata_is_complete() -> None:
 
 def test_release_sign_validates_the_actual_tag_before_release_operations() -> None:
     workflow = (ROOT / ".github/workflows/release-sign.yml").read_text()
+    parsed = yaml.safe_load(workflow)
+    triggers = parsed.get(True) or parsed.get("on")
+    assert set(triggers) == {"workflow_dispatch"}
+
     validate_start = workflow.index("- name: Validate release tag")
     cosign_start = workflow.index("- name: Install cosign")
     sign_start = workflow.index("- name: Sign the manifest (keyless)")
     attest_start = workflow.index("- name: Attest release provenance")
+    publish_start = workflow.index("  publish:")
     validate_step = workflow[validate_start:cosign_start]
-    attach_step = workflow.split("Wait for the release and attach verification assets", 1)[1]
+    publish_job = workflow[publish_start:]
 
-    assert validate_start < cosign_start < sign_start < attest_start
-    assert "RESOLVED_TAG: ${{ inputs.tag || github.ref_name }}" in validate_step
+    assert validate_start < cosign_start < sign_start < attest_start < publish_start
+    assert "DISPATCH_REF: ${{ github.ref }}" in validate_step
+    assert 'if [[ "$DISPATCH_REF" != "refs/heads/main" ]]; then' in validate_step
+    assert "RESOLVED_TAG: ${{ inputs.tag }}" in validate_step
     assert "^v[0-9]+\\.[0-9]+\\.[0-9]+$" in validate_step
     assert 'git show-ref --verify --quiet "refs/tags/$RESOLVED_TAG"' in validate_step
-    assert 'git rev-parse "refs/tags/${RESOLVED_TAG}^{commit}"' in validate_step
+    assert 'git cat-file -t "refs/tags/$RESOLVED_TAG"' in validate_step
     assert 'gpg.ssh.allowedSignersFile "$GITHUB_WORKSPACE/.github/release-signers"' in validate_step
-    assert 'git tag -v "$RESOLVED_TAG"' in validate_step
-    assert 'printf \'tag=%s\\n\' "$RESOLVED_TAG" >> "$GITHUB_OUTPUT"' in validate_step
-    assert "RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}" in attach_step
-    assert 'tag="$RELEASE_TAG"' in attach_step
-    assert 'tag="${{ steps.release_tag.outputs.tag }}"' not in attach_step
+    assert 'git verify-tag "$RESOLVED_TAG"' in validate_step
+    assert 'git rev-parse "refs/tags/${RESOLVED_TAG}^{commit}"' in validate_step
+    assert 'git merge-base --is-ancestor "$tag_commit" "refs/remotes/origin/main"' in validate_step
+    assert "printf 'tag=%s\\n' \"$RESOLVED_TAG\"" in validate_step
+
+    assert "actions/checkout" not in publish_job
+    assert "RELEASE_TAG: ${{ needs.verify.outputs.tag }}" in publish_job
+    assert "EXPECTED_TAG_OBJECT_SHA: ${{ needs.verify.outputs.tag_object_sha }}" in publish_job
+    assert 'tag="$RELEASE_TAG"' in publish_job
+    assert 'tag="${{ needs.verify.outputs.tag }}"' not in publish_job
 
 
 def test_action_declares_stable_outputs_and_json_input() -> None:
