@@ -64,7 +64,11 @@ records are `nevada-county-connects-gold-country-stage`,
 `piedmont-authority-for-regional-transportation-part`, and
 `national-park-service`, chosen because their registry notes state CC BY 4.0 or
 CC0 terms and each has more than twenty dated checks in the committed snapshot.
-Every number in the sample is already free on those records' scorecard pages.
+For the sample's current dates, every number in it comes from dated artifacts
+that are free in this repository under `data/artifacts/`. If a refresh carries
+the sample past 2026-08-07, the page says instead that most later checks are
+kept in full only in the monthly build; `history_sample.free_sentence` picks
+the sentence from the sample's dates.
 
 **Refreshed monthly.** `history-export.yml` cuts the sample again from each
 month's build, after the paid object is written, and hands the three sample
@@ -205,12 +209,15 @@ and off until the owner registers as a seller.
 
 ## What stays free
 
-Everything that is free today. Every dated artifact
+Everything that is free today. Each feed record's two newest dated artifacts
 (`/data/artifacts/<id>/<date>.json`), `index.json` and its compact history,
 `catalog.*`, `dataset.*`, every `api/v1/` file including `agencies.parquet`,
 the monthly `dataset-YYYY-MM` release, `/query/`, and the `history-export`
-command itself, which is Apache-2.0 like the rest of the pipeline. A buyer who
-would rather build the tables from the free files can. What is sold is the
+command itself, which is Apache-2.0 like the rest of the pipeline. Every dated
+artifact from 2026-06-11 through 2026-08-07 is also free in this repository
+under `data/artifacts/`, so a buyer can build the tables for those dates from
+free files. The full checks from 2026-08-08 up to each record's two newest
+dates are kept only in the private bucket and the monthly build. What is sold is the
 built artifact and its refresh, not the facts and not the code.
 
 Grades, methodology, weights, and which agencies are listed are not for sale,
@@ -299,10 +306,13 @@ They are licensed to the purchasing organization, not to the public.
    sublicense, or share the tables, in whole or in substantial part, outside
    its organization. Figures, charts, and findings derived from the tables may
    be published freely.
-3. The facts stay free. Every number in these tables is derived from a dated
-   scorecard artifact that gtfsscorecard.org publishes free of charge under
-   CC BY 4.0, and the export command that built them is open source. Nothing in
-   this license restricts the use of those free sources.
+3. The free sources stay free. Every number in these tables is derived from a
+   dated scorecard artifact produced by gtfsscorecard.org. Each feed record's
+   two newest dated scorecards on gtfsscorecard.org, and the dated scorecards
+   through 2026-08-07 in the project's public GitHub repository, are published
+   free of charge under CC BY 4.0, and the export command that built these
+   tables is open source. Nothing in this license restricts the use of those
+   free sources.
 4. Share-alike rows. A row whose license_notice names a share-alike license is
    licensed to the purchaser under that license, not under clauses 1 and 2, and
    may be redistributed on that license's terms.
