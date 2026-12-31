@@ -320,7 +320,7 @@ oidc_provider_exists() {
   local arns
   arns="$(aws iam list-open-id-connect-providers \
             --query 'OpenIDConnectProviderList[].Arn' --output text 2>/dev/null)" || return 0
-  printf '%s' "$arns" | grep -q 'token.actions.githubusercontent.com'
+  grep -q 'token.actions.githubusercontent.com' <<<"$arns"
 }
 
 plan_counts() {

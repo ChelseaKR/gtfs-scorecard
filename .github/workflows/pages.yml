@@ -166,6 +166,9 @@ jobs:
             --only-show-errors
           aws s3 cp "s3://${{ vars.ARTIFACTS_BUCKET }}/data/liveness.json" \
             data/liveness.json --only-show-errors || true
+          aws s3 sync "s3://${{ vars.ARTIFACTS_BUCKET }}/data/rt-health" \
+            data/rt-health --only-show-errors || \
+            echo "::notice title=rt-health::using checkout fallback until pages_read role is applied for data/rt-health"
 
       # Saved once per UTC day, not per run: the sync makes the mirror equal to
       # S3 on every run, so a day-old entry only costs what changed since.

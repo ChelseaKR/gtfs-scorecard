@@ -53,12 +53,31 @@ def test_every_watchdog_check_fails_when_it_cannot_read_the_answer() -> None:
 
 
 def test_commit_retry_loops_fail_when_no_push_succeeds() -> None:
-    for name in ("equity.yml", "canada-equity.yml", "rt-monitor.yml", "rt-archive.yml"):
+    for name in ("equity.yml", "canada-equity.yml", "rt-archive.yml"):
         workflow = _workflow(name)
         assert "pushed=false" in workflow, name
         assert "pushed=true" in workflow, name
         assert 'if [ "$pushed" != true ]' in workflow, name
         assert "exit 1" in workflow, name
+
+
+def test_rt_monitor_publishes_to_s3_with_renewed_oidc_and_no_git_push() -> None:
+    """rt-monitor.yml writes observations to S3 instead of pushing commits to main.
+
+    Sampling runs past the default 1-hour OIDC STS session, so credentials must
+    be renewed after sampling and before the final S3 read-merge-sync.
+    """
+    workflow = _workflow("rt-monitor.yml")
+    assert "git push" not in workflow
+    assert "SCHEDULED_WRITER_SSH_KEY" not in workflow
+    assert "id-token: write" in workflow
+    hydrate = workflow.index("Hydrate realtime health history from S3")
+    sample = workflow.index("Sample realtime feeds")
+    renew = workflow.index("Renew AWS credentials before publishing")
+    publish = workflow.index("Publish observations to S3")
+    assert hydrate < sample < renew < publish
+    for reader in ("pages.yml", "scorecard.yml", "refresh.yml"):
+        assert "/data/rt-health" in _workflow(reader), reader
 
 
 def test_pages_publishes_only_registry_bounded_artifact_directories() -> None:

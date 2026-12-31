@@ -12,7 +12,6 @@ what that union is allowed to do.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -144,18 +143,12 @@ def test_a_merge_refuses_a_corrupt_published_record(tmp_path: Path) -> None:
         merge_records(ours, into)
 
 
-def test_the_monitor_resolves_a_rejected_push_by_merging_not_rebasing() -> None:
+def test_the_monitor_unions_s3_histories_before_publishing_without_git_push() -> None:
     workflow = (ROOT / ".github" / "workflows" / "rt-monitor.yml").read_text(encoding="utf-8")
-    commit = workflow[workflow.index("name: Commit observations") :]
+    publish = workflow[workflow.index("name: Publish observations to S3") :]
 
-    assert "scripts/merge_rt_health.py" in commit
-    assert "git rebase" not in commit, (
-        "a rebase cannot resolve this: both sides append different readings to the "
-        "same per-agency records, so every file conflicts and the run's observations "
-        "are discarded"
-    )
-    # The retry re-commits the merged tree, so the loop must still end in a
-    # failure when no attempt pushed (tests/test_workflow_safety.py owns the
-    # shape; this asserts the merge did not quietly drop it).
-    assert re.search(r'if \[ "\$pushed" != true \]', commit)
+    assert "scripts/merge_rt_health.py" in publish
+    assert "git push" not in workflow
+    assert "git rebase" not in workflow
+    assert 'aws s3 sync data/rt-health "s3://${ARTIFACTS_BUCKET}/data/rt-health"' in publish
     assert (ROOT / "pipeline" / "scripts" / "merge_rt_health.py").is_file()
