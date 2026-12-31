@@ -51,6 +51,8 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "minimatch": "11.0.10"
+    "@isaacs/nonrecursive-glob-match": ">=1.1.11",
+    "js-yaml": ">=4.3.3",
+    "minimatch": ">=11.0.25"
   }
 }
