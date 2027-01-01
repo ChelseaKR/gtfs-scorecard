@@ -189,12 +189,13 @@ agencies:
     mdb_id: 343
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
+  # Mobility Database mdb-344 is deprecated and redirects to mdb-3736; the feed URL follows it (ADR 0069).
   - id: starmetro
     name: StarMetro
     subdivision_code: US-FL
     subdivision_name: Florida
-    static_gtfs_url: https://data.trilliumtransit.com/gtfs/starmetro-fl-us/starmetro-fl-us.zip
-    mdb_id: 344
+    static_gtfs_url: https://www.talgov.com/Uploads/Public/documents/starmetro/GTFS.zip
+    mdb_id: 3736
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
   # Mobility Database mdb-345 is deprecated and redirects to mdb-2412.
@@ -353,7 +354,7 @@ agencies:
     name: Breeze Transit
     subdivision_code: US-FL
     subdivision_name: Florida
-    static_gtfs_url: https://breezerider.tripsparkhost.com/gtfs/Static/google_transit.zip
+    static_gtfs_url: https://breezerider.tripsparkhost.com/gtfs/2024Winter%20R02/google_transit.zip
     mdb_id: 2260
     license_note: No stated data license in the Mobility Database; verify before publishing.
 
