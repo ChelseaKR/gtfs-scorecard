@@ -57,6 +57,12 @@ A reader can reach the sample without first landing on the price: `/data/`,
 `/data/history/#sample-h` directly, and `test_paid_tier_visibility.py` holds
 those links in place.
 
+`/query/` loads the same two CSV files into its in-browser DuckDB as
+`sample_checks` and `sample_findings`, beside the `agencies` table, with
+three example queries written against columns rather than record ids, so the
+monthly refresh cannot strand them. `test_render_site.py` runs each example
+against the committed sample and fails if one errors or returns no rows.
+
 `/data/history/` links a sample a reader can open before paying: every row of
 both tables for three feed records, as two CSV files, beside the data
 dictionary. The files are committed under `web/data/history/sample/`. The three

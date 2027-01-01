@@ -54,6 +54,14 @@ flags, and MCP tool signatures stay backward-compatible:
 
 ### Added
 
+- **Query the history sample in the browser.** `/query/` loads the history
+  tables' free sample beside the `agencies` table, as `sample_checks` and
+  `sample_findings`, with three example queries (each check's grade and expiry,
+  checks where something changed, how long each finding lasted). The columns
+  are the full tables' columns, so a query written there runs on the full
+  build. If the sample does not load, the status line says so and `agencies`
+  still works. Date and timestamp columns now print as ISO dates rather than
+  epoch numbers.
 - **Pre-publish draft-vs-published comparator on `/check/` and rider consequence
   lead.** `/check/` gains an optional agency selector (`?agency=<id>`, linked as
   "Check draft zip" on agency scorecards), Web Crypto SHA-256 duplicate-file
