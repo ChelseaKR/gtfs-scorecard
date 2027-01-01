@@ -4643,8 +4643,7 @@ def test_every_history_sample_example_returns_rows_from_the_committed_sample() -
     con = duckdb.connect()
     for name, path in _HISTORY_SAMPLE_TABLES:
         local = (repo / "web" / path.lstrip("/")).as_posix()
-        assert "'" not in local, local
-        con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_csv('{local}', header = true)")
+        con.register(name, con.read_csv(local, header=True))
     for label, sql in _HISTORY_QUERY_EXAMPLES:
         rows = con.execute(sql).fetchall()
         assert rows, f"{label}: returns nothing against the committed sample"
