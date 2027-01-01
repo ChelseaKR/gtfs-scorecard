@@ -74,14 +74,15 @@ def _ruff_report() -> dict[str, tuple[str, int]]:
     return report
 
 
-def _rows(doc: Path = DOC) -> list[tuple[str, str, int, str]]:
+def _rows(doc: Path = DOC, *, allow_empty: bool = False) -> list[tuple[str, str, int, str]]:
     """The tracked-exceptions table, in the order it is written."""
     rows: list[tuple[str, str, int, str]] = []
     for line in doc.read_text(encoding="utf-8").splitlines():
         match = _ROW.match(line.strip())
         if match is not None:
             rows.append((match["name"], match["location"], int(match["complexity"]), match["note"]))
-    assert rows, "the tracked-exceptions table is missing or no longer parses"
+    if not allow_empty:
+        assert rows, "the tracked-exceptions table is missing or no longer parses"
     return rows
 
 
@@ -224,15 +225,23 @@ def test_a_deleted_row_is_reported(tmp_path: Path) -> None:
         line for line in DOC.read_text(encoding="utf-8").splitlines() if f"| `{name}` |" in line
     )
     without = _mutated(tmp_path, row + "\n", "")
-    listed = {listed_name for listed_name, _, _, _ in _rows(without)}
+    listed = {listed_name for listed_name, _, _, _ in _rows(without, allow_empty=True)}
     assert sorted(set(report) - listed) == [name]
 
 
 def test_an_out_of_order_table_is_reported(tmp_path: Path) -> None:
     lines = DOC.read_text(encoding="utf-8").splitlines()
     rows = [line for line in lines if _ROW.match(line.strip())]
-    swapped = _mutated(tmp_path, rows[0] + "\n" + rows[1], rows[1] + "\n" + rows[0])
-    recorded = [complexity for _, _, complexity, _ in _rows(swapped)]
+    if len(rows) >= 2:
+        mutated = _mutated(tmp_path, rows[0] + "\n" + rows[1], rows[1] + "\n" + rows[0])
+    else:
+        first_complexity = _rows()[0][2]
+        synthetic = (
+            f"| `synthetic_higher` | `src/scorecard_pipeline/modes.py:1` "
+            f"| {first_complexity + 1} | synthetic sort-order self-test row |"
+        )
+        mutated = _mutated(tmp_path, rows[0], rows[0] + "\n" + synthetic)
+    recorded = [complexity for _, _, complexity, _ in _rows(mutated)]
     assert recorded != sorted(recorded, reverse=True)
 
 

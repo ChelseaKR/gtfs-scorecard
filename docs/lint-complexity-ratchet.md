@@ -16,7 +16,15 @@ debt explicitly here with a dated, visible `# noqa: C901` at each site
 pointing back to this file — rather than leaving `C90` out of `select`
 (which would let the audit's FAIL stand unchanged) or leaving CI red.
 
-**Last synced:** 2026-12-30, on decomposing `render_site.py` (`pages_programs.py`,
+**Last synced:** 2026-12-31, on retiring the remaining seven debt functions:
+`parse_agencies` (was 36), `propose_agencies_with_dispositions` (was 32),
+`render_digest` (was 17), `parse_subscribers` (was 15), `completeness` (was 14),
+`parse_ridership_csv` (was 14), and `compute_drift` (was 12). All seven now sit
+below `max-complexity = 10` with no `# noqa: C901` suppression. The table holds
+only the one permanent GTFS spec range-mapping exemption (`route_type_family`
+in `modes.py`), with zero tracked debt remaining.
+
+**Synced before that (2026-12-30):** on decomposing `render_site.py` (`pages_programs.py`,
 `pages_docs.py`, `pages_coverage.py`) and `cli.py` (`cli_catalog.py`,
 `cli_outputs.py`, `cli_parser.py`). Six functions fell under `max-complexity = 10`
 and had their suppressions and rows removed: `render_site` (was 53),
@@ -89,23 +97,21 @@ without discussion.
 
 | Function | File:line | Complexity | Note |
 |---|---|---|---|
-| `parse_agencies` | `src/scorecard_pipeline/agencies.py:276` | 36 | Config-parsing fan-out over many optional YAML fields; candidate: split per-field validators. |
-| `propose_agencies_with_dispositions` | `src/scorecard_pipeline/mobilitydb.py:685` | 32 | Mobility Database matching heuristics; candidate: extract match-scoring helper. Was tracked as `propose_agencies`, which is now a thin wrapper at `mobilitydb.py:909` with no suppression. |
-| `render_digest` | `src/scorecard_pipeline/alerts.py:550` | 17 | Digest section assembly; candidate: extract one function per digest section. |
-| `parse_subscribers` | `src/scorecard_pipeline/notify.py:97` | 15 | Subscriber YAML parsing and validation; candidate: split per-field validators (same shape as `parse_agencies`). |
-| `completeness` | `src/scorecard_pipeline/completeness.py:278` | 14 | Rider-experience field scoring; candidate: extract per-field scorers. One of its branches is the guard that returns no category at all for an archive with no stops and no trips, so a rider-experience score is never published for a feed that described none. Down from 16 on 2026-10-01: the headsign passes moved into `_headsign_credit` when `stop_headsign` credit was added (ADR 0060). |
-| `parse_ridership_csv` | `src/scorecard_pipeline/ridership.py:58` | 14 | CSV column-mapping heuristics; candidate: extract per-column parsers. |
 | `route_type_family` | `src/scorecard_pipeline/modes.py:48` | 13 | GTFS route-type classification. Moved here from `route_geometry.py`, which now keeps a two-line wrapper with no suppression. Its `# noqa` carries its own rationale ("explicit spec range mapping") rather than pointing at this file; that is a deliberate permanent exemption, listed so the count reconciles. |
-| `compute_drift` | `src/scorecard_pipeline/rt_drift.py:96` | 12 | Schedule-vs-RT drift computation; candidate: extract per-window drift helper. |
 
-Eight sites, sorted by how far over the floor they sit. Ten rows that used
-to be here are gone because the functions are now under the floor:
-`render_site` (`render_site.py`, was 53), `_render_brief` (`render_site.py`, was 14),
-`_render_agency` (`render_site.py`, was 13), `_board_hero` (`render_site.py`, was 12),
-`_cmd_liveness` (`cli.py`, was 12), `run_agency` (`cli.py`, was 12),
-`_md_to_html` (`render_site.py:5182`), `_render_agency_index`
-(`render_site.py:4445`), `realtime` (`rt.py`, was 29, issue #250), and `build_digest` (`alerts.py`, was 14,
-issue #362). None of them carries a suppression any more.
+One permanent spec-mapping exemption remains; zero refactorable debt rows remain.
+Seventeen rows that used to be here are gone because the functions are now under
+the floor: `parse_agencies` (`agencies.py`, was 36),
+`propose_agencies_with_dispositions` (`mobilitydb.py`, was 32),
+`render_digest` (`alerts.py`, was 17), `parse_subscribers` (`notify.py`, was 15),
+`completeness` (`completeness.py`, was 14), `parse_ridership_csv` (`ridership.py`, was 14),
+`compute_drift` (`rt_drift.py`, was 12), `render_site` (`render_site.py`, was 53),
+`_render_brief` (`render_site.py`, was 14), `_render_agency` (`render_site.py`, was 13),
+`_board_hero` (`render_site.py`, was 12), `_cmd_liveness` (`cli.py`, was 12),
+`run_agency` (`cli.py`, was 12), `_md_to_html` (`render_site.py:5182`),
+`_render_agency_index` (`render_site.py:4445`), `realtime` (`rt.py`, was 29, issue #250),
+and `build_digest` (`alerts.py`, was 14, issue #362). None of them carries a
+suppression any more.
 
 ## Plan
 

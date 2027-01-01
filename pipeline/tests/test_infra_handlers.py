@@ -479,9 +479,71 @@ def test_submit_module_grants_only_the_counter_update_and_sets_the_limits() -> N
     terraform = (REPO / "infra/submit/main.tf").read_text(encoding="utf-8")
     assert 'Action   = ["dynamodb:UpdateItem"]' in terraform
     assert "Resource = data.aws_dynamodb_table.ratelimit.arn" in terraform
-    for name in ("RATELIMIT_TABLE", "SUBMIT_CLIENT_DAILY_CAP", "SUBMIT_GLOBAL_DAILY_CAP"):
+    assert 'Action   = ["ssm:GetParameter"]' in terraform
+    assert ":parameter${var.github_token_ssm_parameter}" in terraform
+    assert "var.github_token " not in terraform
+    assert "GITHUB_TOKEN =" not in terraform
+    for name in (
+        "GITHUB_TOKEN_SSM_PARAMETER",
+        "RATELIMIT_TABLE",
+        "SUBMIT_CLIENT_DAILY_CAP",
+        "SUBMIT_GLOBAL_DAILY_CAP",
+    ):
         assert name in terraform
     assert terraform.count("dynamodb:") == 1
+    assert terraform.count("ssm:GetParameter") == 1
+
+
+def test_submit_reads_and_caches_github_token_from_ssm_once_per_cold_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    submit._TOKEN_CACHE.clear()
+    monkeypatch.setenv("GITHUB_TOKEN_SSM_PARAMETER", "/gtfs-scorecard/submit/github-token")
+    monkeypatch.setenv("GITHUB_TOKEN", "ignored-env-fallback")
+    monkeypatch.setenv("AWS_REGION", "us-west-2")
+    ssm_calls: list[tuple[str, bool]] = []
+
+    class FakeSsmClient:
+        def get_parameter(self, *, Name: str, WithDecryption: bool) -> dict[str, Any]:
+            ssm_calls.append((Name, WithDecryption))
+            return {"Parameter": {"Value": "ssm-secret-token"}}
+
+    fake_boto3 = types.ModuleType("boto3")
+    fake_boto3.__dict__["client"] = lambda service, **kwargs: (
+        FakeSsmClient() if service == "ssm" else None
+    )
+    monkeypatch.setitem(sys.modules, "boto3", fake_boto3)
+
+    assert submit._github_token() == "ssm-secret-token"
+    assert submit._github_token() == "ssm-secret-token"
+    assert ssm_calls == [("/gtfs-scorecard/submit/github-token", True)]
+    submit._TOKEN_CACHE.clear()
+
+
+def test_submit_ssm_failure_never_leaks_parameter_name_in_502_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    submit._TOKEN_CACHE.clear()
+    param_path = "/gtfs-scorecard/submit/secret-param-path"
+    monkeypatch.delenv("SUBMIT_SHARED_SECRET", raising=False)
+    monkeypatch.setenv("GITHUB_TOKEN_SSM_PARAMETER", param_path)
+    monkeypatch.setenv("GITHUB_REPO", "owner/repo")
+    monkeypatch.setattr(submit, "_limits_table", FakeLimitsTable)
+
+    class FailingSsmClient:
+        def get_parameter(self, **_kwargs: Any) -> dict[str, Any]:
+            raise RuntimeError(f"ParameterNotFound: {param_path}")
+
+    fake_boto3 = types.ModuleType("boto3")
+    fake_boto3.__dict__["client"] = lambda *_args, **_kwargs: FailingSsmClient()
+    monkeypatch.setitem(sys.modules, "boto3", fake_boto3)
+
+    resp = submit.handler(_submit_event(SUBMIT_FORM), None)
+    assert resp["statusCode"] == 502
+    assert param_path not in resp["body"]
+    assert "ParameterNotFound" not in resp["body"]
+    assert "GitHub credentials are unavailable" in resp["body"]
+    submit._TOKEN_CACHE.clear()
 
 
 def test_submit_tracked_ids_reads_only_valid_published_ids(
@@ -517,6 +579,7 @@ def test_submit_tracked_ids_fails_closed_to_intake_only(
 def test_submit_pull_request_updates_only_the_intake_shard(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.delenv("GITHUB_TOKEN_SSM_PARAMETER", raising=False)
     monkeypatch.setenv("GITHUB_TOKEN", "test-token")
     monkeypatch.setenv("GITHUB_REPO", "owner/repo")
     intake = (

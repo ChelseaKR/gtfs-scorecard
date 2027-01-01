@@ -97,13 +97,27 @@ the declared public surface).
 
 ### Changed
 
-- **Decomposed `render_site.py` and `cli.py` and ratcheted `C901` debt from 14
-  to 8.** Extracted `pages_programs.py`, `pages_docs.py`, and
+- **Retired all remaining `C901` complexity debt and decomposed `render_site.py`
+  and `cli.py`.** Extracted `pages_programs.py`, `pages_docs.py`, and
   `pages_coverage.py` from `render_site.py`, and `cli_catalog.py`,
   `cli_outputs.py`, and `cli_parser.py` from `cli.py`, with PEP 484 re-exports
-  preserving existing imports. Refactored `render_site`, `_render_brief`,
-  `_render_agency`, `_board_hero`, `_cmd_liveness`, and `run_agency` below
-  `max-complexity = 10` (`docs/lint-complexity-ratchet.md`).
+  preserving existing imports. Refactored `parse_agencies`,
+  `propose_agencies_with_dispositions`, `render_digest`, `parse_subscribers`,
+  `completeness`, `parse_ridership_csv`, `compute_drift`, `render_site`,
+  `_render_brief`, `_render_agency`, `_board_hero`, `_cmd_liveness`, and
+  `run_agency` below `max-complexity = 10`, leaving zero refactorable debt in
+  `docs/lint-complexity-ratchet.md` (only the permanent GTFS route-type spec
+  range-mapping exemption in `modes.py` remains).
+- **Moved `infra/submit` GitHub token to SSM Parameter Store (`SecureString`).**
+  `infra/submit/main.tf` and `infra/submit/handler.py` now grant
+  `ssm:GetParameter` on one configured parameter ARN and cache the decrypted
+  token once per cold start instead of storing a raw token in Lambda
+  environment variables or Terraform state.
+- **Tightened representative-route Lighthouse assertions to true `median`.**
+  Following `/compare/`'s reduction under a 48 KiB HTML ceiling,
+  `lighthouserc.routes.json` now asserts `categories:performance` (keeping the
+  `0.80` floor), `largest-contentful-paint`, `cumulative-layout-shift`, and
+  `total-blocking-time` with `aggregationMethod: "median"` ([ADR 0045](docs/decisions/0045-lighthouse-lcp-budget-and-warmup-run.md)).
 - **The validator is now MobilityData gtfs-validator 9.0.1 (was 8.0.1).**
   The jar is pinned by its published SHA-256 in `validate.py` and both
   Dockerfiles. A canary over the 100-agency sample (79 scored) moved the median

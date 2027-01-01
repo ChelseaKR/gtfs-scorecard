@@ -212,15 +212,25 @@ commands below are for a fork or clean rebuild. The service opens the pull
 request on the submitter's behalf so a person still reviews every addition.
 
 ```sh
+aws ssm put-parameter \
+  --name /gtfs-scorecard/submit/github-token \
+  --type SecureString \
+  --value "<PAT>" \
+  --overwrite
 scripts/build-lambda-package.sh infra/submit
 cd infra/submit
 terraform init
-terraform apply -var github_repo=ChelseaKR/gtfs-scorecard -var github_token=<PAT>
+terraform apply \
+  -var github_repo=ChelseaKR/gtfs-scorecard \
+  -var github_token_ssm_parameter=/gtfs-scorecard/submit/github-token
 ```
 
 The `submit_url` output is the endpoint; wire it into the form's config the same
-way the subscribe URL is wired. The `github_token` is a fine-grained PAT that can
-open pull requests on this repo.
+way the subscribe URL is wired. The token stored in SSM Parameter Store
+(`SecureString`) is a fine-grained PAT limited to this repository with contents
+and pull requests write permissions. Keeping it in SSM rather than a Terraform
+variable keeps the secret out of `infra/submit`'s Terraform state and Lambda
+environment variables; the handler reads and caches it once per cold start.
 
 The handler and the pipeline code it imports ship in one package, so a change to
 either `infra/submit/handler.py` or `pipeline/src/scorecard_pipeline/submissions.py`

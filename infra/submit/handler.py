@@ -16,7 +16,13 @@ any call that uses the GitHub token. A request that fails an earlier check
 never reaches a later one.
 
 Environment:
-  GITHUB_TOKEN          fine-scoped token (contents + pull_requests: write)
+  GITHUB_TOKEN_SSM_PARAMETER
+                        SSM Parameter Store SecureString name holding the
+                        fine-scoped token (contents + pull_requests: write).
+                        Read once per cold start so the token does not sit in
+                        Lambda environment variables or Terraform state.
+  GITHUB_TOKEN          local unit-test fallback used only when
+                        GITHUB_TOKEN_SSM_PARAMETER is unset
   GITHUB_REPO           owner/name, e.g. chelseakr/gtfs-scorecard
   BASE_BRANCH           default "main"
   ALLOW_ORIGIN          CORS origin for the form, default the production site
@@ -71,6 +77,38 @@ INTAKE_PATH = "registry/intake.yaml"
 IDS_URL = "https://gtfsscorecard.org/api/v1/ids.json"
 # Names the scorecard and links to the fetcher page (ADR 0075).
 SUBMIT_USER_AGENT = "gtfs-scorecard submit (+https://gtfsscorecard.org/fetcher/)"
+
+_TOKEN_CACHE: dict[tuple[str, str], str] = {}
+
+
+def _github_token() -> str:
+    """Return the fine-scoped GitHub token, cached once per cold start."""
+    param_name = os.environ.get("GITHUB_TOKEN_SSM_PARAMETER", "").strip()
+    if param_name:
+        region = os.environ.get("AWS_REGION", "us-west-2")
+        cache_key = (region, param_name)
+        cached = _TOKEN_CACHE.get(cache_key)
+        if cached:
+            return cached
+        import boto3
+
+        try:
+            resp = boto3.client("ssm", region_name=region).get_parameter(
+                Name=param_name,
+                WithDecryption=True,
+            )
+            token = str(resp.get("Parameter", {}).get("Value") or "").strip()
+        except Exception as exc:
+            log.error("github token parameter read failed: %s", type(exc).__name__)
+            raise RuntimeError("GitHub credentials are unavailable") from None
+        if not token:
+            raise RuntimeError("GitHub credentials are unavailable")
+        _TOKEN_CACHE[cache_key] = token
+        return token
+    fallback = os.environ.get("GITHUB_TOKEN", "").strip()
+    if fallback:
+        return fallback
+    raise RuntimeError("GitHub credentials are unavailable")
 
 
 def _gh(method: str, path: str, token: str, payload: dict[str, Any] | None = None) -> Any:
@@ -268,7 +306,7 @@ def _read_form(event: dict[str, Any]) -> dict[str, str]:
 
 
 def _open_pull_request(form: dict[str, str]) -> str:
-    token = os.environ["GITHUB_TOKEN"]
+    token = _github_token()
     repo = os.environ["GITHUB_REPO"]
     base = os.environ.get("BASE_BRANCH", "main")
 

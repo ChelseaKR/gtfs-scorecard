@@ -138,65 +138,26 @@ Remaining, and deliberately not done here:
 
 ## Reduce `/compare/`, then tighten its Lighthouse aggregation
 
-**Status: open, opened 2026-08-10.** [ADR 0045](decisions/0045-lighthouse-lcp-budget-and-warmup-run.md)
-left `lighthouserc.routes.json` untouched rather than lowering its performance
-floor to 0.75 to make a real regression pass. `/compare/` slowed measurably on 2026-08-07: median LCP
-went from 3077 ms to 3454 ms and median performance from 0.895 to 0.850, between
-runs 31139147660 and 31139709133. About a fifth of `/compare/` runs now land near
-4053 ms, a mode absent before that date. The old floor kept passing only because
-`aggregationMethod: "median-run"` silently asserts category scores as best-of-N;
-switching the routes floor to a true median would fail 5 of 50 recent jobs until
-the page is reduced. Both configs run in the same required `axe` job, so
-tightening before fixing would block every merge rather than flag one page.
-
-Steps:
-
-1. Diff what `/compare/` loads across those two commits. The step coincides with
-   the artifacts snapshot refresh to the live corpus, so the first suspect is
-   payload growth in the data the page carries, not the page's own code. The
-   page currently ships about 94 KB of HTML against the home page's 8 KB, and
-   that payload grows with the registry, so the number will keep moving.
-2. Reduce the payload, then confirm median `/compare/` performance clears 0.80
-   over several `a11y.yml` jobs.
-3. Only then switch the routes config to `aggregationMethod: "median"`, keeping
-   the floor at 0.80, and update ADR 0045 and the
-   [conformance gaps](standards-conformance-gaps.md) entry.
-
-The floor stays at 0.80 throughout. What is deferred is the tightening, not the
-standard.
+**Status: complete as of 2026-12-31 (opened 2026-08-10).** `/compare/` was
+reworked on 2026-12-30 to hydrate lazily rather than carrying a ~94 KB
+corpus-scaled HTML payload, and its `site-budgets.json` ceiling was tightened
+from 128 KiB to 48 KiB. On 2026-12-31, `lighthouserc.routes.json` switched
+`categories:performance` (keeping the 0.80 floor), `largest-contentful-paint`,
+`cumulative-layout-shift`, and `total-blocking-time` from
+`aggregationMethod: "median-run"` to `"median"`. See the 2026-12-31 addendum in
+[ADR 0045](decisions/0045-lighthouse-lcp-budget-and-warmup-run.md) and the
+updated [conformance gaps](standards-conformance-gaps.md) entry.
 
 ## Whether `/bundle/` needs a Lighthouse gate, once the routes config aggregates honestly
 
-**Status: open, opened 2026-09-12.** `/bundle/` went live taking real money the
-same day, and the pass that gated it (a JSON Schema over `web/bundle/plan.json`,
-its price agreement with `docs/program-plan.md` and `scripts/stripe-setup.sh`,
-three browser tests over the rendered buy controls, and a `required` byte budget
-for both pages of the paid flow) deliberately did **not** add the page to
-`lighthouserc.routes.json`. The reasons are the section above, not an oversight:
-
-1. That config still asserts with `aggregationMethod: "median-run"`, which for
-   `categories:*` degrades to best-of-N and for a timing metric picks a run by
-   proximity to median FCP rather than by the metric being asserted. ADR 0045
-   measured home-page FCP with a 2 ms interquartile range against an LCP spread
-   of 1813 ms, so the selection is close to arbitrary. Adding a page here buys a
-   verdict on the runner, not on the page.
-2. `/bundle/` is 10 KB of hand-authored HTML, three deferred scripts and one
-   `fetch`. There is no rendered payload that can grow with the registry, which
-   is the mechanism behind every performance regression this repository has
-   actually had.
-3. What the page can get wrong is what it sells, and the byte budget, the
-   schema and the browser tests are the checks that can see that. A performance
-   floor would report green over a page offering the wrong price.
-
-Steps, after step 3 of the section above lands:
-
-1. Once `lighthouserc.routes.json` asserts with a true `median`, re-open this
-   and decide on the same evidence the other routes were chosen on: several
-   `a11y.yml` jobs' worth of reports for `/bundle/`, not a single sample.
-2. If it is added, it is a fourth URL on a job that already runs three, so
-   weigh the minutes against what the accessibility scan (which already covers
-   `/bundle/` and `/bundle/setup/` through `.pa11yci.json`) does not already
-   tell us.
+**Status: closed 2026-12-31 without adding a route (opened 2026-09-12).**
+The paid report bundle was retired in
+[ADR 0086](decisions/0086-close-the-program-report-bundle.md) (`plan.json` has
+`paymentsAvailable: false`), and `/bundle/` now serves a static retirement
+notice with no registry-scaled payload. Accessibility coverage via
+`.pa11yci.json` and the byte ceiling in `site-budgets.json` remain in place, so
+adding a fifth URL to `lighthouserc.routes.json` would spend CI minutes without
+guarding an active checkout surface.
 
 ## Decide the share-alike question for records already listed
 
@@ -378,19 +339,18 @@ are clean, and only `feed_info.feed_end_date` (2026-07-31) blocks it while its
 
 ## Keep the submission endpoint's token in a secrets store
 
-**Status: open, noted 2026-11-17 (ADR 0079).** `infra/submit` passes the
-fine-grained GitHub token to the function as an environment variable, which
-also places the value in that module's Terraform state. The endpoint's input
-checks and daily limits do not depend on this; it is a separate tidy-up that
-needs a new token, so it was left out of that change.
+**Status: resolved in code 2026-12-31; operator cutover step remains (noted 2026-11-17, ADR 0079).**
+`infra/submit/main.tf` and `infra/submit/handler.py` now take an SSM Parameter
+Store `SecureString` path (`github_token_ssm_parameter`, defaulting to
+`/gtfs-scorecard/submit/github-token`), grant `ssm:GetParameter` on that single
+parameter ARN, and read and cache the decrypted token once per cold start rather
+than storing a raw token in Lambda environment variables or Terraform state.
 
-Steps:
+Operator cutover on the deployed AWS stack (`docs/deploy.md` §3):
 
-1. Create a new fine-grained token limited to this repository, with contents
-   and pull requests write and nothing else.
-2. Store it as a SecureString parameter in SSM Parameter Store.
-3. In `infra/submit/main.tf`, replace the `github_token` variable with the
-   parameter's name, grant the function `ssm:GetParameter` on that one
-   parameter, and read it once per cold start in `handler.py`.
-4. Apply, confirm a test submission opens a pull request, then revoke the old
-   token.
+1. Mint a fresh fine-grained token limited to this repository with contents and
+   pull requests write permissions.
+2. Store it with `aws ssm put-parameter --name /gtfs-scorecard/submit/github-token --type SecureString --value "<PAT>" --overwrite`.
+3. Rebuild `scripts/build-lambda-package.sh infra/submit`, run `terraform apply`
+   in `infra/submit`, verify a test submission opens a pull request, and revoke
+   the previous token.

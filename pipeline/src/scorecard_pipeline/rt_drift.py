@@ -25,7 +25,7 @@ import zoneinfo
 from dataclasses import dataclass
 
 from .gtfs import read_tables
-from .rt import RtSample, _gtfs_time_to_seconds
+from .rt import RtSample, StopTimeEvent, _gtfs_time_to_seconds
 
 ON_TIME_EARLY_SECONDS = -60
 ON_TIME_LATE_SECONDS = 300
@@ -93,7 +93,34 @@ def _service_day_origin(service_date: dt.date, tz: zoneinfo.ZoneInfo) -> int:
     return int(noon.timestamp()) - 12 * 3600
 
 
-def compute_drift(samples: list[RtSample], gtfs_zip_path: str) -> DriftStats | None:  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _event_delta_seconds(
+    ev: StopTimeEvent,
+    *,
+    local_date: dt.date,
+    tz: zoneinfo.ZoneInfo,
+    by_seq: dict[tuple[str, int], int],
+    by_stop: dict[tuple[str, str], int],
+) -> int | None:
+    if ev.delay_seconds is not None:
+        # Same sanity bound as the predicted-time branch, so a feed
+        # reporting an absurd delay can't skew the median/p90.
+        return ev.delay_seconds if abs(ev.delay_seconds) <= SANITY_BOUND_SECONDS else None
+    if ev.predicted_time is None:
+        return None
+    sched = by_seq.get((ev.trip_id, ev.stop_sequence)) if ev.stop_sequence is not None else None
+    if sched is None:
+        sched = by_stop.get((ev.trip_id, ev.stop_id))
+    if sched is None:
+        return None
+    candidates = [
+        ev.predicted_time - (_service_day_origin(local_date + dt.timedelta(days=o), tz) + sched)
+        for o in (0, -1)
+    ]
+    best = min(candidates, key=abs)
+    return best if abs(best) <= SANITY_BOUND_SECONDS else None
+
+
+def compute_drift(samples: list[RtSample], gtfs_zip_path: str) -> DriftStats | None:
     """Compare sampled TripUpdates predictions against the static schedule.
 
     Per (trip, stop) the latest sample wins. Predictions given as absolute
@@ -111,30 +138,11 @@ def compute_drift(samples: list[RtSample], gtfs_zip_path: str) -> DriftStats | N
             continue
         local_date = dt.datetime.fromtimestamp(sample.fetched_at, tz).date()
         for ev in sample.stop_time_events:
-            key = (ev.trip_id, ev.stop_id, ev.stop_sequence)
-            if ev.delay_seconds is not None:
-                # Same sanity bound as the predicted-time branch, so a feed
-                # reporting an absurd delay can't skew the median/p90.
-                if abs(ev.delay_seconds) <= SANITY_BOUND_SECONDS:
-                    deltas[key] = ev.delay_seconds
-                continue
-            if ev.predicted_time is None:
-                continue
-            sched = None
-            if ev.stop_sequence is not None:
-                sched = by_seq.get((ev.trip_id, ev.stop_sequence))
-            if sched is None:
-                sched = by_stop.get((ev.trip_id, ev.stop_id))
-            if sched is None:
-                continue
-            candidates = [
-                ev.predicted_time
-                - (_service_day_origin(local_date + dt.timedelta(days=o), tz) + sched)
-                for o in (0, -1)
-            ]
-            best = min(candidates, key=abs)
-            if abs(best) <= SANITY_BOUND_SECONDS:
-                deltas[key] = best
+            delta = _event_delta_seconds(
+                ev, local_date=local_date, tz=tz, by_seq=by_seq, by_stop=by_stop
+            )
+            if delta is not None:
+                deltas[(ev.trip_id, ev.stop_id, ev.stop_sequence)] = delta
 
     if not deltas:
         return None
