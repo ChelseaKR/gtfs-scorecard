@@ -3,8 +3,8 @@
 A listing's sample is visible to anyone before they subscribe, so it is a
 small, ordinary slice: every row of both tables for a few named feed records,
 as CSV (Data Exchange previews CSV samples on the product page). Pick records
-whose publishers state an open license; every number in the slice is already
-free on those records' scorecard pages.
+whose publishers state an open license. Checks through 2026-08-07 are free in
+the repository under data/artifacts/; most later checks are not free elsewhere.
 
     uv run scorecard history-export --out ../history-out --zip ../history.zip
     uv run python scripts/build_marketplace_sample.py --tables ../history-out \\

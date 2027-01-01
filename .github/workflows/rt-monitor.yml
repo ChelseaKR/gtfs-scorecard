@@ -2,9 +2,10 @@ name: Realtime monitor
 
 # Longitudinal GTFS-Realtime health (docs/expansion.md Phase B, ADR 0012). On a
 # cron, take a short sampling burst of every agency's realtime feeds and append
-# one uptime/freshness observation per agency to data/rt-health. The daily
-# render (and a hand-run intraday one) reads that record and shows realtime
-# reliability on each page.
+# one uptime/freshness observation per agency to S3 (`data/rt-health/`), keeping
+# scheduled generated data off `main` just like `data/liveness.json`. The daily
+# render, `scorecard.yml` collect, and `refresh.yml` hydrate `data/rt-health/`
+# from S3 on top of the committed fallback snapshot.
 #
 # This is the serverless tier: a cron cannot poll on the spec's 30-60s cadence,
 # so each run samples a small burst and the record accumulates coverage across
@@ -31,12 +32,7 @@ jobs:
     # burst walks every configured realtime endpoint one at a time, so the run
     # grows with the registry. Measured from the run history on 2026-09-08 —
     # ~117 min (2026-08-30/31), ~141-153 min (2026-09-01..04), 160-163 min
-    # (2026-09-05). So from the moment the 45-minute bound landed, every
-    # scheduled run was killed part-way through "Sample realtime feeds",
-    # "Commit observations" was skipped, and no observation was recorded:
-    # data/rt-health's newest commit is 2026-09-05 and the eleven runs since
-    # are 11 of 11 `cancelled`, which is how GitHub records a job timeout and
-    # is exactly the conclusion a sweep reads as "no signal".
+    # (2026-09-05).
     #
     # 170 sits above every observed run and below the 180-minute cron interval.
     # That interval is the real ceiling, not a comfort margin: the concurrency
@@ -44,94 +40,72 @@ jobs:
     # outlives its own cadence makes the next one queue behind it, and a third
     # arrival evicts the queued one. A run that has taken longer than 170
     # minutes has already lost the schedule and should be stopped.
-    #
-    # The trend is not flat, so this bound is a repair and not a resting
-    # place: 117 to 163 minutes in six days, on a 180-minute cadence. Raising
-    # it past 180 is not the answer, because that is the cadence itself;
-    # sharding the burst or lengthening the cron is, and which one is an
-    # owner decision.
     timeout-minutes: 170
+    permissions:
+      contents: read
+      id-token: write # read and publish data/rt-health/* through AWS OIDC
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
-          # A write-scoped deploy key is the ruleset bypass actor for this
-          # scheduled data publisher. The default token cannot bypass the
-          # pull-request requirement on main.
-          ssh-key: ${{ secrets.SCHEDULED_WRITER_SSH_KEY }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@eb1897b8dc4b5d5bfe39a428a8f2304605e0983c # v7.0.0
         with:
           enable-cache: true
           python-version: "3.12"
+      - name: Authenticate to AWS
+        if: ${{ vars.ARTIFACTS_BUCKET != '' }}
+        uses: aws-actions/configure-aws-credentials@d979d5b3a71173a29b74b5b88418bfda9437d885 # v6.1.1
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
+      - name: Hydrate realtime health history from S3
+        if: ${{ vars.ARTIFACTS_BUCKET != '' }}
+        env:
+          ARTIFACTS_BUCKET: ${{ vars.ARTIFACTS_BUCKET }}
+        run: |
+          set -euo pipefail
+          s3_copy="$RUNNER_TEMP/rt-health-s3-initial"
+          rm -rf "$s3_copy"
+          mkdir -p "$s3_copy" data/rt-health
+          aws s3 sync "s3://${ARTIFACTS_BUCKET}/data/rt-health" "$s3_copy" \
+            --only-show-errors
+          if compgen -G "$s3_copy/*.json" > /dev/null; then
+            (cd pipeline && uv run python scripts/merge_rt_health.py \
+              --ours "$s3_copy" --into ../data/rt-health)
+          else
+            echo "::notice title=rt-health::no S3 rt-health objects yet; seeding from checkout baseline"
+          fi
       - name: Sample realtime feeds
         working-directory: pipeline
         run: uv run scorecard rt-health
-      # RELIABILITY: the retry below used to rebase, and a rebase cannot resolve
-      # what it finds here. This job samples for over two hours and pushes at
-      # the end, so `main` has routinely moved to ANOTHER monitor run's
-      # observations by then — the concurrency queue releases the next run
-      # within seconds of this one's push, and its checkout can precede that
-      # push. Both sides then hold different appends to the same per-agency
-      # JSON, so every record is a content conflict: run 34735712784
-      # (2026-09-13) hit `git rebase --abort; exit 1` with conflicts in
-      # essentially the whole directory and discarded a full cycle of
-      # observations. Measured over the 30 days to 2026-09-13, this cost one
-      # scheduled run a day from 09-09 onward (03:31 UTC, six days running),
-      # and each loss also reddened Watchdog's realtime check.
-      #
-      # The two sides are not in disagreement — each holds observations the
-      # other never took — so the retry unions the histories by capture
-      # timestamp instead of replaying a patch. `merge_rt_health.py` recomputes
-      # each summary from the merged list; the published copy wins a shared
-      # timestamp, so a merge never rewrites what main already carries.
-      - name: Commit observations
+      # Sampling runs longer than the default one-hour OIDC STS session, so
+      # renew right before reading and writing S3 (same pattern as refresh.yml).
+      - name: Renew AWS credentials before publishing
+        if: ${{ vars.ARTIFACTS_BUCKET != '' }}
+        uses: aws-actions/configure-aws-credentials@d979d5b3a71173a29b74b5b88418bfda9437d885 # v6.1.1
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
+      - name: Publish observations to S3
+        if: ${{ vars.ARTIFACTS_BUCKET != '' }}
+        env:
+          ARTIFACTS_BUCKET: ${{ vars.ARTIFACTS_BUCKET }}
         run: |
           set -euo pipefail
-          git config user.name "scorecard-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git add data/rt-health
-          if git diff --cached --quiet; then
-            echo "No realtime observations this run."
-          else
-            git commit -m "chore(rt): realtime health observations"
-            pushed=false
-            for attempt in 1 2 3 4 5; do
-              if git push origin HEAD:main; then pushed=true; break; fi
-              # RELIABILITY: a push that was rejected because main moved and a
-              # push that never reached GitHub both land here, and they need
-              # opposite responses. Run 37376079735 (2026-10-05) lost a full
-              # cycle of observations when the SSH authentication failed
-              # ("Permission denied (publickey)") on the same deploy key that
-              # had fetched this checkout 2.5 hours earlier, pushed the previous
-              # run's observations at 21:08Z, and checked out the next run at
-              # 01:05Z: the loop assumed main had moved, `git fetch` failed the
-              # same way, and `set -e` ended the step on the first attempt with
-              # "push rejected (main moved)" as the only explanation. So the
-              # fetch is the test. If it cannot reach the remote either, nothing
-              # about main is known, and the right move is to wait and push
-              # again rather than merge against nothing.
-              if ! git fetch origin main; then
-                echo "push and fetch both failed: the remote is unreachable or refused the key, not a moved main; retrying after a pause ($attempt)"
-                sleep $((attempt * 15))
-                continue
-              fi
-              echo "push rejected (main moved); merging both histories and retrying ($attempt)"
-              ours="$RUNNER_TEMP/rt-health-ours-$attempt"
-              rm -rf "$ours"
-              cp -R data/rt-health "$ours"
-              git reset --hard FETCH_HEAD
-              (cd pipeline && uv run python scripts/merge_rt_health.py \
-                --ours "$ours" --into ../data/rt-health)
-              git add data/rt-health
-              if git diff --cached --quiet; then
-                echo "main already carries every observation this run recorded."
-                pushed=true
-                break
-              fi
-              git commit -m "chore(rt): realtime health observations"
-              sleep 3
-            done
-            if [ "$pushed" != true ]; then
-              echo "::error::Could not push realtime observations after 5 attempts."
-              exit 1
-            fi
+          if ! compgen -G "data/rt-health/*.json" > /dev/null; then
+            echo "No realtime observations recorded."
+            exit 0
           fi
+          # Union our local observations with whatever S3 currently holds so an
+          # overlapping manual dispatch and scheduled run never drop readings.
+          remote="$RUNNER_TEMP/rt-health-s3-latest"
+          rm -rf "$remote"
+          mkdir -p "$remote"
+          aws s3 sync "s3://${ARTIFACTS_BUCKET}/data/rt-health" "$remote" \
+            --only-show-errors
+          if compgen -G "$remote/*.json" > /dev/null; then
+            (cd pipeline && uv run python scripts/merge_rt_health.py \
+              --ours "$remote" --into ../data/rt-health)
+          fi
+          aws s3 sync data/rt-health "s3://${ARTIFACTS_BUCKET}/data/rt-health" \
+            --cache-control "max-age=300" --only-show-errors

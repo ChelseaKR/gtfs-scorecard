@@ -17,28 +17,19 @@ from __future__ import annotations
 # This module emits HTML; long literal lines (URLs, markup) are inherent.
 # ruff: noqa: E501
 import contextlib
-import csv
 import datetime as dt
 import hashlib
-import html as html_lib
-import io
-import itertools
 import json
 import logging
 import math
 import re
 import shutil
 import sys
-from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlencode, urlsplit
-
-import yaml
-from markdown_it import MarkdownIt
-from yaml.nodes import MappingNode, ScalarNode
 
 from ._stats import _GRADES
 from .anomaly import latest_anomaly
@@ -60,7 +51,7 @@ from .embed_badge import WIDTH as BADGE_WIDTH
 from .embed_badge import BadgeState, badge_sentence, badge_state, render_named_badge
 from .feed_provenance import feed_source_lede, mirror_copy_caveat
 from .feeddiff import FeedDiff, diff_artifacts
-from .findings_national import agency_findings, plain_language_coverage
+from .findings_national import agency_findings
 from .fixlog import load_fixlog
 from .google_gate import from_artifact as google_from_artifact
 from .i18n import (
@@ -69,7 +60,6 @@ from .i18n import (
     PSEUDOLOCALE,
     SUPPORTED_LOCALES,
     load_app_catalog,
-    load_catalog,
     validate_catalogs,
 )
 from .identity import normalized_mdb_id, resolve_published_agency_name
@@ -83,30 +73,460 @@ from .metrics import (
     presented_freshness_summary,
     resolve_service_horizon_status,
 )
-from .mobilitydb import canonical_state
-from .ntd import MIN_STATE_PAGE_FEEDS, StateFeedRow, state_slug
 from .ntd import assess as ntd_assess
 from .ntd import presented_readiness as presented_ntd_readiness
-from .ntd import state_pages as ntd_state_pages
 from .ntd_coverage import (
-    ABSENCE_CAVEAT as NTD_ABSENCE_CAVEAT,
-)
-from .ntd_coverage import (
-    FTA_LINK_CAVEAT as NTD_FTA_LINK_CAVEAT,
-)
-from .ntd_coverage import (
-    RANGE_CAVEAT as NTD_RANGE_CAVEAT,
-)
-from .ntd_coverage import (
-    REPORTER_STATUS_LABELS,
-    REPORTER_STATUS_ORDER,
-    REPORTER_TYPE_ORDER,
-    RY2026_REPORTER_TYPES,
-    StateReporter,
     published_reporter_coverage,
-    state_reporter_counts,
-    state_reporter_csv,
-    state_reporters,
+)
+from .pages_coverage import (
+    _ACCESS_BAND_LABELS as _ACCESS_BAND_LABELS,
+)
+from .pages_coverage import (
+    _EQUITY_BRUSH_JS as _EQUITY_BRUSH_JS,
+)
+from .pages_coverage import (
+    _FEDERAL_REGISTER_GTFS_WAIVER_PROPOSAL as _FEDERAL_REGISTER_GTFS_WAIVER_PROPOSAL,
+)
+from .pages_coverage import (
+    _FEDERAL_REGISTER_RY2026 as _FEDERAL_REGISTER_RY2026,
+)
+from .pages_coverage import (
+    _FEDERAL_REGISTER_RY2026_PROPOSAL as _FEDERAL_REGISTER_RY2026_PROPOSAL,
+)
+from .pages_coverage import (
+    _FLEX_SHAPES_CAVEAT as _FLEX_SHAPES_CAVEAT,
+)
+from .pages_coverage import (
+    _MAP_GRADE_COLOR as _MAP_GRADE_COLOR,
+)
+from .pages_coverage import (
+    _MAP_LIB_VERSION as _MAP_LIB_VERSION,
+)
+from .pages_coverage import (
+    _MAP_TABLE_INITIAL_ROWS as _MAP_TABLE_INITIAL_ROWS,
+)
+from .pages_coverage import (
+    _NATIONAL_ROUTES_PMTILES as _NATIONAL_ROUTES_PMTILES,
+)
+from .pages_coverage import (
+    _NEED_LABELS as _NEED_LABELS,
+)
+from .pages_coverage import (
+    _NEED_TIER_FILL as _NEED_TIER_FILL,
+)
+from .pages_coverage import (
+    _NEED_TIER_PATTERN as _NEED_TIER_PATTERN,
+)
+from .pages_coverage import (
+    _PMTILES_LIB_VERSION as _PMTILES_LIB_VERSION,
+)
+from .pages_coverage import (
+    _PROBLEM_CHART_LABELS as _PROBLEM_CHART_LABELS,
+)
+from .pages_coverage import (
+    _ROUTE_TYPE_MAP_COLORS as _ROUTE_TYPE_MAP_COLORS,
+)
+from .pages_coverage import (
+    _ROUTE_TYPE_OTHER as _ROUTE_TYPE_OTHER,
+)
+from .pages_coverage import (
+    _RT_BAND_LABELS as _RT_BAND_LABELS,
+)
+from .pages_coverage import (
+    _SHAPES_NOTICE_QUOTE as _SHAPES_NOTICE_QUOTE,
+)
+from .pages_coverage import (
+    _STATE_AGENCY_ID_LABELS as _STATE_AGENCY_ID_LABELS,
+)
+from .pages_coverage import (
+    _STATE_SHAPES_LABELS as _STATE_SHAPES_LABELS,
+)
+from .pages_coverage import (
+    _TREND_MAX_DOTS as _TREND_MAX_DOTS,
+)
+from .pages_coverage import (
+    _TREND_MONTHS as _TREND_MONTHS,
+)
+from .pages_coverage import (
+    _TREND_X_INSET as _TREND_X_INSET,
+)
+from .pages_coverage import (
+    _access_sections as _access_sections,
+)
+from .pages_coverage import (
+    _beyond_validator_stat as _beyond_validator_stat,
+)
+from .pages_coverage import (
+    _corpus_trend_chart as _corpus_trend_chart,
+)
+from .pages_coverage import (
+    _coverage_shares as _coverage_shares,
+)
+from .pages_coverage import (
+    _equity_choropleth as _equity_choropleth,
+)
+from .pages_coverage import (
+    _grade_color_expr as _grade_color_expr,
+)
+from .pages_coverage import (
+    _leaderboard_sections as _leaderboard_sections,
+)
+from .pages_coverage import (
+    _map_feature as _map_feature,
+)
+from .pages_coverage import (
+    _ntd_state_title as _ntd_state_title,
+)
+from .pages_coverage import (
+    _portable_rollup_table as _portable_rollup_table,
+)
+from .pages_coverage import (
+    _problem_chart_label as _problem_chart_label,
+)
+from .pages_coverage import (
+    _render_adoption_page as _render_adoption_page,
+)
+from .pages_coverage import (
+    _render_disappeared_page as _render_disappeared_page,
+)
+from .pages_coverage import (
+    _render_equity_page as _render_equity_page,
+)
+from .pages_coverage import (
+    _render_focus_page as _render_focus_page,
+)
+from .pages_coverage import (
+    _render_map_page as _render_map_page,
+)
+from .pages_coverage import (
+    _render_ntd_page as _render_ntd_page,
+)
+from .pages_coverage import (
+    _render_ntd_state_page as _render_ntd_state_page,
+)
+from .pages_coverage import (
+    _render_problems_page as _render_problems_page,
+)
+from .pages_coverage import (
+    _render_pulse_page as _render_pulse_page,
+)
+from .pages_coverage import (
+    _render_routes_page as _render_routes_page,
+)
+from .pages_coverage import (
+    _render_rt_page as _render_rt_page,
+)
+from .pages_coverage import (
+    _render_shapes_page as _render_shapes_page,
+)
+from .pages_coverage import (
+    _reporter_coverage_section as _reporter_coverage_section,
+)
+from .pages_coverage import (
+    _rescored_control_note as _rescored_control_note,
+)
+from .pages_coverage import (
+    _rescored_note as _rescored_note,
+)
+from .pages_coverage import (
+    _ridership_impact_line as _ridership_impact_line,
+)
+from .pages_coverage import (
+    _route_type_color_expr as _route_type_color_expr,
+)
+from .pages_coverage import (
+    _routes_map_script as _routes_map_script,
+)
+from .pages_coverage import (
+    _rt_vintage_line as _rt_vintage_line,
+)
+from .pages_coverage import (
+    _state_cell as _state_cell,
+)
+from .pages_coverage import (
+    _state_reporters_section as _state_reporters_section,
+)
+from .pages_coverage import (
+    _state_shapes_cell as _state_shapes_cell,
+)
+from .pages_coverage import (
+    _trend_axis_window as _trend_axis_window,
+)
+from .pages_coverage import (
+    _trend_chart_and_table as _trend_chart_and_table,
+)
+from .pages_coverage import (
+    _trend_date_labels as _trend_date_labels,
+)
+from .pages_coverage import (
+    _trend_move as _trend_move,
+)
+from .pages_coverage import (
+    _trend_sections as _trend_sections,
+)
+from .pages_coverage import (
+    _trend_x_positions as _trend_x_positions,
+)
+from .pages_coverage import (
+    _write_catalog as _write_catalog,
+)
+from .pages_coverage import (
+    _write_ntd_state_pages as _write_ntd_state_pages,
+)
+from .pages_docs import (
+    _AUTHORED_DATE_KEYS as _AUTHORED_DATE_KEYS,
+)
+from .pages_docs import (
+    _AUTHORED_FRONT_MATTER as _AUTHORED_FRONT_MATTER,
+)
+from .pages_docs import (
+    _FIX_MARKDOWN as _FIX_MARKDOWN,
+)
+from .pages_docs import (
+    _GUIDE_WORKFLOW_SECTIONS as _GUIDE_WORKFLOW_SECTIONS,
+)
+from .pages_docs import (
+    _MONTH_NAMES as _MONTH_NAMES,
+)
+from .pages_docs import (
+    _SANDBOX_JS as _SANDBOX_JS,
+)
+from .pages_docs import (
+    _SANDBOX_STYLE as _SANDBOX_STYLE,
+)
+from .pages_docs import (
+    _STALENESS_BUCKETS as _STALENESS_BUCKETS,
+)
+from .pages_docs import (
+    COMMON_FINDINGS_DESCRIPTION as COMMON_FINDINGS_DESCRIPTION,
+)
+from .pages_docs import (
+    VALIDATOR_PAGE_DESCRIPTION as VALIDATOR_PAGE_DESCRIPTION,
+)
+from .pages_docs import (
+    _authored_dates_html as _authored_dates_html,
+)
+from .pages_docs import (
+    _AuthoredMarkdown as _AuthoredMarkdown,
+)
+from .pages_docs import (
+    _canonical_state as _canonical_state,
+)
+from .pages_docs import (
+    _correction_rows as _correction_rows,
+)
+from .pages_docs import (
+    _fix_article_about as _fix_article_about,
+)
+from .pages_docs import (
+    _fix_category as _fix_category,
+)
+from .pages_docs import (
+    _fix_description as _fix_description,
+)
+from .pages_docs import (
+    _global_coverage_charts as _global_coverage_charts,
+)
+from .pages_docs import (
+    _global_coverage_section as _global_coverage_section,
+)
+from .pages_docs import (
+    _global_coverage_value as _global_coverage_value,
+)
+from .pages_docs import (
+    _insert_authored_dates as _insert_authored_dates,
+)
+from .pages_docs import (
+    _load_authored_metadata as _load_authored_metadata,
+)
+from .pages_docs import (
+    _md_to_html as _md_to_html,
+)
+from .pages_docs import (
+    _methodology_versions_section as _methodology_versions_section,
+)
+from .pages_docs import (
+    _parse_authored_date as _parse_authored_date,
+)
+from .pages_docs import (
+    _parse_authored_markdown as _parse_authored_markdown,
+)
+from .pages_docs import (
+    _plain_html_text as _plain_html_text,
+)
+from .pages_docs import (
+    _render_accessibility as _render_accessibility,
+)
+from .pages_docs import (
+    _render_claim_page as _render_claim_page,
+)
+from .pages_docs import (
+    _render_common_findings_page as _render_common_findings_page,
+)
+from .pages_docs import (
+    _render_corrections as _render_corrections,
+)
+from .pages_docs import (
+    _render_crosswalk_page as _render_crosswalk_page,
+)
+from .pages_docs import (
+    _render_fix as _render_fix,
+)
+from .pages_docs import (
+    _render_fix_index as _render_fix_index,
+)
+from .pages_docs import (
+    _render_guide as _render_guide,
+)
+from .pages_docs import (
+    _render_not_found_page as _render_not_found_page,
+)
+from .pages_docs import (
+    _render_press_page as _render_press_page,
+)
+from .pages_docs import (
+    _render_procurement as _render_procurement,
+)
+from .pages_docs import (
+    _render_spanish_rider_page as _render_spanish_rider_page,
+)
+from .pages_docs import (
+    _render_status as _render_status,
+)
+from .pages_docs import (
+    _render_validator_page as _render_validator_page,
+)
+from .pages_docs import (
+    _sandbox_section as _sandbox_section,
+)
+from .pages_docs import (
+    _scope_run_summary as _scope_run_summary,
+)
+from .pages_docs import (
+    _sensitivity_note as _sensitivity_note,
+)
+from .pages_docs import (
+    _sitemap as _sitemap,
+)
+from .pages_docs import (
+    _staleness_distribution as _staleness_distribution,
+)
+from .pages_docs import (
+    _status_commitment_section as _status_commitment_section,
+)
+from .pages_docs import (
+    _status_evidence_section as _status_evidence_section,
+)
+from .pages_docs import (
+    _status_shard_rows as _status_shard_rows,
+)
+from .pages_docs import (
+    _tech_article_jsonld as _tech_article_jsonld,
+)
+from .pages_docs import (
+    _write_common_findings_page as _write_common_findings_page,
+)
+from .pages_docs import (
+    _write_validator_page as _write_validator_page,
+)
+from .pages_programs import (
+    _BOARD_REPORT_DOC_URL as _BOARD_REPORT_DOC_URL,
+)
+from .pages_programs import (
+    _BUNDLE_FREE_NOTE as _BUNDLE_FREE_NOTE,
+)
+from .pages_programs import (
+    _BUNDLE_INDEPENDENCE as _BUNDLE_INDEPENDENCE,
+)
+from .pages_programs import (
+    _ISO_DATE_RE as _ISO_DATE_RE,
+)
+from .pages_programs import (
+    _PROGRAM_INDEX_LEDE as _PROGRAM_INDEX_LEDE,
+)
+from .pages_programs import (
+    _ROLLUP_WATCH_CARD as _ROLLUP_WATCH_CARD,
+)
+from .pages_programs import (
+    COMPACT_ROLLUP_MIN_MEMBERS as COMPACT_ROLLUP_MIN_MEMBERS,
+)
+from .pages_programs import (
+    _all_rollup_search_copy as _all_rollup_search_copy,
+)
+from .pages_programs import (
+    _bundle_pointer as _bundle_pointer,
+)
+from .pages_programs import (
+    _compact_member_groups as _compact_member_groups,
+)
+from .pages_programs import (
+    _compact_member_item as _compact_member_item,
+)
+from .pages_programs import (
+    _full_member_rows as _full_member_rows,
+)
+from .pages_programs import (
+    _is_large_rollup as _is_large_rollup,
+)
+from .pages_programs import (
+    _month_label as _month_label,
+)
+from .pages_programs import (
+    _plural as _plural,
+)
+from .pages_programs import (
+    _render_program_index as _render_program_index,
+)
+from .pages_programs import (
+    _render_rollup as _render_rollup,
+)
+from .pages_programs import (
+    _rollup_common_fixes_section as _rollup_common_fixes_section,
+)
+from .pages_programs import (
+    _rollup_content_date as _rollup_content_date,
+)
+from .pages_programs import (
+    _rollup_dataset_jsonld as _rollup_dataset_jsonld,
+)
+from .pages_programs import (
+    _rollup_description as _rollup_description,
+)
+from .pages_programs import (
+    _rollup_expired_section as _rollup_expired_section,
+)
+from .pages_programs import (
+    _rollup_member_row as _rollup_member_row,
+)
+from .pages_programs import (
+    _rollup_ntd_state_link as _rollup_ntd_state_link,
+)
+from .pages_programs import (
+    _rollup_outside_section as _rollup_outside_section,
+)
+from .pages_programs import (
+    _rollup_place_label as _rollup_place_label,
+)
+from .pages_programs import (
+    _rollup_realtime_section as _rollup_realtime_section,
+)
+from .pages_programs import (
+    _rollup_reconciliation_section as _rollup_reconciliation_section,
+)
+from .pages_programs import (
+    _rollup_shapes_section as _rollup_shapes_section,
+)
+from .pages_programs import (
+    _state_slug as _state_slug,
+)
+from .pages_programs import (
+    _whole_number as _whole_number,
+)
+from .pages_programs import (
+    _write_program_pages as _write_program_pages,
+)
+from .pages_programs import (
+    state_hub_outside_members as state_hub_outside_members,
 )
 from .pages_tools import (
     _render_check_page,
@@ -116,7 +536,6 @@ from .pages_tools import (
     _render_tools_page,
 )
 from .removed_twins import RemovedTwin, load_removed_twins
-from .rollups import csv_column_headers
 from .rule_links import (
     BEST_PRACTICE,
     REALTIME_REFERENCE,
@@ -158,6 +577,22 @@ from .url_redaction import is_credential_param, redact_artifact
 log = logging.getLogger(__name__)
 
 FIX_CODES_WITH_PAGES: set[str] = set()  # filled in by render_fixes()
+
+#: The five validator notices ranked on /fix/common-validator-findings/
+#: (docs/common-validator-findings.md), chosen from the published problem
+#: counts of 2026-12-19. Data, not prose: tests/test_common_validator_findings.py
+#: asserts the guide has a section for each, so the list and the page move together.
+COMMON_VALIDATOR_FINDINGS: tuple[str, ...] = (
+    "unknown_column",
+    "mixed_case_recommended_field",
+    "missing_feed_contact_email_and_url",
+    "non_ascii_or_non_printable_char",
+    "missing_recommended_field",
+)
+COMMON_FINDINGS_PATH = "/fix/common-validator-findings/"
+#: Filled in by render_site() only when the guide page is written, so no
+#: finding links to a page that a checkout without the document lacks.
+COMMON_FINDINGS_LINKED: set[str] = set()
 
 
 def _strip_blank_line_whitespace(markup: str) -> str:
@@ -225,8 +660,18 @@ def _fix_guide_link(code: str) -> str:
         return (
             f' · <a class="fix-guide" href="/fix/{esc(code)}/">'
             f"Read the fix guide for {esc(code)}</a>"
-        )
-    return ""
+        ) + _common_findings_link(code)
+    return _common_findings_link(code)
+
+
+def _common_findings_link(code: str) -> str:
+    """Point a finding at the common-findings guide when it ranks there."""
+    if code not in COMMON_FINDINGS_LINKED:
+        return ""
+    return (
+        f' · <a class="fix-guide" href="{COMMON_FINDINGS_PATH}">'
+        f"{esc(code)} in the five most common validator findings</a>"
+    )
 
 
 _SAFE_FINDING_CODE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -1663,20 +2108,8 @@ def _fares_substat(comp_cat: dict[str, Any]) -> str:
     )
 
 
-def _board_hero(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
-    agency_name: str,
-    agency_id: str,
-    artifact: dict[str, Any],
-    history: list[dict[str, Any]],
-    peer_record: dict[str, Any] | None = None,
-) -> str:
-    """The dark status-board hero: a split-flap grade reel, score, trend, and
-    status chips. Shared visual language with the interactive app."""
-    o = artifact["overall"]
-    g = str(o["grade"]).upper()[:1]
-    idx = GRADE_RANK.get(g, 0)
-
-    chips = []
+def _board_hero_chips(artifact: dict[str, Any]) -> list[str]:
+    chips: list[str] = []
     fresh_details = artifact.get("categories", {}).get("freshness", {}).get("details", {})
     days = fresh_details.get("days_until_expiry")
     horizon_status = resolve_service_horizon_status(fresh_details, artifact.get("snapshot_date"))
@@ -1690,16 +2123,10 @@ def _board_hero(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
             chips.append(f'<span class="chip warn">Expires in {days} days</span>')
         else:
             chips.append(f'<span class="chip ok">Covers {days} days</span>')
-    # Key the chip off the accessibility sub-score specifically (ADR 0006), not
-    # the blended completeness score, so it stops firing on (for example) a feed
-    # that is accessible but missing fares, and starts firing when accessibility
-    # itself is the gap.
     comp = artifact.get("categories", {}).get("completeness", {})
     a11y = _accessibility_score(comp)
     if a11y is not None and a11y < 70:
         chips.append('<span class="chip warn">Accessibility gaps</span>')
-    # Flexible (demand-responsive) service shown neutrally (ADR 0007), the same
-    # way seasonal service and a missing realtime feed are.
     flex = comp.get("details", {}).get("flex", {})
     if isinstance(flex, dict) and flex.get("has_flex"):
         chips.append('<span class="chip">Flexible service</span>')
@@ -1709,6 +2136,22 @@ def _board_hero(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     realtime = artifact.get("categories", {}).get("realtime", {})
     if realtime.get("status") != "measured":
         chips.append(f'<span class="chip">{esc(_realtime_unmeasured_label(realtime))}</span>')
+    return chips
+
+
+def _board_hero(
+    agency_name: str,
+    agency_id: str,
+    artifact: dict[str, Any],
+    history: list[dict[str, Any]],
+    peer_record: dict[str, Any] | None = None,
+) -> str:
+    """The dark status-board hero: a split-flap grade reel, score, trend, and
+    status chips. Shared visual language with the interactive app."""
+    o = artifact["overall"]
+    g = str(o["grade"]).upper()[:1]
+    idx = GRADE_RANK.get(g, 0)
+    chips = _board_hero_chips(artifact)
 
     comparable_history = _current_rubric_history(history)
     if len(comparable_history) >= 2:
@@ -4168,7 +4611,193 @@ def _similar_feeds_section(record: dict[str, Any] | None, peers: list[dict[str, 
     )
 
 
-def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _rider_reality_calendar_item(artifact: dict[str, Any], feed_context: FeedContext | None) -> str:
+    fresh = _artifact_category(artifact, "freshness")
+    if fresh.get("status") != "measured":
+        return ""
+    raw_details = fresh.get("details")
+    details = raw_details if isinstance(raw_details, dict) else {}
+    if (
+        resolve_service_horizon_status(details, artifact.get("snapshot_date"))
+        == "unusually_distant"
+    ):
+        return ""
+    raw_days = details.get("days_until_expiry")
+    if not isinstance(raw_days, (int, float)) or isinstance(raw_days, bool):
+        return ""
+    days = int(raw_days)
+    profile = artifact.get("mode_profile")
+    routes = (
+        _count(profile.get("route_count"))
+        if isinstance(profile, dict) and profile.get("measured")
+        else None
+    )
+    routes_note = f" ({routes:,} published route{'s' if routes != 1 else ''})" if routes else ""
+    ridership_note = ""
+    if (
+        feed_context is not None
+        and feed_context.ridership.annual_rider_trips is not None
+        and feed_context.ridership_source is not None
+    ):
+        ridership_note = f" {feed_context.ridership_line()}"
+    if days == 0:
+        return (
+            f"Service calendar runs out today{routes_note}: major trip planners drop "
+            f"schedules once their published dates end.{ridership_note}"
+        )
+    if days < 0:
+        past = abs(days)
+        unit = "day" if past == 1 else "days"
+        return (
+            f"Service calendar ended {past:,} {unit} ago{routes_note}: major trip planners "
+            f"drop expired schedules until current service dates are published.{ridership_note}"
+        )
+    if days < 28:
+        unit = "day" if days == 1 else "days"
+        return (
+            f"Under the 28-day trip-planner coverage bar: {days:,} {unit} of published "
+            "service remain before apps such as Google Maps and Apple Maps can drop the schedule."
+        )
+    return ""
+
+
+def _rider_reality_other_items(artifact: dict[str, Any]) -> list[str]:
+    from .mode_language import boarding_place_noun
+
+    items: list[str] = []
+    routability = artifact.get("routability")
+    r_findings = routability.get("findings") if isinstance(routability, dict) else None
+    if isinstance(r_findings, list):
+        whats = [
+            str(f.get("what", "")).strip()
+            for f in r_findings
+            if isinstance(f, dict) and str(f.get("what", "")).strip()
+        ]
+        if whats:
+            items.append(f"Valid file syntax, unroutable elements: {' '.join(whats)}")
+
+    rq = artifact.get("routing_qa")
+    rq_details = (
+        rq.get("details") if isinstance(rq, dict) and rq.get("status") == "measured" else None
+    )
+    if isinstance(rq_details, dict):
+        total = _count(rq_details.get("total_sampled"))
+        routable = _count(rq_details.get("routable_trips"))
+        if total and routable is not None and routable < total:
+            items.append(
+                f"Sampled trip-planner check: {routable} of {total} origin-destination pairs "
+                "returned an itinerary in OpenTripPlanner."
+            )
+
+    rt = _artifact_category(artifact, "realtime")
+    rt_details = rt.get("details") if rt.get("status") == "measured" else None
+    if isinstance(rt_details, dict) and rt_details.get("kinds_reachable") == 0:
+        items.append(
+            "Configured live feed did not answer during sampling: riders see scheduled times "
+            "without live arrival updates or alerts."
+        )
+
+    comp = _measured_details(_artifact_category(artifact, "completeness"))
+    raw_access = comp.get("accessibility")
+    access = raw_access if isinstance(raw_access, dict) else {}
+    stops_wc = _numeric_percent(access.get("stops_stated_pct", comp.get("wheelchair_boarding_pct")))
+    trips_wc = _numeric_percent(
+        access.get("trips_stated_pct", comp.get("wheelchair_accessible_pct"))
+    )
+    if stops_wc == 0.0 and trips_wc == 0.0:
+        places = boarding_place_noun(artifact, plural=True)
+        items.append(
+            f"Wheelchair access is unstated across {places} and trips: riders using wheelchairs "
+            "cannot filter for accessible trips in trip planners."
+        )
+    return items
+
+
+def _rider_reality_lead(artifact: dict[str, Any], feed_context: FeedContext | None = None) -> str:
+    """High-visibility summary of downstream rider-breaking gaps beyond spec syntax.
+
+    Surfaces calendar drop-offs, unroutable trips or orphan stops, failed OTP
+    itinerary checks, unreachable configured realtime endpoints, and completely
+    unstated wheelchair fields right above Top things to fix. Returns empty
+    when none of these downstream blind spots applies, and never flags an agency
+    without configured realtime.
+    """
+    cal = _rider_reality_calendar_item(artifact, feed_context)
+    items = ([cal] if cal else []) + _rider_reality_other_items(artifact)
+    if not items:
+        return ""
+    correctness = _artifact_category(artifact, "correctness")
+    spec_clean = correctness.get("status") == "measured" and not any(
+        str(f.get("severity", "")).upper() == "ERROR"
+        for f in (correctness.get("findings") or [])
+        if isinstance(f, dict)
+    )
+    heading = "Valid file, rider-facing gaps" if spec_clean else "What riders hit in trip planners"
+    lede = (
+        "This feed has zero critical GTFS validator errors, yet checks beyond file syntax "
+        "found gaps that affect riders in trip planners:"
+        if spec_clean
+        else "Checks beyond file syntax flagged items that affect how riders find or plan service:"
+    )
+    lis = "".join(f'<li class="finding"><p class="what">{esc(item)}</p></li>' for item in items)
+    return (
+        '<section class="feed-details rider-reality" aria-labelledby="rider-reality-h">'
+        f'<h2 class="section-title" id="rider-reality-h">{heading}</h2>'
+        f'<p class="page-lede">{lede}</p>'
+        f'<ul class="findings">{lis}</ul></section>'
+    )
+
+
+def _agency_fixes_html(
+    artifact: dict[str, Any],
+    effort_bands: dict[str, str] | None,
+    feed_context: FeedContext | None,
+) -> str:
+    fixes = artifact.get("top_fixes", [])
+    if fixes:
+        alerts = []
+        for i, f in enumerate(fixes):
+            sev = str(f.get("severity", "")).upper()
+            cls = " sev-warning" if sev == "WARNING" else " sev-info" if sev == "INFO" else ""
+            code = _safe_finding_code(f.get("code"))
+            finding_attrs = (
+                f' id="finding-{esc(code)}" data-finding-card="{esc(code)}"' if code else ""
+            )
+            pts = f.get("points")
+            worth = (
+                f'<span class="aworth">worth about +{round(float(pts))} '
+                "points in its category</span>"
+                if isinstance(pts, (int, float)) and pts >= 1
+                else ""
+            )
+            owner = f.get("owner")
+            owner_tag = f'<span class="aowner">{esc(owner)}</span>' if owner else ""
+            alerts.append(
+                f'<div class="alert"{finding_attrs}><span class="badge{cls}">Fix {i + 1:02d}</span>'
+                f'<div><p class="afix">{esc(f["fix"])}{owner_tag}</p>'
+                f'<p class="awhy">{esc(f["what"])} {esc(f["why"])}</p>'
+                f'<p class="awhy">{esc(_reach_line(f, artifact))}</p>'
+                f'<p class="aeta">⏱ {esc(f["effort"])}{worth}</p>'
+                f"{_effort_band_html(str(f.get('code', '')), effort_bands)}</div></div>"
+            )
+        fixes_html = (
+            '<div class="alerts">'
+            + "".join(alerts)
+            + "</div>"
+            + _consequence_context_html(artifact, feed_context, "consequence-h")
+        )
+    else:
+        fixes_html = (
+            '<p class="all-clear">Nothing urgent. This feed passed every check we '
+            "translate into fixes.</p>"
+        )
+    fix_tool = detect_tool(artifact.get("feed", {}).get("static_url"))
+    if fix_tool and (fixes or fix_tool.kind == "archive"):
+        fixes_html += f'<p class="fineprint">{esc(fix_tool.fix_path)}</p>'
+    return fixes_html
+
+
+def _render_agency(
     artifact: dict[str, Any],
     history: list[dict[str, Any]] | None = None,
     prev_artifact: dict[str, Any] | None = None,
@@ -4223,51 +4852,7 @@ def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     # geometry renders byte-for-byte as it did before this feature.
     map_block = f"\n    {map_section}\n    {_route_rule()}" if map_section else ""
 
-    fixes = artifact.get("top_fixes", [])
-    if fixes:
-        alerts = []
-        for i, f in enumerate(fixes):
-            sev = str(f.get("severity", "")).upper()
-            cls = " sev-warning" if sev == "WARNING" else " sev-info" if sev == "INFO" else ""
-            code = _safe_finding_code(f.get("code"))
-            finding_attrs = (
-                f' id="finding-{esc(code)}" data-finding-card="{esc(code)}"' if code else ""
-            )
-            pts = f.get("points")
-            worth = (
-                f'<span class="aworth">worth about +{round(float(pts))} '
-                "points in its category</span>"
-                if isinstance(pts, (int, float)) and pts >= 1
-                else ""
-            )
-            owner = f.get("owner")
-            owner_tag = f'<span class="aowner">{esc(owner)}</span>' if owner else ""
-            alerts.append(
-                f'<div class="alert"{finding_attrs}><span class="badge{cls}">Fix {i + 1:02d}</span>'
-                f'<div><p class="afix">{esc(f["fix"])}{owner_tag}</p>'
-                f'<p class="awhy">{esc(f["what"])} {esc(f["why"])}</p>'
-                f'<p class="awhy">{esc(_reach_line(f, artifact))}</p>'
-                f'<p class="aeta">⏱ {esc(f["effort"])}{worth}</p>'
-                f"{_effort_band_html(str(f.get('code', '')), effort_bands)}</div></div>"
-            )
-        fixes_html = (
-            '<div class="alerts">'
-            + "".join(alerts)
-            + "</div>"
-            + _consequence_context_html(artifact, feed_context, "consequence-h")
-        )
-    else:
-        fixes_html = (
-            '<p class="all-clear">Nothing urgent. This feed passed every check we '
-            "translate into fixes.</p>"
-        )
-    # Who makes these changes: when the evidence identifies the producing tool,
-    # name the actual path a fix takes (RESEARCH-ROADMAP R5). Shown with the fix
-    # list, and for an archive-served feed even without one, because "publish
-    # from a live URL" precedes any single fix.
-    fix_tool = detect_tool(artifact.get("feed", {}).get("static_url"))
-    if fix_tool and (fixes or fix_tool.kind == "archive"):
-        fixes_html += f'<p class="fineprint">{esc(fix_tool.fix_path)}</p>'
+    fixes_html = _agency_fixes_html(artifact, effort_bands, feed_context)
 
     cats_html = ""
     measured_vars = []
@@ -4378,6 +4963,7 @@ def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
         f'<a href="/agency/{esc(agency_id)}/board/">Board one-pager</a>',
         f'<a href="/agency/{esc(agency_id)}/brief/">Call brief</a>',
         f'<a href="/compare/?a={esc(agency_id)}">Compare</a>',
+        f'<a href="/check/?agency={esc(agency_id)}">Check draft zip</a>',
     ]
     if has_fixlog:
         action_links.append(f'<a href="/agency/{esc(agency_id)}/fixes/">Clearance log</a>')
@@ -4469,7 +5055,7 @@ def _render_agency(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     {_anomaly_note(history)}
     </div>
     {report_route}
-    <div class="report-content">{license_notice_block}
+    <div class="report-content">{license_notice_block}{_rider_reality_lead(artifact, feed_context)}
     <section aria-labelledby="fixes-h">
       <h2 class="section-title" id="fixes-h">Top things to fix</h2>
       {fixes_html}
@@ -4870,7 +5456,100 @@ def _brief_changed_section(
     return rows + cleared_html
 
 
-def _render_brief(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _brief_ntd_blocks(artifact: dict[str, Any]) -> tuple[str, str, str]:
+    readiness = presented_ntd_readiness(artifact) or {}
+    ntd_status = str(readiness.get("status", "unknown"))
+    ntd_label = _NTD_LABELS.get(ntd_status, ntd_status)
+    pillar_rows = "".join(
+        f"<dt>{esc(_NTD_PILLAR_NAMES.get(p.get('key', ''), p.get('key', '')))} "
+        f'<span class="ntd-status {_ntd_status_class(str(p.get("status", "")))}">'
+        f"{esc(_NTD_LABELS.get(str(p.get('status', '')), str(p.get('status', ''))))}</span></dt>"
+        f"<dd>{esc(str(p.get('detail', '')))}</dd>"
+        for p in readiness.get("pillars", [])
+    )
+    ntd_html = (
+        f'<p class="brief-ntd-summary">{esc(str(readiness.get("summary", "")))}</p>'
+        f'<dl class="brief-ntd">{pillar_rows}</dl>'
+        if readiness
+        else ""
+    )
+    align = _current_alignment(artifact) or {}
+    align_html = ""
+    if align and align.get("status") != "missing":
+        a_status = str(align.get("status", "unknown"))
+        a_label = _NTD_ALIGN_LABELS.get(a_status, a_status)
+        body = esc(str(align.get("detail", "")))
+        if align.get("fix"):
+            body += f" {esc(str(align.get('fix')))}"
+        align_html = (
+            f'<p class="brief-align"><strong>agency_id equals NTD ID (optional):</strong> '
+            f"{esc(a_label)}. {body}</p>"
+        )
+    return ntd_label, ntd_html, align_html
+
+
+def _brief_facts_list(artifact: dict[str, Any], location_label: str) -> list[str]:
+    fresh = artifact.get("categories", {}).get("freshness", {}).get("details", {})
+    days = fresh.get("days_until_expiry")
+    horizon_status = resolve_service_horizon_status(fresh, artifact.get("snapshot_date"))
+    if isinstance(days, (int, float)) and not isinstance(days, bool):
+        days_int = int(days)
+        if horizon_status == "unusually_distant":
+            end = fresh.get("effective_expiry_date")
+            through = f" through {esc(str(end))}" if end else " unusually far ahead"
+            expiry = (
+                f"The feed states that service is published{through}. Confirm that this "
+                "end date is intentional before relying on it as a maintenance signal."
+            )
+        else:
+            expiry = (
+                "Feed has expired." if days_int <= 0 else f"{days_int} days of service data remain."
+            )
+        if fresh.get("last_service_date"):
+            expiry += f" Last service date {esc(str(fresh['last_service_date']))}."
+    else:
+        expiry = "Expiry date not stated in the feed."
+    feed = artifact.get("feed", {})
+    facts = [
+        f"<dt>Feed URL</dt><dd>{esc(str(feed.get('static_url', '')))}</dd>",
+        f"<dt>Last checked</dt><dd>{esc(str(artifact.get('snapshot_date', '')))}</dd>",
+        f"<dt>Service window</dt><dd>{expiry}</dd>",
+    ]
+    if fresh.get("feed_version"):
+        facts.append(f"<dt>Feed version</dt><dd>{esc(str(fresh['feed_version']))}</dd>")
+    comp = artifact.get("categories", {}).get("completeness", {}).get("details", {})
+    contact = comp.get("agency_url") or comp.get("agency_contact")
+    if contact:
+        facts.append(f"<dt>Agency contact</dt><dd>{esc(str(contact))}</dd>")
+    if location_label:
+        facts.append(f"<dt>Location</dt><dd>{esc(location_label)}</dd>")
+    return facts
+
+
+def _brief_standards_html(country: str, dir_record: dict[str, Any] | None, where: object) -> str:
+    guidance = guidance_for(
+        country,
+        str((dir_record or {}).get("subdivision_code") or ""),
+        str(where or ""),
+    )
+    local_guidance = guidance["jurisdiction"] or guidance["support"]
+    if not local_guidance:
+        return ""
+    std_lead = (
+        f"The published guideline in {esc(str(where))} is "
+        if local_guidance.get("kind") == "guideline"
+        else "A local transit-data support resource is "
+    )
+    return (
+        '<section aria-labelledby="brief-std-h">'
+        '<h2 id="brief-std-h">The bar this score answers to</h2>'
+        f'<p class="brief-standards">{std_lead}'
+        f'<a href="{esc(local_guidance["url"])}">{esc(local_guidance["name"])}</a>. '
+        f"{esc(local_guidance['note'])}</p></section>"
+    )
+
+
+def _render_brief(
     artifact: dict[str, Any],
     history: list[dict[str, Any]] | None = None,
     prev_artifact: dict[str, Any] | None = None,
@@ -4898,7 +5577,6 @@ def _render_brief(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     )
     location_label = _location_label(location_record) if dir_record else ""
 
-    # Top three fixes, imperative, with the effort hint, straight from the artifact.
     fixes = artifact.get("top_fixes", [])[:3]
     if fixes:
         fix_items = "".join(
@@ -4916,79 +5594,9 @@ def _render_brief(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     else:
         fixes_html = "<p>Nothing urgent. This feed passed every check we translate into a fix.</p>"
 
-    # NTD readiness verdict and pillars, recomputed from stored inputs so older
-    # artifacts gain the RY2026 agency_id presence check without a rescore.
-    readiness = presented_ntd_readiness(artifact) or {}
-    ntd_status = str(readiness.get("status", "unknown"))
-    ntd_label = _NTD_LABELS.get(ntd_status, ntd_status)
-    pillar_rows = "".join(
-        f"<dt>{esc(_NTD_PILLAR_NAMES.get(p.get('key', ''), p.get('key', '')))} "
-        f'<span class="ntd-status {_ntd_status_class(str(p.get("status", "")))}">'
-        f"{esc(_NTD_LABELS.get(str(p.get('status', '')), str(p.get('status', ''))))}</span></dt>"
-        f"<dd>{esc(str(p.get('detail', '')))}</dd>"
-        for p in readiness.get("pillars", [])
-    )
-    ntd_html = ""
-    if readiness:
-        ntd_html = (
-            f'<p class="brief-ntd-summary">{esc(str(readiness.get("summary", "")))}</p>'
-            f'<dl class="brief-ntd">{pillar_rows}</dl>'
-        )
-
-    # Optional agency_id-vs-NTD-ID equality line, re-worded at render time so
-    # old artifacts never conflate required presence with optional equality.
-    align = _current_alignment(artifact) or {}
-    align_html = ""
-    if align and align.get("status") != "missing":
-        a_status = str(align.get("status", "unknown"))
-        a_label = _NTD_ALIGN_LABELS.get(a_status, a_status)
-        body = esc(str(align.get("detail", "")))
-        if align.get("fix"):
-            body += f" {esc(str(align.get('fix')))}"
-        align_html = (
-            f'<p class="brief-align"><strong>agency_id equals NTD ID (optional):</strong> '
-            f"{esc(a_label)}. {body}</p>"
-        )
-
-    # Key facts: feed URL, last checked, days to expiry, feed version, contact/url
-    # when the artifact carries them.
-    fresh = artifact.get("categories", {}).get("freshness", {}).get("details", {})
-    days = fresh.get("days_until_expiry")
-    horizon_status = resolve_service_horizon_status(fresh, artifact.get("snapshot_date"))
-    if isinstance(days, (int, float)) and not isinstance(days, bool):
-        days = int(days)
-        if horizon_status == "unusually_distant":
-            end = fresh.get("effective_expiry_date")
-            through = f" through {esc(str(end))}" if end else " unusually far ahead"
-            expiry = (
-                f"The feed states that service is published{through}. Confirm that this "
-                "end date is intentional before relying on it as a maintenance signal."
-            )
-        else:
-            expiry = "Feed has expired." if days <= 0 else f"{days} days of service data remain."
-        if fresh.get("last_service_date"):
-            expiry += f" Last service date {esc(str(fresh['last_service_date']))}."
-    else:
-        expiry = "Expiry date not stated in the feed."
-    feed = artifact.get("feed", {})
-    facts = [
-        f"<dt>Feed URL</dt><dd>{esc(str(feed.get('static_url', '')))}</dd>",
-        f"<dt>Last checked</dt><dd>{esc(str(artifact.get('snapshot_date', '')))}</dd>",
-        f"<dt>Service window</dt><dd>{expiry}</dd>",
-    ]
-    if fresh.get("feed_version"):
-        facts.append(f"<dt>Feed version</dt><dd>{esc(str(fresh['feed_version']))}</dd>")
-    comp = artifact.get("categories", {}).get("completeness", {}).get("details", {})
-    contact = comp.get("agency_url") or comp.get("agency_contact")
-    if contact:
-        facts.append(f"<dt>Agency contact</dt><dd>{esc(str(contact))}</dd>")
+    ntd_label, ntd_html, align_html = _brief_ntd_blocks(artifact)
+    facts = _brief_facts_list(artifact, location_label)
     where = (dir_record or {}).get("state")
-    if location_label:
-        facts.append(f"<dt>Location</dt><dd>{esc(location_label)}</dd>")
-
-    # Portfolio backlink: only when the rollup page is actually published, so the
-    # brief never links a 404. The state rollup first, the country rollup when
-    # there is no state page — see _portfolio_route.
     portfolio_html = _portfolio_pointer(
         dir_record,
         artifact,
@@ -4996,32 +5604,10 @@ def _render_brief(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
         css_class="brief-portfolio no-print",
         tail="see where this agency sits among the other feeds in that group before the call.",
     )
-
-    # The jurisdiction guideline or support resource, when one exists. It is
-    # selected by ISO subdivision code, with state-name fallback for old
-    # directory records.
-    standards_html = ""
     country = str(
         (dir_record or {}).get("country") or artifact.get("agency", {}).get("country") or "US"
     )
-    guidance = guidance_for(
-        country,
-        str((dir_record or {}).get("subdivision_code") or ""),
-        str(where or ""),
-    )
-    local_guidance = guidance["jurisdiction"] or guidance["support"]
-    if local_guidance:
-        if local_guidance.get("kind") == "guideline":
-            std_lead = f"The published guideline in {esc(str(where))} is "
-        else:
-            std_lead = "A local transit-data support resource is "
-        standards_html = (
-            '<section aria-labelledby="brief-std-h">'
-            '<h2 id="brief-std-h">The bar this score answers to</h2>'
-            f'<p class="brief-standards">{std_lead}'
-            f'<a href="{esc(local_guidance["url"])}">{esc(local_guidance["name"])}</a>. '
-            f"{esc(local_guidance['note'])}</p></section>"
-        )
+    standards_html = _brief_standards_html(country, dir_record, where)
 
     # The ready-to-send outreach note, on the brief itself, so an expired feed's
     # highest-urgency artifact is in hand mid-call rather than a page away. A
@@ -7059,559 +7645,6 @@ def _rollup_guarded_summary(rollup: dict[str, Any]) -> tuple[bool, int]:
     return guarded, count
 
 
-def _whole_number(value: Any) -> int:
-    """A non-negative count from an artifact field, or 0 when it is not one."""
-    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
-        return value
-    return 0
-
-
-# The static twin of the app's #/programs card list (web/src/app.js
-# renderPrograms), and the page the analysis of 2026-09-12 found missing: every
-# named rollup had zero inbound links from any indexable page, because the only
-# index of them lived inside the JavaScript app at /app/#/programs, where no
-# crawler and no no-JS reader can reach it, and /program/ itself returned 404.
-_PROGRAM_INDEX_LEDE = (
-    "A view for the people who support many agencies at once. Each rollup puts the feeds "
-    "needing attention first, then lists the rest alphabetically, and names the fixes "
-    "shared across the group."
-)
-
-
-def _render_program_index(rollups: list[dict[str, Any]]) -> str:
-    """One crawlable row per published rollup, ordered by name.
-
-    Every number here is read back from the same rollup payload the rollup page
-    renders, through the same ``_rollup_guarded_summary`` guard, so the index
-    cannot advertise an average the rollup page itself declines to publish.
-
-    This page carries the bundle pointer near the top, which the placement rule
-    (never beside a single agency's grade) permits by construction: it is the
-    one page on the site whose entire subject is a group of programs and which
-    shows no agency's grade at all.
-    """
-    rows_parts: list[str] = []
-    for payload in sorted(
-        rollups,
-        key=lambda r: (str(r["rollup"]["name"]).casefold(), str(r["rollup"]["id"])),
-    ):
-        rid = str(payload["rollup"]["id"])
-        rname = str(payload["rollup"]["name"])
-        guarded, comparable = _rollup_guarded_summary(payload)
-        average_score = payload.get("average_score")
-        avg = (
-            f"{average_score} out of 100 average over {comparable} comparable"
-            if guarded
-            else "average unavailable"
-        )
-        agency_count = _whole_number(payload.get("agency_count"))
-        needs_attention = _whole_number(payload.get("needs_attention"))
-        attention = (
-            f'<span class="pill-warn">{needs_attention} need attention</span>'
-            if needs_attention
-            else '<span class="pill-ok">none flagged for attention</span>'
-        )
-        noun = "feed scorecard" if agency_count == 1 else "feed scorecards"
-        rows_parts.append(
-            f'<li class="agency-card"><div>'
-            f'<h3><a href="/program/{esc(rid)}/">{esc(rname)}</a></h3>'
-            f'<p class="meta">{agency_count} {noun} · {avg} · {attention}</p>'
-            "</div></li>"
-        )
-    rows = "".join(rows_parts)
-    canonical = f"{BASE_URL}/program/"
-    desc = (
-        f"Every published program rollup: {len(rows_parts)} portfolio views of the same GTFS "
-        "feed scorecards, grouped by state, country, or named cohort."
-    )
-    pointer = _bundle_pointer(
-        "Supporting a whole program rather than one agency is what these pages are for."
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("Program rollups", None)])}
-    <a class="backlink" href="/agencies/">&larr; All agencies</a>
-    <h1 class="page-title">Program rollups.</h1>
-    <p class="page-lede">{_PROGRAM_INDEX_LEDE}</p>
-    {pointer}
-    <section aria-labelledby="rollups-h">
-      <h2 class="section-title" id="rollups-h">Published rollups <span class="grade-count">{len(rows_parts)}</span></h2>
-      <ul class="agency-list">{rows}</ul>
-    </section>"""
-    body = "\n".join(line.rstrip() for line in body.splitlines())
-    return _page(
-        title="Program rollups — GTFS Scorecard",
-        description=desc,
-        canonical=canonical,
-        body=body,
-        wide=True,
-        jsonld=_collection_page_jsonld("Program rollups", desc, canonical),
-    )
-
-
-_ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
-def _rollup_content_date(rollup: dict[str, Any]) -> str:
-    """The most recent member snapshot in a rollup, or "" when there is none.
-
-    This is the rollup's ``dateModified`` and its sitemap ``<lastmod>``, and it
-    is deliberately **not** the payload's ``generated_at``. Every deploy runs
-    ``scorecard rollups`` before rendering, so ``generated_at`` is the build
-    clock: publishing it would tell a crawler that all 68 program pages changed
-    every time the site was rebuilt, which is the same untruth the sitemap's
-    own comment gives as the reason hand-authored pages carry no date at all.
-
-    A member's ``snapshot_date`` is when that agency's feed was actually
-    checked. The newest one is the freshest thing this page reports, it moves
-    only when the underlying data does, and it is what the agency pages already
-    publish as their own ``dateModified`` -- so the same date means the same
-    thing across the site. Two builds of one artifact set produce one answer,
-    which is also what keeps the committed sitemap from churning.
-
-    Returns "" when no member carries a parseable date; callers then omit the
-    field rather than substituting today's.
-    """
-    dates = [
-        member.get("snapshot_date")
-        for member in rollup.get("members", [])
-        if isinstance(member, dict)
-    ]
-    valid = [
-        value for value in dates if isinstance(value, str) and _ISO_DATE_RE.fullmatch(value.strip())
-    ]
-    return max(valid).strip() if valid else ""
-
-
-def _rollup_dataset_jsonld(
-    rollup: dict[str, Any], description: str, canonical: str
-) -> dict[str, Any]:
-    """The rollup as a schema.org Dataset, beside its CollectionPage node.
-
-    A rollup page is two things at once and says so: a listing a person reads,
-    and a published dataset a machine can take away. The JSON and CSV named
-    here are the files ``scripts/assemble_public_artifacts.sh`` already copies
-    across the deployment boundary, so this advertises nothing the site does
-    not ship -- and ``check_site_seo.py`` resolves every same-origin
-    ``contentUrl`` against the assembled tree, so a distribution that stopped
-    being published fails the build rather than 404ing for a reader.
-
-    Three things are deliberately absent:
-
-    * **No aggregate values.** ``average_score`` is published on the page only
-      when ``_rollup_guarded_summary`` allows it, and a Dataset node is exactly
-      the place where a withheld number gets restated as a confident one. The
-      variables below are the CSV's own column names -- what is measured, never
-      a measurement -- so this node has no way to publish a figure the page
-      withholds.
-    * **No ``spatialCoverage``.** A country rollup states in its own words that
-      it measures reviewed feed records and is not a claim to cover that
-      country; a ``Country`` place here would contradict the sentence above it.
-    * **No ``about`` member list.** The members are named in the page's own
-      markup and each one's ``/agency/<id>/`` page carries its own Dataset with
-      ``about`` naming that agency. Restating 2,182 organizations inside
-      /program/all/ would be the same claim at ten times the bytes.
-    """
-    rid = str(rollup["rollup"]["id"])
-    rname = str(rollup["rollup"]["name"])
-    modified = _rollup_content_date(rollup)
-    node: dict[str, Any] = {
-        "@context": "https://schema.org",
-        "@type": "Dataset",
-        "@id": f"{canonical}#dataset",
-        "name": f"{rname}: GTFS data quality rollup",
-        "description": description,
-        "url": canonical,
-        "identifier": {
-            "@type": "PropertyValue",
-            "propertyID": "GTFS Scorecard program rollup",
-            "value": rid,
-        },
-        "license": "https://creativecommons.org/licenses/by/4.0/",
-        "includedInDataCatalog": {"@type": "DataCatalog", "url": BASE_URL},
-        "creator": {"@type": "Organization", "name": ORG_NAME, "url": BASE_URL},
-        "variableMeasured": list(csv_column_headers()),
-        "distribution": [
-            {
-                "@type": "DataDownload",
-                "encodingFormat": "application/json",
-                "contentUrl": f"{BASE_URL}/data/artifacts/rollups/{rid}.json",
-            },
-            {
-                "@type": "DataDownload",
-                "encodingFormat": "text/csv",
-                "contentUrl": f"{BASE_URL}/data/artifacts/rollups/{rid}.csv",
-            },
-        ],
-        "keywords": ["GTFS", "transit data quality", "program rollup", rname],
-    }
-    if modified:
-        node["dateModified"] = modified
-    return node
-
-
-def _state_slug(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
-
-
-def state_hub_outside_members(
-    rollup: dict[str, Any], directory_records: list[dict[str, Any]]
-) -> tuple[str, list[dict[str, Any]]] | None:
-    """For a US state rollup, the state's published scorecards outside its members.
-
-    A state rollup's members are a curated list (rollups.yaml), so a state hub
-    can omit scorecards the site publishes for that state. This returns the
-    state name and those directory records, alphabetical, so the hub can link
-    every one of them without counting them in the rollup's figures. A rollup
-    whose id is not a US state's name (``all``, a county, a country) gets None.
-    """
-    rid = str(rollup.get("rollup", {}).get("id") or "")
-    member_ids = {str(m.get("id")) for m in rollup.get("members") or []}
-    state_name = ""
-    outside: list[dict[str, Any]] = []
-    for record in directory_records:
-        if str(record.get("country") or "") != "US":
-            continue
-        name = str(record.get("subdivision_name") or "").strip()
-        if not name or _state_slug(name) != rid:
-            continue
-        state_name = name
-        if str(record.get("id")) not in member_ids:
-            outside.append(record)
-    if not state_name:
-        return None
-    outside.sort(key=lambda r: (str(r.get("name") or "").casefold(), str(r.get("id"))))
-    return state_name, outside
-
-
-def _rollup_outside_section(others: tuple[str, list[dict[str, Any]]] | None) -> str:
-    if not others or not others[1]:
-        return ""
-    state_name, records = others
-    count = len(records)
-    noun = "scorecard" if count == 1 else "scorecards"
-    items = "".join(
-        f'<li><a href="/agency/{esc(str(r["id"]))}/">{esc(str(r.get("name") or r["id"]))}</a></li>'
-        for r in records
-    )
-    return f"""<section aria-labelledby="outside-h">
-      <h2 class="section-title" id="outside-h">Other {esc(state_name)} feed scorecards</h2>
-      <p class="fineprint">{count} more {noun} in {esc(state_name)} that this rollup's
-      member list does not include. They are linked here so every {esc(state_name)}
-      scorecard is reachable from this page, and they are not counted in any figure
-      above.</p>
-      <ul class="program-list">{items}</ul>
-    </section>"""
-
-
-def _rollup_description(name: str, agency_count: int, needs_attention: int) -> str:
-    """Search-result description for a program rollup.
-
-    Leads with the searcher's words (GTFS grades for transit feeds) and the
-    two counts the page itself shows, from the same rollup payload, so a
-    result never states a figure the page does not. The whole sentence is
-    kept under the description bound for the longest rollup name.
-    """
-    noun = "transit feed" if agency_count == 1 else "transit feeds"
-    attention = (
-        f"{needs_attention} needing attention" if needs_attention else "none needing attention"
-    )
-    return f"{name}: GTFS grades for {agency_count} {noun}, {attention}, plus the fixes they share."
-
-
-def _all_rollup_search_copy(agency_count: int, needs_attention: int) -> tuple[str, str]:
-    """(title, description) for /program/all/, the one list of every tracked feed.
-
-    ADR 0081: people reach this page searching for a list of GTFS feeds, so
-    the title says "GTFS feed list" first. Both counts are the ones the page
-    shows, from the same rollup payload, so they change with the corpus and
-    are never written by hand. State and country rollups keep
-    ``_rollup_description``.
-    """
-    noun = "transit feed" if agency_count == 1 else "transit feeds"
-    title = f"GTFS feed list: quality grades for {agency_count:,} {noun}"
-    if needs_attention == 0:
-        attention = "none need attention"
-    elif needs_attention == 1:
-        attention = "1 needs attention"
-    else:
-        attention = f"{needs_attention:,} need attention"
-    listed = "transit GTFS feed" if agency_count == 1 else "transit GTFS feeds"
-    description = (
-        f"All {agency_count:,} tracked {listed} in one list, each with its quality grade; "
-        f"{attention}, plus the fixes they share."
-    )
-    return title, description
-
-
-# A rollup with more members than this renders its member lists compactly: one
-# link per agency under a heading per grade, with no per-row heading, grade chip,
-# snapshot date or #finding= handoff link (query form until ADR 0074). Those extras multiplied by every
-# member made /program/all/ over a megabyte and added thousands of links to the
-# same agency pages with different query strings (ADR 0067 "Alternate page with
-# proper canonical"). State and country rollups stay below the line and keep
-# the full rows.
-COMPACT_ROLLUP_MIN_MEMBERS = 500
-
-
-def _is_large_rollup(rollup: dict[str, Any]) -> bool:
-    return len(rollup.get("members") or []) > COMPACT_ROLLUP_MIN_MEMBERS
-
-
-def _full_member_rows(members: list[dict[str, Any]]) -> str:
-    rows_parts = []
-    for m in members:
-        top_fix_code = _safe_finding_code(m.get("top_fix_code"))
-        handoff_link = (
-            f' · <a class="program-next" href="{esc(_finding_url(f"/agency/{m['id']}/", top_fix_code))}">'
-            "Open next finding</a>"
-            if top_fix_code
-            else ""
-        )
-        attn = (
-            f' <span class="pill-warn">{esc(m.get("attention_reason") or "needs attention")}</span>'
-            if m.get("needs_attention")
-            else ""
-        )
-        rows_parts.append(
-            f'<li class="program-row"><span class="grade-chip {_grade_class(m["grade"])}">'
-            f'{esc(m["grade"])}<span class="visually-hidden"> grade</span></span>'
-            f'<div><h3><a href="/agency/{esc(m["id"])}/">{esc(m["name"])}</a>{attn}</h3>'
-            f'<p class="meta">{m["score"]} out of 100{_partial_suffix(m.get("grade_qualifier"))} · checked {esc(m["snapshot_date"])}'
-            f"{handoff_link}</p>"
-            "</div></li>"
-        )
-    return "".join(rows_parts)
-
-
-def _compact_member_item(m: dict[str, Any], pill_text: str | None) -> str:
-    pill = f' <span class="pill-warn">{esc(pill_text)}</span>' if pill_text else ""
-    return (
-        f'<li><a href="/agency/{esc(m["id"])}/">{esc(m["name"])}</a>{pill} '
-        f'<span class="fineprint">{m["score"]} out of 100</span></li>'
-    )
-
-
-def _compact_member_groups(members: list[dict[str, Any]]) -> str:
-    """Members grouped under one heading per grade, in the order given."""
-    by_grade: dict[str, list[dict[str, Any]]] = {g: [] for g in _GRADES}
-    for m in members:
-        by_grade.setdefault(str(m["grade"]), []).append(m)
-    parts = []
-    for grade, group in by_grade.items():
-        if not group:
-            continue
-        items = "".join(
-            _compact_member_item(
-                m,
-                (m.get("attention_reason") or "needs attention")
-                if m.get("needs_attention")
-                else None,
-            )
-            for m in group
-        )
-        parts.append(
-            f'<h3 class="section-sub" id="members-grade-{esc(grade.lower())}">Grade {esc(grade)} '
-            f'<span class="grade-count">{len(group)}</span></h3>'
-            f'<ul class="program-list program-list-compact">{items}</ul>'
-        )
-    return "".join(parts)
-
-
-def _rollup_ntd_state_link(state: str, href: str) -> str:
-    """A pointer from a state program page to that state's NTD shapes.txt page."""
-    return (
-        '<p class="fineprint">Federal reporting: '
-        f'<a href="{esc(href)}">{esc(state)} transit feeds and the NTD shapes.txt '
-        "requirement</a>, with each tracked feed's shapes.txt and agency_id check.</p>"
-    )
-
-
-#: The free alert, offered for a whole group of feeds near the top of every
-#: program page (the 2026-11 IA). The alerts form offers "All agencies" for a
-#: reader who supports many; nothing here is paid (ADR 0064's panel stays last).
-_ROLLUP_WATCH_CARD = (
-    '<section class="watch-card" aria-labelledby="watch-feeds-h">'
-    '<h2 class="section-title" id="watch-feeds-h">Watch these feeds</h2>'
-    "<p>Get an email before a feed expires or its grade drops.</p>"
-    '<p><a class="button button-secondary" href="/subscribe.html">Feed alerts</a></p>'
-    "</section>"
-)
-
-
-def _rollup_place_label(rollup: dict[str, Any]) -> str:
-    """The place a state or country rollup stands for, or "" for a named cohort.
-
-    A ``country-xx`` rollup is named for its country; a state rollup is named
-    "<State> agencies" (the same rule as the directory's place links)."""
-    rid = str(rollup["rollup"]["id"])
-    name = str(rollup["rollup"]["name"]).strip()
-    if rid.startswith("country-"):
-        return name
-    if rid != "all" and name.endswith(" agencies"):
-        return name.removesuffix(" agencies")
-    return ""
-
-
-def _render_rollup(
-    rollup: dict[str, Any],
-    others: tuple[str, list[dict[str, Any]]] | None = None,
-    offer: ProgramOffer | None = None,
-    ntd_state: tuple[str, str] | None = None,
-) -> str:
-    rid = rollup["rollup"]["id"]
-    rname = rollup["rollup"]["name"]
-    canonical = f"{BASE_URL}/program/{rid}/"
-    desc = _rollup_description(
-        str(rname),
-        _whole_number(rollup.get("agency_count")),
-        _whole_number(rollup.get("needs_attention")),
-    )
-    title = f"{rname}: GTFS quality scores — GTFS Scorecard"
-    if rid == "all":
-        title, desc = _all_rollup_search_copy(
-            _whole_number(rollup.get("agency_count")),
-            _whole_number(rollup.get("needs_attention")),
-        )
-    compact = _is_large_rollup(rollup)
-    if compact:
-        members_heading = "Feed scorecards by grade: attention first, then alphabetical"
-        members_html = _compact_member_groups(rollup["members"])
-    else:
-        members_heading = "Feed scorecards: attention first, then alphabetical"
-        members_html = f'<ul class="program-list">{_full_member_rows(rollup["members"])}</ul>'
-    raw_comparison = rollup.get("comparison")
-    comparison = raw_comparison if isinstance(raw_comparison, dict) else {}
-    raw_distribution = rollup.get("grade_distribution")
-    distribution = raw_distribution if isinstance(raw_distribution, dict) else {}
-    average_score = rollup.get("average_score")
-    guarded_summary, comparable_count = _rollup_guarded_summary(rollup)
-    avg = f"{average_score} out of 100 average" if guarded_summary else "average unavailable"
-    comparison_contract = _comparison_contract_text(comparison)
-    dist_bar = _grade_distribution_bar(distribution, comparable_count) if guarded_summary else ""
-    dist_section = (
-        f'<section aria-labelledby="dist-h"><h2 class="section-title visually-hidden" '
-        f'id="dist-h">Grade distribution</h2>{dist_bar}</section>'
-        if dist_bar
-        else ""
-    )
-    expired_section = _rollup_expired_section(rollup)
-    reconciliation_section = _rollup_reconciliation_section(rollup)
-    realtime_section = _rollup_realtime_section(rollup)
-    shapes_section = _rollup_shapes_section(rollup) + (
-        _rollup_ntd_state_link(*ntd_state) if ntd_state else ""
-    )
-    common_fixes_section = _rollup_common_fixes_section(rollup) if guarded_summary else ""
-    if guarded_summary:
-        comparison_note = (
-            f"The average and grade distribution use {comparable_count} canonical, "
-            "non-duplicate feed scorecards under one producer contract: "
-            f"{comparison_contract}. Every member remains listed below."
-        )
-    else:
-        comparison_note = (
-            "The cross-feed average, grade distribution, and shared-fix counts are "
-            "unavailable until this rollup has a complete guarded summary under "
-            f"{comparison_contract}. Every member remains listed below."
-        )
-    # Country rollups state their denominator plainly (global_coverage.py's
-    # convention): this page measures reviewed feed records, not operators or
-    # a country's public transport, and never claims country coverage.
-    country_label = str(
-        rollup["rollup"].get("country_name") or rollup["rollup"].get("country_code") or ""
-    ).strip()
-    scope_html = ""
-    if country_label:
-        record_count = rollup["agency_count"]
-        noun = "reviewed feed record" if record_count == 1 else "reviewed feed records"
-        scope_html = (
-            f'<p class="fineprint">Scope: {record_count} {noun} tracked in '
-            f"{esc(country_label)}. This page measures those records, not operators, "
-            f"routes, or all public transport in {esc(country_label)}, and it is not "
-            f"a claim that GTFS Scorecard covers {esc(country_label)}.</p>"
-        )
-    # Up is the rollup index, not the agency directory: a reader on one program's
-    # page is looking for programs. This is also what the app's own twin does
-    # (app.js renderProgram links back to #/programs), and it is how the other 66
-    # rollups become reachable from any one of them.
-    # A state or country page is a place page too (the 2026-11 IA): its trail
-    # reads Home > Agencies > <place>, the level every scorecard in it now
-    # shows. Named cohorts keep the rollup index as their parent.
-    place = _rollup_place_label(rollup)
-    crumb = _breadcrumb(
-        [("Home", "/"), ("Agencies", "/agencies/"), (place, None)]
-        if place
-        else [("Home", "/"), ("Program rollups", "/program/"), (rname, None)]
-    )
-    outside_html = _rollup_outside_section(others)
-    outside_section = f"\n    {outside_html}" if outside_html else ""
-    body = f"""    {crumb}
-    <a class="backlink" href="/program/">&larr; All program rollups</a>
-    <div class="score-hero">
-      <div>
-        <h1 class="page-title">{esc(rname)}</h1>
-        <p class="overall"><strong>{rollup["agency_count"]} feed scorecards</strong> ·
-          {avg} · {rollup["needs_attention"]} need attention</p>
-        <p class="fineprint">{comparison_note}</p>{scope_html}
-      </div>
-    </div>
-    {_route_rule()}
-    {dist_section}
-    {_ROLLUP_WATCH_CARD}
-    <section aria-labelledby="members-h">
-      <h2 class="section-title" id="members-h">{members_heading}</h2>
-      {members_html}
-    </section>{outside_section}
-    {common_fixes_section}
-    {expired_section}
-    {realtime_section}
-    {shapes_section}
-    {reconciliation_section}
-    {_program_offer_section(offer)}"""
-    body = "\n".join(line.rstrip() for line in body.splitlines())
-    return _page(
-        title=title,
-        description=desc,
-        canonical=canonical,
-        body=body,
-        jsonld=[
-            _collection_page_jsonld(rname, desc, canonical),
-            _rollup_dataset_jsonld(rollup, desc, canonical),
-        ],
-    )
-
-
-# The independence promise, in the words /support/, /bundle/, the shared footer,
-# and ADR 0049 already use. Every surface that names the paid tier repeats this
-# sentence rather than paraphrasing it, so a reader who meets the offer on a
-# second page meets the same promise, and changing the promise stays one edit.
-_BUNDLE_INDEPENDENCE = (
-    "A purchase buys no influence over grades, methodology, or which agencies are listed."
-)
-
-# The other half of that promise: what stays free however much anyone spends.
-_BOARD_REPORT_DOC_URL = "https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/board-report.md"
-
-_BUNDLE_FREE_NOTE = (
-    "Scoring is free for every agency, and each agency keeps a free, printable board "
-    "one-pager on its own page."
-)
-
-
-def _bundle_pointer(lead: str) -> str:
-    """One paragraph for a program-audience page: the board reports are free.
-
-    Program report bundles are closed (ADR 0086), so this no longer points at a
-    purchase. It says what a program can do instead: take each agency's free
-    board one-pager, or generate the same file for every agency with the
-    open-source command. ``lead`` says why the reader of that page would want
-    it. Authored markup, not data, and no price appears here.
-    """
-    return (
-        f'<p class="fineprint">{lead} {_BUNDLE_FREE_NOTE} A program can also '
-        f'<a href="{_BOARD_REPORT_DOC_URL}">generate the board report for every agency it '
-        f"supports</a> with the open-source command. {_BUNDLE_INDEPENDENCE}</p>"
-    )
-
-
 # Program rollups are the generated page family that names the paid tier most
 # fully, and the reasoning is the placement rule, not the conversion rate.
 # The tier is for people who manage many agencies at once; this page is the view
@@ -7753,1661 +7786,6 @@ def _program_offer_section(offer: ProgramOffer | None) -> str:
         "grade, with placeholder branding.</p>"
         "</section>"
     )
-
-
-def _rollup_member_row(m: dict[str, Any], note: str, compact: bool = False) -> str:
-    """A program-list row for the expired worklist, with a how-long-ago flag.
-
-    ``compact`` is the large-rollup form: one name link, the note and the score.
-    """
-    if compact:
-        return _compact_member_item(m, note)
-    top_fix_code = _safe_finding_code(m.get("top_fix_code"))
-    handoff_link = (
-        f' · <a class="program-next" href="{esc(_finding_url(f"/agency/{m['id']}/", top_fix_code))}">'
-        "Open next finding</a>"
-        if top_fix_code
-        else ""
-    )
-    return (
-        f'<li class="program-row"><span class="grade-chip {_grade_class(m["grade"])}">'
-        f'{esc(m["grade"])}<span class="visually-hidden"> grade</span></span>'
-        f'<div><h3><a href="/agency/{esc(m["id"])}/">{esc(m["name"])}</a> '
-        f'<span class="pill-warn">{esc(note)}</span></h3>'
-        f'<p class="meta">{m["score"]} out of 100{_partial_suffix(m.get("grade_qualifier"))} · checked {esc(m["snapshot_date"])}'
-        f"{handoff_link}</p>"
-        "</div></li>"
-    )
-
-
-def _rollup_expired_section(rollup: dict[str, Any]) -> str:
-    """A worklist of this program's expired feeds, split lapsed vs stale.
-
-    This is the call list a liaison reads first: which agencies dropped out of
-    trip planners, how long ago, and which kind of fix each one needs.
-    """
-    by_status: dict[str, list[dict[str, Any]]] = {"lapsed": [], "stale": []}
-    for m in rollup["members"]:
-        if m.get("expiry_status") in by_status:
-            by_status[m["expiry_status"]].append(m)
-    if not (by_status["lapsed"] or by_status["stale"]):
-        return ""
-    for group in by_status.values():
-        # Most recently expired first: closest to recovery, most likely still running.
-        group.sort(key=lambda m: m.get("days_until_expiry") or 0, reverse=True)
-
-    compact = _is_large_rollup(rollup)
-    groups = []
-    if by_status["lapsed"]:
-        rows = "".join(
-            _rollup_member_row(
-                m, f"expired {_expired_ago(m['days_until_expiry'])}", compact=compact
-            )
-            for m in by_status["lapsed"]
-        )
-        groups.append(
-            '<h3 class="section-sub" id="rollup-lapsed">Recently lapsed '
-            f'<span class="grade-count">{len(by_status["lapsed"])}</span></h3>'
-            '<p class="group-note">Expired within the last year. Likely still running; a '
-            "re-export with a longer calendar brings each one back into trip planners.</p>"
-            f'<ul class="program-list">{rows}</ul>'
-        )
-    if by_status["stale"]:
-        rows = "".join(
-            _rollup_member_row(
-                m, f"expired {_expired_ago(m['days_until_expiry'])}", compact=compact
-            )
-            for m in by_status["stale"]
-        )
-        groups.append(
-            '<h3 class="section-sub" id="rollup-stale">Expired over a year ago '
-            f'<span class="grade-count">{len(by_status["stale"])}</span></h3>'
-            '<p class="group-note">Expired more than a year ago. The listed URL is usually still '
-            "canonical, so the source stopped refreshing. Confirm the agency still runs before "
-            "reading the grade as a current failure.</p>"
-            f'<ul class="program-list">{rows}</ul>'
-        )
-    total = rollup.get("expired", {}).get("total", 0)
-    return (
-        '<section class="expired-panel" aria-labelledby="rollup-expired-h">'
-        '<h2 class="section-title" id="rollup-expired-h">Expired feeds '
-        f'<span class="grade-count">{total} of {rollup["agency_count"]}</span></h2>'
-        '<p class="page-lede">These feeds have run out and dropped from trip planners. '
-        "Start the program's outreach here.</p>"
-        f"{''.join(groups)}</section>"
-    )
-
-
-def _plural(count: int, singular: str, plural: str) -> str:
-    return singular if count == 1 else plural
-
-
-def _month_label(month: str) -> str:
-    """Turn an ISO year-month into readable prose, or pass it through unchanged.
-
-    Reuses the module's one-indexed ``_MONTH_NAMES`` table, defined below with
-    the authored-Markdown helpers, so month names have a single spelling.
-    """
-    year, _, number = month.partition("-")
-    if not number.isdigit() or not 1 <= int(number) <= 12:
-        return month
-    return f"{_MONTH_NAMES[int(number)]} {year}"
-
-
-def _rollup_reconciliation_section(rollup: dict[str, Any]) -> str:
-    """How this program's feed records line up with a transport authority's own directory.
-
-    The scorecard's registry was assembled from open feed catalogs, so it was
-    never the same list as the roster a state program keeps. Saying how far
-    the two agree, and where they do not, lets a reader from that program
-    check this page against something they already trust. Uncertain matches are
-    reported as their own figure and never counted as agreement. Absent when no
-    directory has been mapped for the program.
-    """
-    rec = rollup.get("reconciliation")
-    if not rec or not rec.get("reconciled_records"):
-        return ""
-    matched = rec["matched_records"]
-    reconciled = rec["reconciled_records"]
-    month = esc(_month_label(str(rec.get("directory_month") or "")))
-    source = esc(str(rec.get("directory_source") or ""))
-    uncertain = int(rec["uncertain_records"])
-    absent = int(rec["absent_records"])
-    parts = [
-        f'<p class="page-lede">Of the {reconciled} feed records on this page, '
-        f"{matched} are matched to an agency in the state's own monthly GTFS report "
-        f"directory ({month}). Those reports cover the schedule side; this page adds a "
-        "daily evidence layer on top of them. Nothing here changes a grade.</p>",
-        '<ul class="fineprint">',
-        f"<li>{uncertain} {_plural(uncertain, 'record has', 'records have')} a plausible "
-        "match that the evidence does not settle, so it is left unmatched rather than "
-        "asserted.</li>",
-        f"<li>{absent} {_plural(absent, 'record has', 'records have')} no counterpart in "
-        "that directory. Most are services the state's monthly reports do not carry, such "
-        "as park, campus, and private shuttles.</li>",
-        f"<li>The matched records describe {rec['organizations_matched']} distinct "
-        "organizations, because one operator can publish more than one feed.</li>",
-    ]
-    directory_only = int(rec.get("directory_only_agencies") or 0)
-    if directory_only:
-        parts.append(
-            f"<li>{directory_only} agencies in that directory have no feed record here yet. "
-            "They are the clearest place to grow this registry.</li>"
-        )
-    parts.append("</ul>")
-    parts.append(
-        f'<p class="fineprint">Directory read on {esc(str(rec.get("directory_retrieved_on") or ""))} '
-        f'from <a href="{source}" rel="external">{source}</a>. Method: '
-        '<a href="https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/'
-        'california-reconciliation.md">how the crosswalk is built</a>.</p>'
-    )
-    inner = "".join(parts)
-    return (
-        '<section class="expired-panel" aria-labelledby="rollup-reconcile-h">'
-        '<h2 class="section-title" id="rollup-reconcile-h">Matched to the state report directory '
-        f'<span class="grade-count">{matched} of {reconciled}</span></h2>'
-        f"{inner}</section>"
-    )
-
-
-def _rollup_realtime_section(rollup: dict[str, Any]) -> str:
-    """Realtime reliability across the program, agency by agency.
-
-    A state program's monthly reports assess the schedule side and check
-    realtime presence at most a couple of times a month. The monitor here
-    samples on a schedule and records whether each feed answered, how far
-    behind its header timestamp was, and how much of the scheduled service
-    showed up in it. This shows that record for the whole cohort at once.
-
-    Least reliable first, because that is the outreach order. Members the
-    monitor has not observed are named as a count, never shown as a zero.
-    Nothing here changes a grade.
-    """
-    rt = rollup.get("realtime")
-    if not rt or not rt.get("members"):
-        return ""
-    rows = []
-    for m in rt["members"]:
-        lag = (
-            f"{m['median_lag_seconds']}s behind"
-            if m.get("median_lag_seconds") is not None
-            else "no header timestamp"
-        )
-        cov = (
-            f", {m['median_coverage_pct']}% of scheduled trips"
-            if m.get("median_coverage_pct") is not None
-            else ""
-        )
-        rows.append(
-            f'<li class="program-row"><a href="/agency/{esc(m["id"])}/">{esc(m["name"])}</a>'
-            f'<span class="fineprint">answered {m["uptime_pct"]}% of {m["observations"]} '
-            f"{_plural(int(m['observations']), 'check', 'checks')} &middot; "
-            f"{esc(lag)}{esc(cov)}</span></li>"
-        )
-    configured = rt["configured_feed_records"]
-    monitored = rt["monitored_feed_records"]
-    unmonitored = max(0, configured - monitored)
-    noun = _plural(configured, "feed record", "feed records")
-    if unmonitored:
-        summary = (
-            f"{monitored} of the {configured} {noun} here with a realtime endpoint "
-            "configured have been sampled by the monitor so far."
-        )
-    else:
-        summary = (
-            f"All {configured} {noun} here with a realtime endpoint configured have been "
-            "sampled by the monitor."
-        )
-    if unmonitored:
-        summary += (
-            f" The other {unmonitored} are waiting on their first sample and are not "
-            "shown as failing."
-        )
-    medians = []
-    if rt.get("median_uptime_pct") is not None:
-        medians.append(f"median uptime {rt['median_uptime_pct']}%")
-    if rt.get("median_lag_seconds") is not None:
-        medians.append(f"median lag {rt['median_lag_seconds']}s")
-    if rt.get("median_coverage_pct") is not None:
-        medians.append(f"median trip coverage {rt['median_coverage_pct']}%")
-    median_line = (
-        f'<p class="fineprint">Across the monitored feeds: {esc(", ".join(medians))}.</p>'
-        if medians
-        else ""
-    )
-    return (
-        '<section class="expired-panel" aria-labelledby="rollup-rt-h">'
-        '<h2 class="section-title" id="rollup-rt-h">Realtime health '
-        f'<span class="grade-count">{monitored} monitored</span></h2>'
-        f'<p class="page-lede">{summary} Least reliable first. Reachability, how far behind '
-        "each feed's own timestamp runs, and how much of the scheduled service appears in "
-        "it. Sampled on a schedule rather than continuously, and it changes no grade.</p>"
-        f'{median_line}<ul class="program-list">{"".join(rows)}</ul></section>'
-    )
-
-
-def _rollup_shapes_section(rollup: dict[str, Any]) -> str:
-    """A worklist of this program's members not yet covered by shapes.txt, the
-    liaison-facing half of the per-agency NTD shapes readiness check (03-A1).
-    FTA's July 2025 final rule requires shapes.txt covering every trip for
-    Reduced, Rural, and Tribal NTD reporters by Report Year 2026 (Full
-    Reporters already, RY2025); this checks the feed itself, not each
-    agency's reporter type, so it is a heads-up to check against each
-    agency's own filing, never a claim that a listed agency is currently
-    out of compliance. Absent when nothing in the cohort has a gap, or when
-    the cohort has no measured members (all non-US, or artifacts that
-    predate the check)."""
-    shapes = rollup.get("shapes_readiness")
-    if not shapes or not (shapes["not_ready"] or shapes["at_risk"]):
-        return ""
-    gaps = [m for m in rollup["members"] if m.get("shapes_status") in ("not_ready", "at_risk")]
-    gaps.sort(key=lambda m: (m["shapes_status"] != "not_ready", m["id"]))
-    rows = "".join(
-        _rollup_member_row(
-            m,
-            _NTD_LABELS.get(m["shapes_status"], m["shapes_status"]),
-            compact=_is_large_rollup(rollup),
-        )
-        for m in gaps
-    )
-    measured = shapes["total"] - shapes["not_measured"]
-    return (
-        '<section class="expired-panel" aria-labelledby="rollup-shapes-h">'
-        '<h2 class="section-title" id="rollup-shapes-h">shapes.txt coverage '
-        f'<span class="grade-count">{shapes["ready"]} of {measured}</span></h2>'
-        '<p class="page-lede">The FTA National Transit Database requires shapes.txt covering '
-        "every trip (Reduced, Rural, and Tribal reporters by Report Year 2026; Full Reporters "
-        "already). These agencies are not fully covered yet. Check each one against its own "
-        "NTD filing.</p>"
-        f'<ul class="program-list">{rows}</ul></section>'
-    )
-
-
-def _rollup_common_fixes_section(rollup: dict[str, Any]) -> str:
-    """The fixes this program's own agencies already share, from each member's
-    top_fixes (build_rollup's common_fixes, counted the same way and already
-    published in the rollup JSON, just not previously rendered anywhere). A
-    liaison reads this as "one export setting would lift several agencies at
-    once", the same framing top_fixes already uses per agency, applied across
-    the cohort. Cross-links each code's fix guide the same way agency findings
-    do. Only codes shared by more than one member appear (build_rollup already
-    filters to that), so this is never a single agency's own list restated;
-    absent when nothing in the cohort is shared."""
-    common = rollup.get("common_fixes") or []
-    if not common:
-        return ""
-    rid = rollup["rollup"]["id"]
-    top = 10
-    shown = common[:top]
-    rows = "".join(
-        f'<li class="event"><p><strong>{esc(item["fix"])}</strong>'
-        f"{_fix_guide_link(item['code'])}</p>"
-        f'<p class="meta">Shared by {item["agencies"]} agencies in this group.</p></li>'
-        for item in shown
-    )
-    more = (
-        f'<p class="fineprint">{len(common) - top} more shared fixes not shown here; see the '
-        f'full list at <a href="/data/artifacts/rollups/{esc(rid)}.json">{esc(rid)}.json</a>.</p>'
-        if len(common) > top
-        else ""
-    )
-    return (
-        '<section aria-labelledby="rollup-common-fixes-h">'
-        '<h2 class="section-title" id="rollup-common-fixes-h">Fixes shared across this group'
-        "</h2>"
-        '<p class="page-lede">The same fix shows up in more than one agency\'s top 3 here, '
-        "often the same export setting or scheduling-software step. Worth raising once with "
-        "every agency it touches.</p>"
-        f'<ul class="events">{rows}</ul>{more}</section>'
-    )
-
-
-# --- CommonMark rendering for the fix knowledge base ---------------------------
-
-_FIX_MARKDOWN = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
-_AUTHORED_FRONT_MATTER = re.compile(
-    r"\A---\r?\n(?P<header>.*?)(?:\r?\n)---(?:\r?\n|\Z)",
-    flags=re.DOTALL,
-)
-_AUTHORED_DATE_KEYS = frozenset({"date_published", "date_modified"})
-_MONTH_NAMES = (
-    "",
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
-
-
-@dataclass(frozen=True)
-class _AuthoredMarkdown:
-    """Markdown body with dates supplied and reviewed by its author."""
-
-    body: str
-    date_published: str
-    date_modified: str
-
-
-def _parse_authored_date(value: object, *, field: str, source: str) -> str:
-    if isinstance(value, dt.datetime):
-        raise ValueError(f"{source}: {field} must be an ISO date, not a timestamp")
-    if isinstance(value, dt.date):
-        return value.isoformat()
-    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-        raise ValueError(f"{source}: {field} must use YYYY-MM-DD")
-    try:
-        parsed = dt.date.fromisoformat(value)
-    except ValueError as exc:
-        raise ValueError(f"{source}: {field} is not a valid calendar date") from exc
-    if parsed.isoformat() != value:
-        raise ValueError(f"{source}: {field} must use canonical YYYY-MM-DD")
-    return value
-
-
-def _load_authored_metadata(header: str, source: str) -> dict[str, object]:
-    try:
-        node = yaml.compose(header)
-    except yaml.YAMLError as exc:
-        raise ValueError(f"{source}: authored front matter is invalid YAML") from exc
-    if not isinstance(node, MappingNode):
-        raise ValueError(f"{source}: authored front matter must be a mapping")
-
-    keys: list[str] = []
-    for key_node, _value_node in node.value:
-        if not isinstance(key_node, ScalarNode) or key_node.tag != "tag:yaml.org,2002:str":
-            raise ValueError(f"{source}: authored front matter keys must be strings")
-        key = key_node.value
-        if key in keys:
-            raise ValueError(f"{source}: duplicate authored front matter key {key!r}")
-        keys.append(key)
-
-    actual_keys = set(keys)
-    unknown = sorted(actual_keys - _AUTHORED_DATE_KEYS)
-    missing = sorted(_AUTHORED_DATE_KEYS - actual_keys)
-    if unknown:
-        raise ValueError(f"{source}: unknown authored front matter keys: {', '.join(unknown)}")
-    if missing:
-        raise ValueError(f"{source}: missing authored front matter keys: {', '.join(missing)}")
-    try:
-        metadata = yaml.safe_load(header)
-    except yaml.YAMLError as exc:
-        raise ValueError(f"{source}: authored front matter is invalid YAML") from exc
-    if not isinstance(metadata, dict):
-        raise ValueError(f"{source}: authored front matter must be a mapping")
-    return {key: metadata[key] for key in keys}
-
-
-def _parse_authored_markdown(text: str, source: str) -> _AuthoredMarkdown:
-    """Parse strict leading YAML dates without leaking metadata into article prose."""
-    match = _AUTHORED_FRONT_MATTER.match(text)
-    if match is None:
-        if text.startswith("---"):
-            raise ValueError(f"{source}: authored front matter has no exact closing delimiter")
-        raise ValueError(f"{source}: authored Markdown must start with YAML front matter")
-
-    metadata = _load_authored_metadata(match.group("header"), source)
-    date_published = _parse_authored_date(
-        metadata["date_published"],
-        field="date_published",
-        source=source,
-    )
-    date_modified = _parse_authored_date(
-        metadata["date_modified"],
-        field="date_modified",
-        source=source,
-    )
-    if date_modified < date_published:
-        raise ValueError(f"{source}: date_modified cannot be before date_published")
-    return _AuthoredMarkdown(
-        body=text[match.end() :],
-        date_published=date_published,
-        date_modified=date_modified,
-    )
-
-
-def _authored_dates_html(document: _AuthoredMarkdown) -> str:
-    def visible_date(value: str) -> str:
-        date = dt.date.fromisoformat(value)
-        return f"{date.day} {_MONTH_NAMES[date.month]} {date.year}"
-
-    return (
-        '<p class="fineprint article-dates">Published: '
-        f'<time datetime="{document.date_published}">'
-        f"{visible_date(document.date_published)}</time>. "
-        "Last reviewed: "
-        f'<time datetime="{document.date_modified}">'
-        f"{visible_date(document.date_modified)}</time>.</p>"
-    )
-
-
-def _insert_authored_dates(body_html: str, document: _AuthoredMarkdown) -> str:
-    dates = _authored_dates_html(document)
-    if "</h1>" not in body_html:
-        return dates + body_html
-    return body_html.replace("</h1>", f"</h1>{dates}", 1)
-
-
-def _plain_html_text(fragment: str) -> str:
-    text = html_lib.unescape(re.sub(r"<[^>]+>", "", fragment))
-    return re.sub(r"\s+", " ", text).strip()
-
-
-def _md_to_html(md: str) -> tuple[str, str]:
-    """Render trusted authored Markdown and return the body plus its first H1.
-
-    CommonMark preserves wrapped paragraphs and list continuation lines. Raw
-    HTML stays disabled so a guide cannot inject arbitrary page markup.
-    """
-    md = re.sub(r"\]\(([a-z0-9_]+)\.md\)", r"](/fix/\1/)", md)
-    tokens = _FIX_MARKDOWN.parse(md)
-    title = ""
-    for index, token in enumerate(tokens[:-1]):
-        next_token = tokens[index + 1]
-        if token.type == "heading_open" and token.tag == "h1" and next_token.type == "inline":
-            title = next_token.content.strip()
-            break
-    body = _FIX_MARKDOWN.render(md).strip()
-    body = body.replace("<h2>", '<h2 class="section-title">')
-    body = body.replace("<h3>", '<h3 class="section-subtitle">')
-    body = body.replace("<table>", '<table class="leaderboard">')
-    return body, title
-
-
-def _fix_description(body_html: str, code: str) -> str:
-    """Use the first explanatory paragraph, never the finding-code line."""
-    for paragraph in re.findall(r"<p>(.*?)</p>", body_html, flags=re.DOTALL):
-        text = _plain_html_text(paragraph)
-        if not text or text.lower().startswith("code:"):
-            continue
-        if len(text) > 155:
-            text = text[:152].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
-        return text
-    return f"What the GTFS data-quality finding {code} means and how to fix it."
-
-
-def _fix_article_about(code: str) -> dict[str, str]:
-    """Describe a fix article without overstating the finding's provenance."""
-    link = rule_link_for(code)
-    if link is not None and link.is_validator:
-        notice = link.canonical or code
-        name = f"GTFS validator notice {notice}"
-    else:
-        name = f"GTFS data-quality finding {code}"
-    return {"@type": "Thing", "name": name}
-
-
-def _fix_category(code: str) -> str:
-    if any(term in code for term in ("calendar", "service", "feed_expiration", "feed_info")):
-        return "Service dates and freshness"
-    if any(term in code for term in ("wheelchair", "pathway", "accessible")):
-        return "Accessibility"
-    if any(term in code for term in ("shape", "stop", "route", "trip", "travel")):
-        return "Routes, stops, and shapes"
-    if any(term in code for term in ("fare", "currency")):
-        return "Fares"
-    return "Feed structure and publishing"
-
-
-def _tech_article_jsonld(
-    *,
-    headline: str,
-    description: str,
-    canonical: str,
-    about: dict[str, str] | None = None,
-) -> dict[str, Any]:
-    """Build the stable identity shared by crawlable practitioner articles.
-
-    Publication dates are intentionally outside this helper so their
-    provenance and lifecycle stay with the authored-content renderer.
-    """
-    article: dict[str, Any] = {
-        "@context": "https://schema.org",
-        "@type": "TechArticle",
-        "headline": headline,
-        "description": description,
-        "url": canonical,
-        "image": {
-            "@type": "ImageObject",
-            "url": _SOCIAL_IMAGE_URL,
-            "width": _SOCIAL_IMAGE_WIDTH,
-            "height": _SOCIAL_IMAGE_HEIGHT,
-        },
-        "author": {"@type": "Organization", "name": ORG_NAME, "url": BASE_URL},
-        "publisher": {"@type": "Organization", "name": ORG_NAME, "url": BASE_URL},
-        "mainEntityOfPage": canonical,
-    }
-    if about is not None:
-        article["about"] = about
-    return article
-
-
-def _render_fix_index(guides: list[dict[str, str]]) -> str:
-    """Topic hub for the curated GTFS errors and fixes knowledge base."""
-    grouped: dict[str, list[dict[str, str]]] = {}
-    for guide in guides:
-        grouped.setdefault(guide["category"], []).append(guide)
-    order = [
-        "Service dates and freshness",
-        "Accessibility",
-        "Routes, stops, and shapes",
-        "Fares",
-        "Feed structure and publishing",
-    ]
-    sections: list[str] = []
-    for category in order:
-        entries = grouped.get(category, [])
-        if not entries:
-            continue
-        items = "".join(
-            '<li class="finding">'
-            f'<p class="what"><a href="/fix/{esc(entry["code"])}/">'
-            f"{esc(entry['title'])}</a></p>"
-            f'<p class="why">{esc(entry["description"])}</p>'
-            f'<p class="code">Finding code: {esc(entry["code"])}</p></li>'
-            for entry in entries
-        )
-        section_id = f"fix-{len(sections)}"
-        sections.append(
-            f'<section aria-labelledby="{section_id}"><h2 class="section-title" '
-            f'id="{section_id}">{esc(category)}</h2><ul class="findings">{items}</ul></section>'
-        )
-    canonical = f"{BASE_URL}/fix/"
-    body = f"""    {_breadcrumb([("Home", "/"), ("GTFS errors and fixes", None)])}
-    <a class="backlink" href="/problems/">&larr; Common problems</a>
-    <h1 class="page-title">GTFS errors and fixes.</h1>
-    <p class="page-lede">Plain-language guides to GTFS findings and data gaps that
-    affect riders most. Start with the code on your scorecard, then follow the steps and
-    republish the feed.</p>
-    {"".join(sections)}"""
-    jsonld = {
-        "@context": "https://schema.org",
-        "@type": "CollectionPage",
-        "name": "GTFS errors and fixes",
-        "description": "Plain-language guides for common GTFS findings.",
-        "url": canonical,
-        "hasPart": [
-            {"@type": "TechArticle", "name": guide["title"], "url": f"{canonical}{guide['code']}/"}
-            for guide in guides
-        ],
-    }
-    return _page(
-        title="GTFS errors and fixes — GTFS Scorecard",
-        description="Plain-language guides for common GTFS findings, with rider impact, repair steps, and what to check after republishing.",
-        canonical=canonical,
-        body=body,
-        jsonld=jsonld,
-    )
-
-
-def _render_fix(code: str, document: _AuthoredMarkdown) -> str:
-    canonical = f"{BASE_URL}/fix/{code}/"
-    body_html, title_text = _md_to_html(document.body)
-    title_text = title_text or f"Fix: {code}"
-    desc = _fix_description(body_html, code)
-    body_html = _insert_authored_dates(body_html, document)
-    crumb = _breadcrumb([("Home", "/"), ("GTFS errors and fixes", "/fix/"), (f"Fix: {code}", None)])
-    after_republish = (
-        '<section aria-labelledby="afterfix-h"><h2 class="section-title" id="afterfix-h">'
-        "After you republish</h2>"
-        "<p>Once the changed feed is live at your published URL, the next scorecard run "
-        "checks it again. When the same complete producer contract no longer reports this "
-        "finding, it can be recorded as a dated finding clearance. That confirms the later "
-        "feed state, not who changed the feed or why.</p></section>"
-    )
-    fix_context = (
-        f'<aside class="fix-context" id="finding-handoff" data-fix-context="{esc(code)}" hidden>'
-        '<p class="handoff-kicker">Selected finding</p>'
-        f"<h2>Keep {esc(code)} attached to the agency record</h2>"
-        "<p>Agency record: <code data-context-agency></code>. Use this guide, publish the "
-        "changed feed, then return to the selected scorecard for the comparable recheck.</p>"
-        '<nav class="handoff-links" aria-label="Selected agency links">'
-        '<a data-context-target="scorecard" href="/agencies/">Scorecard</a>'
-        '<a data-context-target="brief" href="/agencies/">Call brief</a>'
-        '<a data-context-target="board" href="/agencies/">Board view</a>'
-        '<a data-context-target="history" href="/agencies/">Feed history</a>'
-        "</nav></aside>"
-    )
-    body = f"""    {crumb}
-    <a class="backlink" href="/fix/">&larr; All GTFS fixes</a>
-    {fix_context}
-    <article class="feed-details">{body_html}{_fix_rule_reference(code)}{after_republish}</article>
-    {_FINDING_CONTEXT_SCRIPT}"""
-    jsonld = _tech_article_jsonld(
-        headline=title_text,
-        description=desc,
-        canonical=canonical,
-        about=_fix_article_about(code),
-    )
-    jsonld["datePublished"] = document.date_published
-    jsonld["dateModified"] = document.date_modified
-    return _page(
-        title=f"{title_text} — GTFS Scorecard",
-        description=desc,
-        canonical=canonical,
-        body=body,
-        jsonld=jsonld,
-    )
-
-
-def _render_crosswalk_page(document: _AuthoredMarkdown) -> str:
-    """The standards crosswalk (docs/crosswalk.md) as a crawlable page.
-
-    Previously linked only as a raw GitHub blob from agency pages; rendering it
-    on-site puts it in the sitemap and gives it the same JSON-LD/meta treatment
-    as every other page, for the same reason /fix/<code>/ pages exist rather
-    than pointing at the Markdown source."""
-    canonical = f"{BASE_URL}/crosswalk/"
-    body_html, title_text = _md_to_html(document.body)
-    title_text = title_text or "How the grade maps to the standards"
-    para = next((re.sub("<[^>]+>", "", p) for p in re.findall(r"<p>(.*?)</p>", body_html)), "")
-    desc = (
-        para[:155]
-        or "How the scorecard's categories map to NTD, California's "
-        "guidelines, the GTFS Grading Scheme, and Google Transit."
-    ).strip()
-    body_html = _insert_authored_dates(body_html, document)
-    crumb = _breadcrumb([("Home", "/"), ("How to read this", "/how-to-read/"), ("Crosswalk", None)])
-    body = f"""    {crumb}
-    <article class="feed-details">{body_html}</article>"""
-    jsonld = _tech_article_jsonld(
-        headline=title_text,
-        description=desc,
-        canonical=canonical,
-    )
-    jsonld["datePublished"] = document.date_published
-    jsonld["dateModified"] = document.date_modified
-    return _page(
-        title=f"{title_text} — GTFS Scorecard",
-        description=desc,
-        canonical=canonical,
-        body=body,
-        jsonld=jsonld,
-    )
-
-
-#: Meta description for /gtfs-validator/ (50-155 characters by site-seo.json).
-VALIDATOR_PAGE_DESCRIPTION = (
-    "How the MobilityData GTFS validator checks a feed, what its notices mean in plain "
-    "English, and what the scorecard grade adds."
-)
-
-
-def _render_validator_page(document: _AuthoredMarkdown) -> str:
-    """The GTFS validator explainer (docs/gtfs-validator.md) as a crawlable page.
-
-    Answers the "gtfs validator" / "gtfs feed validator" search intent with what
-    the scorecard does with the canonical MobilityData validator. Every claim in
-    the Markdown is backed by docs/rubric.md, the About page, the pre-publish
-    check, or the one-off score request page (tests/test_validator_page.py pins
-    that). The sitemap ``<lastmod>`` is the document's authored ``date_modified``,
-    the same rule the crosswalk follows, never the render clock."""
-    canonical = f"{BASE_URL}/gtfs-validator/"
-    body_html, title_text = _md_to_html(document.body)
-    title_text = title_text or "GTFS validator: check a feed and read the results"
-    desc = VALIDATOR_PAGE_DESCRIPTION
-    # ADR 0081: this is the one page meant to answer "gtfs validator", so its
-    # title is the document's H1 and drops the site name when both will not fit.
-    branded = f"{title_text} — GTFS Scorecard"
-    page_title = branded if len(branded) <= _TITLE_MAX else title_text
-    body_html = _insert_authored_dates(body_html, document)
-    crumb = _breadcrumb([("Home", "/"), ("Tools", "/tools/"), ("GTFS validator", None)])
-    body = f"""    {crumb}
-    <article class="feed-details">{body_html}</article>"""
-    jsonld = _tech_article_jsonld(
-        headline=title_text,
-        description=desc,
-        canonical=canonical,
-    )
-    jsonld["datePublished"] = document.date_published
-    jsonld["dateModified"] = document.date_modified
-    return _page(
-        title=page_title,
-        description=desc,
-        canonical=canonical,
-        body=body,
-        jsonld=jsonld,
-    )
-
-
-def _write_validator_page(root: Path, write: Callable[..., None]) -> None:
-    """Write /gtfs-validator/ and list it in the sitemap with the document's
-    authored ``date_modified`` as ``<lastmod>``. A checkout without the document
-    renders without the page, as the crosswalk does."""
-    validator_file = root / "docs" / "gtfs-validator.md"
-    if not validator_file.exists():
-        return
-    document = _parse_authored_markdown(validator_file.read_text(), str(validator_file))
-    write(
-        "gtfs-validator/index.html",
-        _render_validator_page(document),
-        f"{BASE_URL}/gtfs-validator/",
-        lastmod=document.date_modified,
-    )
-
-
-def _render_claim_page() -> str:
-    """Explain the evidence-backed correction and agency-claim process.
-
-    Claims are deliberately reviewed by a person. Opening an issue proves
-    neither employment nor control of a feed, so this page names the accepted
-    proof paths and the public status language before collecting a request.
-    """
-    canonical = f"{BASE_URL}/claim/"
-    issue_url = (
-        "https://github.com/ChelseaKR/gtfs-scorecard/issues/new"
-        "?template=claim-agency.yml&labels=agency-claim"
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("Correct or claim a listing", None)])}
-    <a class="backlink" href="/agencies/">&larr; All agencies</a>
-    <h1 class="page-title">Correct or claim an agency listing</h1>
-    <p class="page-lede">Tell us when a name, feed URL, service status, or other
-    listing detail is wrong. Agency staff can also ask to become the verified
-    contact for a listing. A request is not treated as proof by itself.</p>
-
-    {_route_rule()}
-    <section aria-labelledby="correction-h"><h2 class="section-title" id="correction-h">Corrections do not require a claim</h2>
-    <p>Anyone can report a factual error. Link to the agency's official website,
-    public feed page, procurement record, or another source that lets a reviewer
-    confirm the change. We correct supported facts without requiring the agency
-    to create or maintain an account.</p></section>
-
-    <section aria-labelledby="proof-h"><h2 class="section-title" id="proof-h">How an agency claim is verified</h2>
-    <p>Use one of these proof paths. Do not put private email addresses, access
-    tokens, or credentials in a public issue.</p>
-    <ul>
-      <li><strong>Official webpage:</strong> publish a short confirmation or the
-      scorecard URL on an agency-controlled website.</li>
-      <li><strong>Feed-host proof:</strong> place the one-time text supplied by a
-      reviewer at the public feed host or in an adjacent public file.</li>
-      <li><strong>Official-domain email:</strong> send confirmation privately from
-      an agency-controlled domain after opening the issue.</li>
-    </ul>
-    <p>Until a reviewer checks one of those paths, the request remains
-    <strong>unverified</strong>. Verification confirms the contact's relationship
-    to the listing; it does not endorse the score or change the rubric.</p></section>
-
-    <section aria-labelledby="review-h"><h2 class="section-title" id="review-h">What happens next</h2>
-    <ol>
-      <li>Open a request and describe the exact correction or claim.</li>
-      <li>A maintainer checks the public evidence and may ask for one missing detail.</li>
-      <li>The underlying registry is changed in a reviewed pull request, leaving a public audit trail.</li>
-      <li>The next scoring run republishes the listing. Removal requests are handled under the same policy.</li>
-    </ol>
-    <p><a class="download-btn" id="claim-issue-link" href="{issue_url}">Open a correction or claim request</a></p>
-    <p class="fineprint">Public issues are appropriate for public facts only. For
-    private proof, open the issue without the private detail and use the maintainer
-    contact it provides.</p></section>
-
-    <script>
-    (function () {{
-      var agency = new URLSearchParams(window.location.search).get("agency");
-      if (!agency || !/^[a-z0-9][a-z0-9-]{{0,119}}$/.test(agency)) return;
-      var link = document.getElementById("claim-issue-link");
-      link.href += "&title=" + encodeURIComponent("Correct or claim: " + agency);
-      var note = document.createElement("p");
-      note.className = "fineprint";
-      note.textContent = "Listing selected: " + agency;
-      link.parentNode.insertBefore(note, link);
-    }})();
-    </script>"""
-    return _page(
-        title="Correct or claim a transit agency listing | GTFS Scorecard",
-        description=(
-            "Report a GTFS listing correction or verify an agency contact using "
-            "public evidence, feed-host proof, or official-domain email."
-        ),
-        canonical=canonical,
-        body=body,
-        jsonld={
-            "@context": "https://schema.org",
-            "@type": "WebPage",
-            "name": "Correct or claim a transit agency listing",
-            "url": canonical,
-            "isPartOf": {"@type": "WebSite", "name": "GTFS Scorecard", "url": BASE_URL},
-        },
-    )
-
-
-def _render_not_found_page() -> str:
-    """The page the host serves for any address that does not exist.
-
-    GitHub Pages looks for ``404.html`` at the site root and serves it, with a
-    404 status, at whatever address was asked for. Without one it serves its
-    own stock page, which has none of this site's navigation and no page
-    language. This one is the shared shell and three ways to start again.
-
-    Two constraints follow from where it is served. Every address in it must
-    be absolute, because a relative one would be resolved against the missing
-    path; ``_page`` already writes its stylesheet, scripts and links that way.
-    And it is not a search result: ``noindex``, and ``render_site`` writes it
-    without a sitemap entry. Its canonical names the file itself.
-    """
-    lede = (
-        "Nothing is published at this address. The link may be out of date, "
-        "or the page may have moved."
-    )
-    body = f"""    <h1 class="page-title">Page not found.</h1>
-    <p class="page-lede">{esc(lede)}</p>
-    <p class="report-actions">
-      <a class="report-action report-action-primary" href="/agencies/">Find an agency</a>
-      <a class="report-action" href="/app/">Search scorecards</a>
-      <a class="report-action" href="/">Go to the home page</a>
-    </p>"""
-    return _page(
-        title="Page not found — GTFS Scorecard",
-        description=lede,
-        canonical=f"{BASE_URL}/404.html",
-        body=body,
-        robots="noindex,follow",
-    )
-
-
-def _render_spanish_rider_page() -> str:
-    """Spanish-first agency lookup, the first localized rider-facing surface."""
-    text = load_catalog("es")
-    canonical = f"{BASE_URL}/es/"
-    body = f"""    <nav class="breadcrumb" aria-label="Migas de pan"><ol>
-      <li><a href="/">GTFS Scorecard</a></li>
-      <li><span aria-current="page">Espa&ntilde;ol</span></li>
-    </ol></nav>
-    <p><a href="/" hreflang="en" lang="en">Read this site in English</a></p>
-    <h1 class="page-title">{esc(text["spanish_page_title"])}</h1>
-    <p class="page-lede">{esc(text["spanish_page_lede"])}</p>
-
-    {_route_rule()}
-    <section class="feed-details" aria-labelledby="buscar-agencia">
-      <h2 class="section-title" id="buscar-agencia">Busca tu agencia</h2>
-      <form id="agency-search-es" class="check-form"
-            data-ready="{esc(text["agency_search_ready"])}"
-            data-error="{esc(text["agency_search_error"])}"
-            data-missing="{esc(text["agency_search_missing"])}">
-        <label for="agency-es">{esc(text["agency_search_label"])}</label>
-        <input id="agency-es" name="agency" list="agency-options-es" autocomplete="off"
-               placeholder="{esc(text["agency_search_placeholder"])}" required>
-        <datalist id="agency-options-es"></datalist>
-        <p><button type="submit" disabled>{esc(text["agency_search_button"])}</button></p>
-        <p id="agency-status-es" class="form-status" role="status" aria-live="polite">
-          {esc(text["agency_search_loading"])}
-        </p>
-      </form>
-      <noscript><p><a href="/agencies/" hreflang="en">Abre el directorio completo (en ingl&eacute;s)</a>.</p></noscript>
-    </section>
-
-    <section aria-labelledby="que-significa">
-      <h2 class="section-title" id="que-significa">Qu&eacute; significa la ficha</h2>
-      <p>{esc(text["spanish_page_scope"])}</p>
-      <ul>
-        <li><strong>Vigencia:</strong> si el calendario publicado cubre los pr&oacute;ximos d&iacute;as.</li>
-        <li><strong>Experiencia del pasajero:</strong> si el feed incluye nombres, destinos y datos de accesibilidad.</li>
-        <li><strong>Correcciones:</strong> acciones concretas que la agencia o su proveedor puede revisar.</li>
-      </ul>
-      <p>Las fichas detalladas est&aacute;n disponibles actualmente en ingl&eacute;s. Los grados,
-      las fechas y los valores num&eacute;ricos no cambian con el idioma.</p>
-    </section>"""
-    return _page(
-        title=f"{text['spanish_page_title']} | GTFS Scorecard",
-        description=str(text["spanish_page_lede"]),
-        canonical=canonical,
-        body=body,
-        lang="es",
-        head_extra=(
-            '<link rel="alternate" hreflang="en" href="https://gtfsscorecard.org/">\n'
-            '  <link rel="alternate" hreflang="es" href="https://gtfsscorecard.org/es/">\n'
-            '  <script src="/src/es.js" defer></script>'
-        ),
-    )
-
-
-def _sitemap(urls: list[str], lastmods: dict[str, str] | None = None) -> str:
-    """Render a deduplicated sitemap with truthful per-URL modification dates."""
-    modified = lastmods or {}
-    items = "".join(
-        f"<url><loc>{esc(url)}</loc>"
-        f"{f'<lastmod>{esc(modified[url])}</lastmod>' if modified.get(url) else ''}</url>"
-        for url in dict.fromkeys(urls)
-    )
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f"{items}</urlset>\n"
-    )
-
-
-def _render_accessibility() -> str:
-    """The on-site accessibility statement: what we aim for, how we check, known
-    limitations, and a way to report a barrier (the Section 508 / EN 301 549
-    feedback mechanism). Detailed evidence lives in docs/accessibility.md (the
-    WCAG 2.2 AAA conformance report) and docs/vpat.md (the WCAG 2.2 A/AA ACR,
-    on the VPAT 2.5 Rev WCAG edition)."""
-    canonical = f"{BASE_URL}/accessibility/"
-    repo = "https://github.com/ChelseaKR/gtfs-scorecard"
-    body = f"""    {_breadcrumb([("Home", "/"), ("Accessibility", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Accessibility</h1>
-    <p class="page-lede">This site is meant to be usable by everyone, including
-    people who use a keyboard, a screen reader, a magnifier, or high-contrast
-    colors. Here is where we stand and how to tell us when something gets in
-    your way.</p>
-
-    {_route_rule()}
-    <section><h2 class="section-title">What we aim for</h2>
-    <p>We build and test to <abbr title="Web Content Accessibility Guidelines">WCAG</abbr>
-    2.2 Level AAA, which goes beyond the Level AA bar that
-    <abbr title="Section 508 of the Rehabilitation Act">Section&nbsp;508</abbr> and
-    <abbr title="the European accessibility standard">EN&nbsp;301&nbsp;549</abbr> require.
-    That covers the landing page, the interactive app, every agency and section page,
-    and the printable brief.</p></section>
-
-    <section><h2 class="section-title">How we check</h2>
-    <p>Every color pair is verified to clear AAA contrast in all four themes by an
-    automated gate. Axe checks a representative set of page families in the accessibility
-    workflow, Lighthouse checks the landing page in the publishing workflow, and browser
-    tests exercise keyboard and form journeys. We also review with a keyboard. A recorded
-    screen-reader walkthrough is still pending, so automated results are not presented as
-    an assistive-technology attestation. You can read the full results in the
-    <a href="{repo}/blob/main/docs/accessibility.md">conformance report</a> and the
-    <a href="{repo}/blob/main/docs/vpat.md">WCAG-edition <abbr title="Voluntary Product Accessibility Template">VPAT</abbr> report</a>.</p></section>
-
-    <section><h2 class="section-title">Known limitations</h2>
-    <p>We keep an honest list. The agency map is a convenience layer built on a
-    third-party component; everything it shows is also on the fully accessible
-    <a href="/agencies/">agency list</a>, so no one is stranded. A few linked external
-    documents (federal rules, validator docs) are outside our control; we summarize
-    them in plain language on our own pages.</p></section>
-
-    <section><h2 class="section-title">Report a barrier</h2>
-    <p>If any part of this site is hard or impossible to use, please tell us. You do
-    not need to know the technical standard, just describe what got in your way.</p>
-    <p><a class="download-btn" href="{repo}/issues/new?labels=accessibility&amp;template=accessibility.md">Report an accessibility barrier</a></p>
-    <p>If you would rather not file a public issue, you can reach the maintainer
-    through the contact link on <a href="https://chelseakr.com">chelseakr.com</a>.
-    We aim to acknowledge accessibility reports within a few business days.</p></section>
-
-    <p class="page-lede" style="margin-top:2rem">Last reviewed: 13 July 2026.</p>"""
-    return _page(
-        title="Accessibility | GTFS Scorecard",
-        description="How the GTFS Scorecard is built and tested against WCAG 2.2, its known limitations, and how to report an accessibility barrier.",
-        canonical=canonical,
-        body=body,
-    )
-
-
-def _correction_rows(withdrawn: list[Any]) -> str:
-    """One row per withdrawn grade: who, what was published, when, why, what now."""
-    rows = []
-    for entry in withdrawn:
-        period = (
-            f"{entry.published_from} to {entry.published_until}"
-            if entry.published_until
-            else f"from {entry.published_from}"
-        )
-        score = f" ({entry.score} out of 100)" if entry.score is not None else ""
-        rows.append(
-            "<tr>"
-            # Two records can carry the same agency name (a catalog duplicate
-            # published beside the listing), so the row shows the record id too.
-            f'<th scope="row">{esc(entry.agency_name)}'
-            f'<span class="std-score">{esc(entry.agency_id)}</span></th>'
-            f"<td>{esc(entry.grade)}{esc(score)}</td>"
-            f"<td>{esc(period)}</td>"
-            f"<td>{esc(entry.cause_text)}</td>"
-            f"<td>{esc(entry.outcome_text)}</td>"
-            "</tr>"
-        )
-    return "".join(rows)
-
-
-def _render_corrections(withdrawn: list[Any]) -> str:
-    """The public record of grades this project published and has taken back.
-
-    An agency graded in public is owed the correction in public. This page names
-    each withdrawn grade, what was published, over what period, why it was
-    wrong, and what stands in its place, so a reader who saw the old letter can
-    find out what happened to it rather than meeting a missing page.
-    """
-    canonical = f"{BASE_URL}/corrections/"
-    if not withdrawn:
-        table = (
-            "<p>No published grade has been withdrawn. If one is, it will be listed "
-            "here with what it said and why it was wrong.</p>"
-        )
-    else:
-        table = (
-            '<div class="table-wrap"><table>'
-            "<caption>Withdrawn grades, by agency</caption>"
-            '<thead><tr><th scope="col">Agency</th><th scope="col">Grade published</th>'
-            '<th scope="col">Period</th><th scope="col">Why it was wrong</th>'
-            '<th scope="col">What stands in its place</th></tr></thead>'
-            f"<tbody>{_correction_rows(withdrawn)}</tbody></table></div>"
-        )
-    details = "".join(
-        f'<dt>{esc(entry.agency_name)} <span class="std-score">{esc(entry.agency_id)}</span></dt>'
-        f"<dd>{esc(entry.evidence)}</dd>"
-        for entry in withdrawn
-    )
-    evidence_block = (
-        f'<section><h2 class="section-title">What each one rests on</h2>'
-        f'<dl class="standards-list">{details}</dl></section>'
-        if details
-        else ""
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("Corrections", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Corrections</h1>
-    <p class="page-lede">Grades this scorecard published and has taken back. Each one
-    is listed with what it said, how long it was up, why it was wrong, and what
-    replaces it.</p>
-
-    {_route_rule()}
-    <section><h2 class="section-title">What went wrong</h2>
-    <p>A grade is built from four categories. Two of them read the feed's own tables.
-    When an archive could not be read, those two reported 0.0 rather than reporting
-    that they had read nothing, and the letter beside them was computed from those
-    zeros. The result was a public F for agencies whose feeds had never actually been
-    opened. Some of those feeds are healthy and describe real service.</p>
-    <p>The scorer was fixed on 1 September 2026 and no longer produces a grade from an
-    archive it cannot read. That stopped the next one. It did not take back the ones
-    already published, which is what this page is for.</p>
-    <p>A second kind of mistake is listed here too. When an agency's own feed could not
-    be downloaded, the scorer could grade an old copy kept by the Mobility Database
-    catalog instead, even after the catalog had marked that copy deprecated. The grade
-    then described an export the agency had already replaced. That fallback was
-    stopped on 2 October 2026.</p></section>
-
-    {_route_rule()}
-    <section><h2 class="section-title">The withdrawn grades</h2>
-    {table}
-    <p>Dated score records from those days stay available as the historical record of
-    what this project published, including when it was wrong. They are not presented
-    as any agency's current condition.</p></section>
-
-    {_route_rule()}
-    {evidence_block}
-
-    {_route_rule()}
-    <section><h2 class="section-title">If your agency is on this list</h2>
-    <p>Nothing is required of you. Where a feed wraps its files in a folder, that is a
-    packaging detail the scorecard should have handled, not a fault in your data.
-    Where the scorecard graded a catalog copy in place of your own feed, the copy was
-    its choice, not yours. If
-    anything here is wrong, or you would rather not be listed at all, the
-    <a href="https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/listing-policy.md">listing
-    and removal policy</a> says how to correct or remove an entry, and we act on those
-    without argument.</p></section>"""
-    return _page(
-        title="Corrections | GTFS Scorecard",
-        description=(
-            "Grades this scorecard published and has withdrawn: what each one said, "
-            "how long it was up, why it was wrong, and what replaces it."
-        ),
-        canonical=canonical,
-        body=body,
-    )
-
-
-def _status_commitment_section(doc: dict[str, Any]) -> str:
-    """The monitoring commitment half of /status/ (EXP-10): what
-    `api/v1/status.json` says, in prose, so a consumer does not have to parse
-    JSON to decide whether to depend on this feed: the cadence tiers, current
-    direct-URL liveness, and the degradation policy. Extends
-    FIX-11's internal run-summary outward as a stated, checkable commitment.
-    Returns a fragment (no page chrome); composed into the combined /status/
-    page by `_render_status` alongside `_status_evidence_section`."""
-    record = doc["refresh_success_record"]
-    policy = doc["degradation_policy"]
-    hours = record["hours_since_last_check"]
-    unreachable_after = int(policy["unreachable_after_consecutive_checks"])
-    clean_pct = record.get("currently_clean_pct", record.get("success_rate_pct"))
-    # Records that carry no failure count are in feeds_tracked but in none of
-    # the three buckets, so the share below is over the records that do say.
-    not_measured = int(record.get("not_measured") or 0)
-    measured = int(record["feeds_tracked"]) - not_measured
-    if clean_pct is None:
-        clean_line = (
-            "<p>No feed record carries a direct-check result yet, so there is no "
-            "current clean share to report.</p>"
-        )
-    else:
-        of_what = (
-            f"{measured} feed records with a direct-check result"
-            if not_measured
-            else "tracked feed records"
-        )
-        clean_line = (
-            f"<p>Currently checking clean: <strong>{esc(str(clean_pct))}%</strong> "
-            f"of {esc(of_what)}.</p>"
-        )
-    unmeasured_line = (
-        f"\n        <p>Not measured: <strong>{not_measured}</strong> feed record"
-        f"{'' if not_measured == 1 else 's'} carry no direct-check result yet, so "
-        "they are left out of the share above rather than counted as clean.</p>"
-        if not_measured
-        else ""
-    )
-
-    as_of = str(record["as_of"])
-    try:
-        as_of_label = utc_stamp(dt.datetime.fromisoformat(as_of))
-    except ValueError:
-        as_of_label = as_of
-    as_of_html = f'<time datetime="{esc(as_of)}">{esc(as_of_label)}</time>'
-
-    tier_rows = "".join(
-        f"<tr><td>{esc(t['tier'].replace('_', ' ').title())}</td>"
-        f"<td>{esc(t['cadence'])}</td>"
-        f"<td>{esc(t['applies_to'])}</td></tr>"
-        for t in doc["commitment"]["tiers"]
-    )
-
-    if record["feeds_tracked"]:
-        if all(hours.get(key) is not None for key in ("min", "median", "max")):
-            check_age = f"""<p>The latest direct checks range from
-        <strong>{esc(str(hours["min"]))}</strong> to
-        <strong>{esc(str(hours["max"]))}</strong> hours old. The median is
-        <strong>{esc(str(hours["median"]))}</strong> hours.</p>"""
-        else:
-            check_age = "<p>No valid direct-check timestamps are available yet.</p>"
-        record_section = f"""<p>As of {as_of_html}, direct liveness state covers
-        <strong>{record["feeds_tracked"]}</strong> current feed records.</p>
-        <dl>
-          <dt>Checking clean</dt><dd><strong>{record["healthy"]}</strong> (latest direct check succeeded)</dd>
-          <dt>Recent check failure</dt><dd><strong>{record["degraded"]}</strong> (1&ndash;{unreachable_after - 1} consecutive direct checks failed)</dd>
-          <dt>Flagged unreachable</dt><dd><strong>{record["unreachable"]}</strong> ({unreachable_after} or more consecutive direct checks failed)</dd>
-        </dl>
-        {clean_line}{unmeasured_line}
-        {check_age}
-        <p class="fineprint">Direct liveness calls each configured feed URL without a mirror.
-        The daily full scoring run can use the Mobility Database mirror, so the liveness counts
-        here and the run totals below answer different questions.</p>"""
-    else:
-        record_section = (
-            "<p>No direct liveness state has been recorded yet on this deployment "
-            "(the daily liveness check has not run). This section fills in once it has.</p>"
-        )
-
-    policy_items = "".join(f"<li>{esc(s)}</li>" for s in policy["statements"])
-
-    return f"""    <h2 class="section-title" id="commitment-h">Monitoring status and schedule</h2>
-    <p>The schedule is the service commitment. The liveness record shows what the pipeline
-    observed at each configured feed URL. Machine-readable at
-    <a href="/api/v1/status.json">/api/v1/status.json</a>.</p>
-
-    <section class="feed-details" aria-labelledby="record-h"><h3 class="section-title" id="record-h">Current feed URL liveness</h3>
-    {record_section}</section>
-
-    <section aria-labelledby="cadence-h"><h3 class="section-title" id="cadence-h">Scheduled checks</h3>
-    <p>Each feed belongs to one of two direct-liveness tiers, and both are checked once a day.
-    A separate full validation is scheduled once daily for every registered feed. The
-    latest-run section below records what that daily work completed.</p>
-    <div class="table-wrap"><table><thead><tr><th scope="col">Check</th><th scope="col">Cadence</th>
-    <th scope="col">Applies to</th></tr></thead><tbody>{tier_rows}</tbody></table></div></section>
-
-    <section aria-labelledby="degradation-h"><h3 class="section-title" id="degradation-h">When a check fails</h3>
-    <p>The scorecard keeps the last successful evidence available and makes the degraded state visible:</p>
-    <ul>{policy_items}</ul></section>
-
-    <p class="fineprint">This section is generated from the liveness state the daily check
-    keeps. It reports only observations the pipeline recorded.</p>"""
-
-
-def _methodology_versions_section() -> str:
-    """A visible validator + rubric version stamp and a dated methodology changelog
-    on the public methodology page (RESEARCH-ROADMAP R9). The version stamp already
-    rides on each agency page; surfacing it here, with the effective-dated changelog,
-    means a reader can see what produced a grade and when the rules last moved without
-    reading the artifact JSON. Sourced from score.methodology_changelog so the page and
-    scoring.json never drift."""
-    from . import RUBRIC_VERSION
-    from .score import methodology_changelog
-    from .validate import VALIDATOR_VERSION
-
-    repo = "https://github.com/ChelseaKR/gtfs-scorecard"
-    rows = "".join(
-        f"<dt>Rubric v{esc(entry['rubric_version'])} "
-        f'<span class="ntd-status ntd-unknown">Effective {esc(entry["effective_date"])}</span></dt>'
-        f"<dd>{esc(entry['summary'])}</dd>"
-        for entry in methodology_changelog()
-    )
-    return f"""    {_route_rule()}
-    <section aria-labelledby="methodology-h"><h2 class="section-title" id="methodology-h">Methodology and versions</h2>
-    <p>New checks use scorecard rubric <strong>v{esc(RUBRIC_VERSION)}</strong> on top of the
-    MobilityData <abbr title="GTFS Schedule Validator">gtfs-validator</abbr> <strong>{esc(VALIDATOR_VERSION)}</strong>,
-    using portable GTFS fields and published weights. California guidance informed the first profile and
-    remains a local authority for California, not a worldwide compliance standard. The same validator and
-    methodology version used for each stored grade is stamped on its scorecard, so older and current
-    results remain traceable without implying they are directly comparable. The full method,
-    with citations, is in the <a href="{repo}/blob/main/docs/rubric.md">scoring rubric</a>.</p>
-    <p>When the rubric changes we log it here with the date it took effect, so a score change is never a
-    silent rule change:</p>
-    <dl class="standards-list">{rows}</dl></section>"""
-
-
-def _sensitivity_note() -> str:
-    """The latest weight-sensitivity study's headline (FIX-07), or a placeholder
-    before the first study has been published. Reads the artifact the
-    ``scorecard sensitivity`` command publishes under data/artifacts, the same
-    base the other national artifacts are served from; a missing or malformed
-    file degrades to the placeholder so the guide renders fine on a fresh
-    checkout."""
-    from . import RUBRIC_VERSION
-
-    path = _repo_root() / "data" / "artifacts" / "sensitivity.json"
-    try:
-        study = json.loads(path.read_text())
-    except (FileNotFoundError, ValueError, OSError):
-        study = None
-    link = '<a href="/data/artifacts/sensitivity.json">sensitivity.json</a>'
-    comparison = study.get("comparison") if isinstance(study, dict) else None
-    valid_current_study = bool(
-        isinstance(comparison, dict)
-        and comparison.get("eligible_count") == study.get("agency_count")
-        and comparison.get("eligible_count")
-        and comparison.get("required_rubric_version") == RUBRIC_VERSION
-        and comparison.get("required_measured_categories")
-    )
-    if not valid_current_study:
-        return (
-            "a current-contract study has not been published yet. When it runs, its headline "
-            f"lands here and the full numbers are published at {link}."
-        )
-    factor_pct = round(float(study.get("factor", 0.2)) * 100)
-    date = esc(str(study.get("generated_at", ""))[:10])
-    dated = f", studied {date}" if date else ""
-    return (
-        f"rescoring {int(study['agency_count'])} comparison-eligible feed records under every "
-        f"&plusmn;{factor_pct}% single-weight change, at most "
-        f"{study.get('max_grade_change_pct', 0)}% of letter grades move{dated}. "
-        f"Full numbers, per perturbation: {link}."
-    )
-
-
-# The methodology sandbox (EXP-06): a dependency-free widget on /how-to-read/
-# that lets a reader move the four rubric weights and watch, entirely client
-# side, how the grade distribution shifts. It fetches the same scoring.json the
-# pipeline publishes (weights + grade bands) and the flat agencies.json (each
-# agency's measured category scores), so the default weights, the band
-# thresholds, and the overall-score formula all come from the published data at
-# runtime -- nothing about the rubric is hardcoded here. The recompute mirrors
-# score.build_scorecard exactly: overall = weighted average of the *measured*
-# categories, with the weights of any unmeasured category (realtime is null for
-# most agencies) renormalized out, then mapped to a letter by the grade bands'
-# min_score thresholds. Only rows in the published comparison cohort enter the
-# sandbox, and at the default weights nothing moves. That is visible proof the
-# JS and the pipeline compute the same score without naming hypothetical movers.
-_SANDBOX_JS = r"""    <script>
-      (function () {
-        var root = document.getElementById("sandbox");
-        if (!root || !window.fetch || !window.Promise) return;
-        var CATS = ["correctness", "freshness", "completeness", "realtime"];
-        var GRADES = ["A", "B", "C", "D", "F"];
-        var status = document.getElementById("sandbox-status");
-        var summary = document.getElementById("sandbox-summary");
-        var resetBtn = document.getElementById("sandbox-reset");
-        var sliders = {}, outputs = {};
-        CATS.forEach(function (c) {
-          sliders[c] = root.querySelector('input[data-cat="' + c + '"]');
-          outputs[c] = root.querySelector('output[data-cat="' + c + '"]');
-        });
-
-        var bands = null, defaults = {}, agencies = [];
-
-        function gradeFor(score) {
-          for (var i = 0; i < bands.length; i++) {
-            if (score >= bands[i].min_score) return bands[i].grade;
-          }
-          return bands[bands.length - 1].grade;
-        }
-
-        function overallFor(a, w) {
-          var num = 0, den = 0;
-          for (var i = 0; i < CATS.length; i++) {
-            var s = a[CATS[i]];
-            if (s === null || s === undefined) continue;
-            num += s * w[CATS[i]];
-            den += w[CATS[i]];
-          }
-          return den > 0 ? num / den : 0;
-        }
-
-        function currentWeights() {
-          var w = {};
-          CATS.forEach(function (c) { w[c] = Number(sliders[c].value) / 100; });
-          return w;
-        }
-
-        function recompute() {
-          var w = currentWeights();
-          CATS.forEach(function (c) {
-            outputs[c].textContent = sliders[c].value + "%";
-          });
-          var userCounts = {}, pubCounts = {};
-          GRADES.forEach(function (g) { userCounts[g] = 0; pubCounts[g] = 0; });
-          var changed = 0;
-          agencies.forEach(function (a) {
-            // Baseline: the same formula run at the published weights, so any
-            // difference below is attributable to the user's weights alone, not
-            // to rounding of the published category scores. At the default slider
-            // positions user weights equal published, so nothing moves -- the
-            // visible proof the sandbox and the pipeline compute the same grade.
-            var bo = overallFor(a, defaults);
-            var pub = gradeFor(bo);
-            if (pubCounts[pub] === undefined) pubCounts[pub] = 0;
-            pubCounts[pub]++;
-            var uo = overallFor(a, w);
-            var ug = gradeFor(uo);
-            userCounts[ug]++;
-            if (ug !== pub) {
-              changed++;
-            }
-          });
-
-          var rows = GRADES.map(function (g) {
-            return '<tr><td><span class="grade-chip grade-' + g.toLowerCase() +
-              '">' + g + "</span></td><td>" + pubCounts[g] +
-              "</td><td>" + userCounts[g] + "</td><td>" +
-              (userCounts[g] - pubCounts[g] > 0 ? "+" : "") +
-              (userCounts[g] - pubCounts[g]) + "</td></tr>";
-          }).join("");
-          summary.innerHTML =
-            '<p class="sandbox-headline">' +
-            (changed === 0
-              ? "These are the published weights: no eligible feed record changes band."
-              : changed + " of " + agencies.length +
-                " eligible feed records change letter grade under these weights.") +
-            "</p>" +
-            '<div class="sandbox-table-scroll" tabindex="0" role="region" aria-labelledby="sandbox-table-caption"><table class="sandbox-table">' +
-            "<caption class=\"visually-hidden\" id=\"sandbox-table-caption\">Comparison-eligible feed records per grade band: the sandbox's baseline at the published weights versus your weights</caption>" +
-            "<thead><tr><th scope=\"col\">Grade</th><th scope=\"col\">At published weights</th>" +
-            "<th scope=\"col\">Your weights</th><th scope=\"col\">Change</th></tr></thead>" +
-            "<tbody>" + rows + "</tbody></table></div>";
-        }
-
-        function applyDefaults() {
-          CATS.forEach(function (c) {
-            sliders[c].value = Math.round((defaults[c] || 0) * 100);
-          });
-          recompute();
-        }
-
-        Promise.all([
-          fetch("/api/v1/scoring.json").then(function (r) { return r.json(); }),
-          fetch("/api/v1/agencies.json").then(function (r) { return r.json(); }),
-        ]).then(function (res) {
-          var scoring = res[0], agenciesDoc = res[1];
-          bands = (scoring.grade_bands || []).slice().sort(function (a, b) {
-            return b.min_score - a.min_score;
-          });
-          defaults = scoring.category_weights || {};
-          agencies = (agenciesDoc.agencies || []).filter(function (a) {
-            return a.comparison_eligible === true && typeof a.score === "number";
-          });
-          if (!agencies.length) {
-            if (status) {
-              status.textContent =
-                "No current-contract comparison cohort is available for the sandbox yet.";
-            }
-            return;
-          }
-          CATS.forEach(function (c) {
-            sliders[c].disabled = false;
-            sliders[c].addEventListener("input", recompute);
-          });
-          resetBtn.disabled = false;
-          resetBtn.addEventListener("click", applyDefaults);
-          if (status) status.hidden = true;
-          root.querySelector(".sandbox-controls").hidden = false;
-          applyDefaults();
-        }).catch(function () {
-          if (status) {
-            status.textContent =
-              "The live sandbox could not load the scoring data. " +
-              "The weights and grade bands are still described above.";
-          }
-        });
-      })();
-    </script>"""
-
-
-_SANDBOX_STYLE = """    <style>
-      #sandbox .sandbox-controls { display: grid; gap: 0.9rem; margin: 1rem 0; }
-      #sandbox .sandbox-slider { display: grid; grid-template-columns: 10rem 1fr 3.5rem; align-items: center; gap: 0.75rem; }
-      #sandbox .sandbox-slider label { font-weight: 600; }
-      #sandbox .sandbox-slider input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--green); }
-      #sandbox .sandbox-slider output { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-soft); }
-      #sandbox .sandbox-buttons { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
-      #sandbox .sandbox-headline { font-weight: 600; margin: 0.75rem 0; }
-      #sandbox .sandbox-table-scroll { overflow-x: auto; }
-      #sandbox table.sandbox-table { border-collapse: collapse; width: 100%; max-width: 34rem; }
-      #sandbox table.sandbox-table th, #sandbox table.sandbox-table td { text-align: left; padding: 0.35rem 0.75rem; border-bottom: 1.5px solid var(--line); font-variant-numeric: tabular-nums; }
-      @media (max-width: 40rem) { #sandbox .sandbox-slider { grid-template-columns: 1fr; gap: 0.25rem; } #sandbox .sandbox-slider output { text-align: left; } }
-    </style>"""
-
-
-def _sandbox_section() -> str:
-    """The interactive methodology sandbox (EXP-06): four weight sliders, a reset,
-    and a live grade-distribution summary, all computed client-side from the
-    published scoring.json and agencies.json. Additive to the guide page; degrades
-    to the static explanation above when scripting or the data fetch is
-    unavailable. The slider labels mirror the four rubric categories; their
-    starting positions are placeholders that the inline JS immediately overwrites
-    with the published weights it fetches at runtime (the single-source rule)."""
-    labels = [
-        ("correctness", "Correctness"),
-        ("freshness", "Freshness"),
-        ("completeness", "Rider experience"),
-        ("realtime", "Realtime quality"),
-    ]
-    sliders = "".join(
-        f'      <div class="sandbox-slider">'
-        f'<label for="w-{cat}">{label}</label>'
-        f'<input type="range" id="w-{cat}" data-cat="{cat}" min="0" max="100" step="1" '
-        f'value="0" disabled aria-describedby="w-{cat}-out">'
-        f'<output id="w-{cat}-out" data-cat="{cat}" for="w-{cat}">—</output></div>'
-        for cat, label in labels
-    )
-    return f"""    {_route_rule()}
-    <section id="sandbox" aria-labelledby="sandbox-h">
-    <h2 class="section-title" id="sandbox-h">Methodology sandbox</h2>
-    <p>The grade blends the four categories with fixed weights. Curious how much those
-    weights matter? Move the sliders to reweight the rubric and watch how the aggregate
-    grade distribution changes for the current comparison-eligible cohort. The sandbox
-    never names hypothetical winners or losers. Nothing is saved and no grade on the
-    site changes; this is a what-if you run in your own browser. Feed records without
-    realtime data have that weight spread across the categories they do have, exactly
-    as the published score does.</p>
-    <p id="sandbox-status" role="status">Loading the live weights and eligible feed scores…</p>
-    <div class="sandbox-controls" hidden>
-{sliders}
-      <div class="sandbox-buttons">
-        <button type="button" id="sandbox-reset" class="download-btn" disabled>Reset to published weights</button>
-      </div>
-    </div>
-    <div id="sandbox-summary" aria-live="polite"></div>
-    </section>
-{_SANDBOX_STYLE}"""
-
-
-#: Three sections that sat on the home page until the 2026-11 IA shortened it
-#: (D6): the check-to-recheck workflow, where the scorecard fits among other
-#: tools, and the remediation pilot. They moved here, text unchanged, with the
-#: ids they had on the home page (workflow-run-h, ecosystem, pilot), so a link
-#: to either section names the same anchor. This page already links the
-#: validator guide once (ADR 0081), so the moved sentence names it unlinked.
-_GUIDE_WORKFLOW_SECTIONS = """    <section class="guide-workflow" aria-labelledby="workflow-run-h">
-    <p class="guide-kicker">Check to recheck</p>
-    <h2 class="section-title" id="workflow-run-h">Where the scorecard fits in the work</h2>
-    <ol class="guide-steps">
-      <li><h3>Identify the intended public feed</h3><p>Keep the source URL and feed identity attached to the record.</p><p class="guide-state">Live</p></li>
-      <li><h3>Check the published data</h3><p>Run canonical validation plus freshness, rider-information, and optional realtime checks. A feed can follow the specification and still strand a rider, so <a href="/focus/#beyond-the-validator">some checks run past the validator</a>. New to the validator? Read the GTFS validator guide.</p><p class="guide-state">Live</p></li>
-      <li><h3>Choose a concrete action</h3><p>Use the prioritized fix, affected field, rider relevance, and dated evidence.</p><p class="guide-state">Live</p></li>
-      <li><h3>Change and publish the feed</h3><p>The agency, vendor, or support program works through its existing tools and channels.</p><p class="guide-state">Your workflow</p></li>
-      <li><h3>Recheck the same feed</h3><p>The pilot tests feed identity and measurement comparability before calling a finding cleared.</p><p class="guide-state">Pilot</p></li>
-      <li><h3>Preserve a closure receipt</h3><p>A verified closure requires an accepted action and a comparable recheck. This is not yet a proven service.</p><p class="guide-state">Pilot</p></li>
-    </ol>
-    </section>
-    <section class="guide-workflow" id="ecosystem" aria-labelledby="ecosystem-h">
-    <p class="guide-kicker">Where it fits</p>
-    <h2 class="section-title" id="ecosystem-h">Use the scorecard between discovery and the next feed export.</h2>
-    <p>GTFS Scorecard adds dated evidence and prioritized fixes around canonical validation. Agencies, vendors, editors, and support programs still make and publish changes through their existing tools. The accepted-action recheck remains a pilot.</p>
-    <ol class="guide-steps">
-      <li><p class="guide-kicker">1 / Discover</p><h3>Identify the intended feed</h3><p><a href="https://mobilitydatabase.org/">Mobility Database</a> and <a href="https://www.transit.land/">Transitland</a> help people find public feeds and distinguish their sources or versions.</p></li>
-      <li><p class="guide-kicker">2 / Diagnose</p><h3>Apply canonical rules</h3><p>The <a href="https://github.com/MobilityData/gtfs-validator">MobilityData GTFS validator</a> supplies the specification findings used for correctness. The scorecard does not reimplement them.</p></li>
-      <li><p class="guide-kicker">3 / Change</p><h3>Fix and publish the feed</h3><p>An agency, vendor, editor, or support program decides what to change and publishes the new export through its existing workflow.</p></li>
-      <li><p class="guide-kicker">4 / Verify</p><h3>Pilot the final recheck</h3><p>GTFS Scorecard is testing whether an accepted action can be linked to a comparable recheck of the intended published feed. This is not yet a proven service.</p></li>
-    </ol>
-    <p class="fineprint">The <a href="https://reports.dds.dot.ca.gov/">California GTFS Quality Dashboard</a> inspired this project's daily scorecard and support-program framing. GTFS Scorecard is independent and is not an official compliance determination.</p>
-    </section>
-    <section class="guide-workflow" id="pilot" aria-labelledby="movement-h">
-    <p class="guide-kicker">Pilot</p>
-    <h2 class="section-title" id="movement-h">Remediation workflow</h2>
-    <p>A 90-day pilot is testing whether a finding can move through an accepted request and comparable same-feed recheck. This is not yet a proven service.</p>
-    <p><a href="https://github.com/ChelseaKR/gtfs-scorecard/issues/194">Pilot details</a></p>
-    </section>"""
-
-
-def _render_guide() -> str:
-    """A plain-language 'how to read your scorecard' on-ramp for someone who has
-    never seen GTFS, including what the grades mean so 'is a B good?' is answered."""
-    canonical = f"{BASE_URL}/how-to-read/"
-    legend = "".join(
-        f'<li class="legend-row"><span class="grade-chip {_grade_class(g)}">{g}</span> '
-        f"<span>{meaning}</span></li>"
-        for g, meaning in [
-            ("A", "Solid. The feed is current and well filled in."),
-            ("B", "Good, with a few optional fields to add."),
-            ("C", "Working, but with real gaps worth fixing."),
-            ("D", "Several gaps; start with the top fix."),
-            (
-                "F",
-                "Usually the feed has expired or is missing required data, so trip planners may have dropped it. This is the urgent one.",
-            ),
-        ]
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("All agencies", "/agencies/"), ("How to read your scorecard", None)])}
-    <a class="backlink" href="/agencies/">&larr; All agencies</a>
-    <h1 class="page-title">How to read your scorecard</h1>
-    <p class="page-lede">No jargon. Here is what the page is telling you and what to do about it.</p>
-
-    {_route_rule()}
-    <section><h2 class="section-title">What this checks</h2>
-    <p>Transit apps and trip planners read a file your agency publishes, called a
-    <dfn><abbr title="General Transit Feed Specification">GTFS</abbr></dfn> feed.
-    It lists your stops, routes, and schedule. This tool is scheduled to download that feed once a day,
-    run the canonical validator used across the GTFS ecosystem, and turn the result into a grade and a
-    short list of fixes. The <a href="/gtfs-validator/">GTFS validator guide</a> explains what that
-    validator checks and what the grade adds. The <a href="/status/">status page</a> shows when that work actually completed.
-    It does not inspect your vehicles or judge your service, only the data file.
-    New to the terms? Jump to the <a href="#glossary">glossary</a>.</p>
-    <p>The grade blends four things: <strong>Correctness</strong> (does the data follow the rules),
-    <strong>Freshness</strong> (is the feed about to expire), <strong>Rider experience</strong>
-    (are accessibility, fares, and destinations filled in), and <strong>Realtime quality</strong>
-    (if you publish live arrivals, sometimes called
-    <abbr title="GTFS Realtime">GTFS-RT</abbr>). If you do not publish realtime, that is fine and
-    does not count against you.</p>
-    <p>Some checks sit outside that grade. Whether your feed keeps four weeks of service ahead
-    for Google and Apple Maps, and whether a rider could actually complete a trip, are reported
-    next to the score without changing it.
-    <a href="/focus/#beyond-the-validator">See the checks a validator does not run</a>.</p></section>
-
-    {_route_rule()}
-    <section><h2 class="section-title">What the grades mean</h2>
-    <ul class="legend">{legend}</ul>
-    <p class="page-lede">Most small and rural feeds we check land between F and B. A grade is a
-    starting point for a conversation, not a verdict on your agency.</p></section>
-
-    {_route_rule()}
-    <section><h2 class="section-title">Grade margins and weight sensitivity</h2>
-    <p>Letter grades have edges, and a score can sit right next to one: 89.9 is a B and 90.1 is
-    an A, yet they are nearly the same feed. So every scorecard artifact states its distance to
-    those edges: <code>margin_to_next_band</code> is how many points to the next letter up
-    (&ldquo;a B, 0.4 points from an A&rdquo; &mdash; null for an A, which has no higher band), and
-    <code>margin_to_lower_band</code> is how far the score sits above the floor of its current
-    band. A small upward margin is encouragement, not a warning: it means the next letter is
-    within reach, often with a single fix.</p>
-    <p>The category weights behind the score are documented judgment calls, so we also measure
-    their consequences the same way: {_sensitivity_note()}</p></section>
-
-{_sandbox_section()}
-
-    {_route_rule()}
-    <section><h2 class="section-title">What to do</h2>
-    <p>Start at the top of "Top things to fix." We put the most rider-affecting fix first. If your
-    feed has expired, that will be fix number one, because an expired feed is invisible to riders
-    even while service continues. Each fix says roughly how long it takes. You do not have to do them
-    all; doing the first one and re-publishing is a real win.</p>
-    <p>If you did not make the feed yourself, the agency or vendor that exports your GTFS is who
-    makes these changes. Hand them the top fix.</p></section>
-
-    {_route_rule()}
-    <section><h2 class="section-title">What this is not</h2>
-    <p>This is a data-quality lens to help you improve the feed. It is not an official compliance
-    determination from any transit program, and a low grade does not mean your service is bad. See the
-    <a href="https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/listing-policy.md">listing
-    and removal policy</a> for how a listing can be corrected or removed. Grades we have
-    published and taken back are listed on the <a href="/corrections/">corrections page</a>.</p></section>
-
-    {_route_rule()}
-{_GUIDE_WORKFLOW_SECTIONS}
-
-{_methodology_versions_section()}
-
-    {_route_rule()}
-    <section id="glossary" aria-labelledby="glossary-h"><h2 class="section-title" id="glossary-h">Glossary</h2>
-    <p class="page-lede">Plain-language definitions for the abbreviations and jargon used across
-    the scorecard. Each term is also defined inline the first time it appears on a page.</p>
-    <dl class="standards-list">
-      <dt><dfn id="g-gtfs"><abbr title="General Transit Feed Specification">GTFS</abbr></dfn></dt>
-      <dd>The standard data file an agency publishes so apps can show its stops, routes, and schedule.</dd>
-      <dt><dfn id="g-gtfs-rt"><abbr title="GTFS Realtime">GTFS-RT</abbr> (GTFS-Realtime)</dfn></dt>
-      <dd>The live companion to GTFS: real-time trip updates, vehicle positions, and service alerts.</dd>
-      <dt><dfn id="g-rt"><abbr title="realtime">RT</abbr></dfn></dt>
-      <dd>Short for realtime: live arrival and position data, as opposed to the static schedule.</dd>
-    </dl>
-    <h3 class="section-sub">United States terms</h3>
-    <p>These appear only on the site's explicitly U.S.-scoped reporting and equity views.</p>
-    <dl class="standards-list">
-      <dt><dfn id="g-ntd"><abbr title="National Transit Database">NTD</abbr></dfn></dt>
-      <dd>The U.S. Federal Transit Administration's reporting system for transit agencies.</dd>
-      <dt><dfn id="g-fta"><abbr title="Federal Transit Administration">FTA</abbr></dfn></dt>
-      <dd>The United States federal agency that funds transit and runs the National Transit Database.</dd>
-      <dt><dfn id="g-d10"><abbr title="FTA NTD certification form D-10">D-10</abbr></dfn></dt>
-      <dd>The annual U.S. NTD form on which an agency certifies its GTFS feed.</dd>
-      <dt><dfn id="g-acs"><abbr title="American Community Survey">ACS</abbr></dfn></dt>
-      <dd>The U.S. Census Bureau survey used for the U.S. equity overlay's poverty and access indicators.</dd>
-    </dl>
-    <h3 class="section-sub">Data and implementation terms</h3>
-    <dl class="standards-list">
-      <dt><dfn id="g-mdb"><abbr title="Mobility Database">MDB</abbr></dfn></dt>
-      <dd>The Mobility Database, the open catalog of transit feeds the scorecard discovers feeds from.</dd>
-      <dt><dfn id="g-gbfs"><abbr title="General Bikeshare Feed Specification">GBFS</abbr></dfn></dt>
-      <dd>A sibling open spec for shared bikes and scooters, related to but separate from GTFS.</dd>
-      <dt><dfn id="g-yaml">YAML</dfn></dt>
-      <dd>The plain-text config format used to add an agency in the repository (no YAML needed via the form).</dd>
-      <dt><dfn id="g-ci"><abbr title="continuous integration">CI</abbr></dfn></dt>
-      <dd>Continuous integration: automated checks that run on every change, including the feed grader.</dd>
-      <dt><dfn id="g-sha"><abbr title="Secure Hash Algorithm, 256-bit">SHA-256</abbr></dfn></dt>
-      <dd>A fingerprint of the exact feed bytes scored, so a grade is reproducible and citeable.</dd>
-    </dl></section>
-{_SANDBOX_JS}"""
-    return _page(
-        title="How to read your scorecard — GTFS Scorecard",
-        description="A plain-language guide to the GTFS Scorecard: what it checks, what the A-F grades mean, and what to do first.",
-        canonical=canonical,
-        body=body,
-    )
-
-
-# State normalization lives with the catalog it normalizes (mobilitydb); the
-# private alias keeps existing callers and tests unchanged.
-_canonical_state = canonical_state
 
 
 def _states_by_agency() -> dict[str, str]:
@@ -9656,4288 +8034,6 @@ def _changes_sections(changes: list[dict[str, Any]], *, baseline_date: str | Non
     <code>/agency/&lt;id&gt;/feed.xml</code>.</p>"""
 
 
-def _coverage_shares(coverage: dict[str, Any]) -> str:
-    """The two curated-text shares, naming any that has no denominator.
-
-    A share over an empty corpus is None, never 100.0: an unmeasured corpus
-    must not read like a fully curated one.
-    """
-    parts = []
-    for key, noun in (
-        ("distinct_code_coverage", "of codes"),
-        ("instance_weighted_coverage", "of all finding instances"),
-    ):
-        value = coverage.get(key)
-        parts.append(
-            f"the share {noun} is not measured"
-            if value is None
-            else f"<strong>{esc(value)}%</strong> {noun}"
-        )
-    return " and ".join(parts)
-
-
-def _ridership_impact_line(impact: dict[str, Any] | None) -> str:
-    """One United States context sentence weighting quality by rider-trips (ADR 0021).
-
-    Rendered only when the NTD ridership snapshot matched enough feeds to be
-    honest, and always with its coverage stated. A stat about trips, never a
-    worldwide ranking."""
-    if not impact or not impact.get("matched_ntd_reporters", impact.get("matched_agencies")):
-        return ""
-    matched = impact.get("matched_ntd_reporters", impact.get("matched_agencies", 0))
-    total = impact.get("total_feed_records", impact.get("total_agencies", matched))
-    excluded = impact.get("duplicate_feed_records_excluded", 0)
-    trips = impact.get("total_annual_trips", 0)
-    pct = impact.get("expired_trips_pct")
-    # None when no weighted trips were matched, so there is no share to state.
-    expired_clause = (
-        "the matched reporters report no annual trips, so no expired share can be taken"
-        if pct is None
-        else f"<strong>{pct}%</strong> of those trips ride on a feed that has expired"
-    )
-    duplicate_note = (
-        f"{excluded} feed records sharing an NTD ID were excluded rather than double-counted. "
-        if excluded
-        else ""
-    )
-    return (
-        '<p class="page-lede"><strong>United States ridership context:</strong> '
-        "among unique, unambiguous NTD reporter matches, tracked feeds carry about "
-        f"<strong>{trips:,}</strong> annual rider-trips ({matched} matches across {total} "
-        f"eligible feed records), and "
-        f"{expired_clause}. "
-        f"{duplicate_note}"
-        'The same numbers are at <a href="/api/v1/ridership-impact.json">the '
-        "ridership-impact API</a>.</p>"
-    )
-
-
-def _render_pulse_page(
-    board: dict[str, Any],
-    changes: list[dict[str, Any]],
-    trend_points: list[dict[str, Any]],
-    trend_sum: dict[str, Any],
-    improvers: list[dict[str, Any]] | None,
-    ridership_impact: dict[str, Any] | None = None,
-    histories: dict[str, list[dict[str, Any]]] | None = None,
-    *,
-    rescored_trend: dict[str, Any] | None = None,
-) -> str:
-    """The coverage overview (/pulse/): named changes and the corpus trend.
-
-    Absolute rankings and individual percentiles are deliberately absent. The
-    retired /leaderboard/, /changes/, and /trends/ URLs redirect to the closest
-    useful section. Common problems keeps its own actionable page.
-    """
-    del histories  # retained in the signature for direct-caller compatibility
-    comparison = board.get("comparison") or {}
-    raw_eligible_count = comparison.get("eligible_count")
-    guarded_comparisons_available = bool(
-        isinstance(raw_eligible_count, int)
-        and not isinstance(raw_eligible_count, bool)
-        and raw_eligible_count > 0
-    )
-    if guarded_comparisons_available:
-        baseline_date = (
-            str(trend_points[0].get("date") or "").strip() if len(trend_points) == 1 else None
-        )
-        changes_content = _changes_sections(changes, baseline_date=baseline_date)
-        trend_content = _trend_sections(trend_points, trend_sum, improvers, rescored_trend)
-    else:
-        changes_content = (
-            '<p class="page-lede">Named changes are unavailable until current-contract '
-            "checks create a comparable cohort. No improvement or regression claim is made "
-            "for this snapshot.</p>"
-        )
-        trend_content = (
-            '<p class="page-lede">The covered-corpus trend is unavailable until '
-            "current-contract checks create a comparable cohort.</p>"
-        )
-    jump = (
-        '<nav class="grade-jump" aria-label="Jump to section">Jump to: '
-        '<a href="#changes">What changed</a> · '
-        '<a href="#trend">The trend</a> · <a href="/problems/">Common problems</a></nav>'
-    )
-    # This page reads the corpus rather than one feed, so the reader is usually
-    # someone who supports a set of agencies. Send them to the free per-program
-    # view first, and name the free board reports after it.
-    program_pointer = _bundle_pointer(
-        "Following a group of agencies rather than one? The "
-        '<a href="/program/all/">program rollups</a> group these same numbers by program.'
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("Coverage overview", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Coverage overview.</h1>
-    <p class="page-lede">How the public transit feeds in this site's current coverage
-    are changing and whether the comparable covered corpus is getting better. This is
-    not a census of any country or of the world. An absent scorecard is simply not
-    covered yet.</p>
-    {jump}
-    <p class="fineprint">Absolute score rankings and individual percentiles are not
-    published. Named changes compare a feed only with its own prior check when the rubric,
-    scoring profile, validator, and measured category set are unchanged. Corpus aggregates
-    use {_comparison_contract_text(comparison)}; records with unresolved duplicate identities
-    are excluded.</p>
-    {_realtime_cohort_note(comparison)}
-    {_ridership_impact_line(ridership_impact)}
-    <section id="changes" aria-labelledby="changes-h" tabindex="-1">
-      <h2 class="section-title" id="changes-h">What changed since the last check</h2>
-      {changes_content}
-    </section>
-    {_route_rule()}
-    <section id="trend" aria-labelledby="trend-h" tabindex="-1">
-      <h2 class="section-title" id="trend-h">Is transit data getting better?</h2>
-      {trend_content}
-    </section>
-    <p class="plain-summary"><strong>In plain words:</strong> this page tracks the covered
-    corpus at once, not any single agency. The <a href="/problems/">most common
-    problems</a> page names the recurring fixes behind these numbers. Writing about
-    this data? <a href="/press/">Start with the reporter's page.</a></p>
-    {program_pointer}"""
-    body = "\n".join(line.rstrip() for line in body.splitlines())
-    return _page(
-        title="Coverage overview — GTFS Scorecard",
-        description=(
-            "How the public GTFS feeds covered by this site are changing, and the "
-            "comparable corpus trend over time."
-        ),
-        canonical=f"{BASE_URL}/pulse/",
-        body=body,
-        wide=True,
-        head_extra=(
-            '<link rel="alternate" type="application/atom+xml" '
-            f'title="GTFS Scorecard feed quality changes" href="{BASE_URL}/changes/feed.xml">'
-        ),
-    )
-
-
-def _beyond_validator_stat(catalog: list[dict[str, Any]]) -> str:
-    """How many published feed records currently clear the Google/Apple Maps
-    four-week bar, read straight off the ``google_gate`` status each catalog row
-    already carries (render_site.py builds it from ``google_gate.from_artifact``).
-    This counts an existing per-feed status for display; it computes no new
-    metric and changes no score. Rows without a usable status are left out of
-    both sides of the ratio, and an empty corpus falls back to naming where the
-    check is reported instead of publishing a hollow "0 of 0"."""
-    rated = [row for row in catalog if row.get("google_gate") in {"pass", "at_risk", "fail"}]
-    if not rated:
-        return "Stated on each scorecard"
-    clearing = sum(1 for row in rated if row.get("google_gate") == "pass")
-    noun, verb = ("feed record", "clears") if len(rated) == 1 else ("feed records", "clear")
-    return f"{clearing} of {len(rated)} published {noun} {verb} the bar"
-
-
-def _render_focus_page(
-    ntd_payload: dict[str, Any],
-    rt_rollup: dict[str, Any],
-    catalog: list[dict[str, Any]] | None = None,
-) -> str:
-    """The focus-areas hub (/focus/): one screen naming the dimensional lenses
-    (NTD readiness, realtime reliability, equity, what feeds publish), each with
-    its headline number and a one-line reason to open it. These pages share a
-    skeleton but serve different audiences, so they stay separate destinations;
-    this hub remains a coverage subpage even though feature discovery now has a
-    direct primary-nav entry.
-
-    The first group collects the checks that run past the canonical validator.
-    Each of them already renders somewhere (the Maps coverage line and the
-    routability findings on an agency page, realtime uptime on /realtime/, feed
-    URL liveness on /status/), but a visitor met them one at a time and had no
-    way to see that they answer a different question from validator output.
-    Grouping them here is presentation only: no rule, weight, or score moves,
-    and every item in this group is reported beside the grade rather than
-    inside it.
-    """
-    pct_ready = ntd_payload.get("pct_ready", 0)
-    monitored = rt_rollup.get("monitored_count", 0)
-    beyond_areas = [
-        (
-            "/agencies/",
-            "Four weeks of service ahead",
-            _beyond_validator_stat(catalog or []),
-            "Google and Apple want at least four weeks of upcoming service before they will "
-            "show an agency. A feed can stay valid, slip under that line, and stop reaching "
-            "the apps riders already have open. Every scorecard states where its feed sits, "
-            "and the directory groups the calendars that have run out.",
-        ),
-        (
-            "",
-            "A rider can complete the trip",
-            "Reported on each scorecard",
-            "Trips with no rideable leg, and stops that no trip serves. The file parses and "
-            "the journey still does not work.",
-        ),
-        (
-            "/realtime/",
-            "Realtime that is actually up",
-            f"{monitored} realtime feeds monitored",
-            "Whether a monitored realtime feed answered when we checked, and how far behind "
-            "real time its data was. An agency that publishes no realtime feed is not counted "
-            "here.",
-        ),
-        (
-            "/status/",
-            "The feed URL still answers",
-            "Liveness recorded between full runs",
-            "A trip planner keeps fetching the address it already has. The status page records "
-            "which configured URLs responded and which have gone quiet, so a feed that moved "
-            "reads as something to confirm rather than a silent gap.",
-        ),
-    ]
-    universal_areas = [
-        (
-            "/adoption/",
-            "What feeds publish",
-            "Flex, fares, pathways, translations, and accessibility data",
-            "Adoption of optional parts of GTFS, and how complete wheelchair-access data is.",
-        ),
-    ]
-    us_areas = [
-        (
-            "/ntd/",
-            "NTD GTFS readiness",
-            f"{pct_ready}% of assessed U.S. feeds look ready to certify",
-            "Which U.S. feeds are published, valid, current, and identified with "
-            "agency_id against the FTA requirement, with a state breakdown.",
-        ),
-        (
-            "/equity/",
-            "U.S. equity overlay",
-            "Where weak data meets high need",
-            "A U.S.-specific view using domestic demographic sources and state geography.",
-        ),
-    ]
-
-    def area_label(href: str, name: str) -> str:
-        # An empty href renders the name as plain text. That check is reported on
-        # each agency scorecard and has no hub page of its own; inventing a
-        # destination would send a reader somewhere that does not show it.
-        if not href:
-            return esc(name)
-        return f'<a href="{esc(href)}">{esc(name)}</a>'
-
-    def area_items(areas: list[tuple[str, str, str, str]]) -> str:
-        return "".join(
-            f'<li class="finding"><p class="what">{area_label(href, name)} '
-            f'<span class="count">{esc(stat)}</span></p>'
-            f'<p class="why">{esc(what)}</p></li>'
-            for href, name, stat, what in areas
-        )
-
-    body = f"""    {_breadcrumb([("Home", "/"), ("Focus areas", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Focus areas.</h1>
-    <p class="page-lede">Open one lens per question. The first two groups apply
-    across the covered corpus. Regional policy views are separated below and only
-    apply where their source data and rules do.</p>
-    <h2 class="section-title" id="beyond-the-validator">Checks a validator does not run</h2>
-    <p class="page-lede">MobilityData's canonical validator answers whether a feed
-    follows the specification. A feed can answer yes and still strand a rider.
-    These lenses ask the second question, about the places riders actually reach
-    an agency through. For the first question, see the
-    <a href="/gtfs-validator/">GTFS validator guide</a>.</p>
-    <ul class="findings">{area_items(beyond_areas)}</ul>
-    <h2 class="section-title">Optional GTFS features</h2>
-    <ul class="findings">{area_items(universal_areas)}</ul>
-    <h2 class="section-title">United States</h2>
-    <ul class="findings">{area_items(us_areas)}</ul>
-    <p class="fineprint">Every lens measures published data, never a compliance
-    determination or on-the-ground service quality, and none of them changes a
-    grade. The first group is reported next to the rubric rather than folded into
-    it.</p>"""
-    return _page(
-        title="Focus areas — GTFS Scorecard",
-        description=(
-            "GTFS checks that run past the canonical validator, plus clearly scoped "
-            "regional policy views for jurisdictions where local source data applies."
-        ),
-        canonical=f"{BASE_URL}/focus/",
-        body=body,
-    )
-
-
-def _write_catalog(write: Callable[..., None], catalog: list[dict[str, Any]]) -> None:
-    """Write catalog.json and catalog.csv with row-level producer provenance."""
-    from . import DATA_ATTRIBUTION, DATA_LICENSE, SCHEMA_VERSION
-
-    rubric_versions = sorted(
-        {str(row.get("rubric_version") or "").strip() or "unknown" for row in catalog}
-    )
-    catalog_rubric = rubric_versions[0] if len(rubric_versions) == 1 else "mixed"
-    if not rubric_versions:
-        catalog_rubric = "unknown"
-
-    payload = {
-        "source": BASE_URL,
-        "schema_version": SCHEMA_VERSION,
-        # This describes the rows actually published, not the version imported
-        # by the renderer. During a methodology rollout the honest value is mixed.
-        "rubric_version": catalog_rubric,
-        "rubric_versions": rubric_versions,
-        "license": DATA_LICENSE,
-        "attribution": DATA_ATTRIBUTION,
-        "agencies": catalog,
-    }
-    write("catalog.json", json.dumps(payload, indent=2, sort_keys=True) + "\n")
-
-    buf = io.StringIO()
-    cols = [
-        "id",
-        "name",
-        "state",
-        "grade",
-        "score",
-        "comparison_eligible",
-        "size_tier",
-        "snapshot_date",
-        "days_until_expiry",
-        "service_horizon_status",
-        "expiry_status",
-        "mdb_id",
-        "rubric_version",
-        "scoring_profile_id",
-        "scoring_profile_rubric_version",
-        "validator_version",
-        "reader_archive_profile",
-        "feed_sha256",
-        "feed_url",
-        "top_fix",
-        "scorecard_url",
-        "country",
-        "subdivision_code",
-        "subdivision_name",
-    ]
-    writer = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore", lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(catalog)
-    write("catalog.csv", buf.getvalue())
-
-
-# Grade colors for the map, matching the badge palette. Chosen to stay
-# distinguishable under common color-vision deficiencies; the grade letter in
-# each popup and the legend carries the meaning, never color alone.
-_MAP_GRADE_COLOR = {
-    "A": "#1f7a4d",
-    "B": "#3f7d20",
-    "C": "#9a7d0a",
-    "D": "#b5651d",
-    "F": "#a32020",
-}
-
-
-def _map_feature(
-    agency_id: str,
-    artifact: dict[str, Any],
-    state: str = "",
-    country: str = "",
-    subdivision_code: str = "",
-    subdivision_name: str = "",
-) -> dict[str, Any] | None:
-    """A GeoJSON point feature for an agency, or None when it has no geometry.
-
-    Location fields come from the portable directory record; they ride along so
-    the map and accessible list share country and subdivision filters.
-    """
-    geo = artifact.get("geo")
-    if not isinstance(geo, dict):
-        return None
-    lon, lat = geo.get("lon"), geo.get("lat")
-    if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
-        return None
-    overall = artifact.get("overall", {})
-    grade = str(overall.get("grade", "?"))
-    qualifier = grade_qualifier(artifact)
-    partial = {"grade_qualifier": qualifier} if qualifier else {}
-    name = str(artifact.get("agency", {}).get("name", agency_id))
-    # Flexible (demand-responsive) service, as detected by flex.py and recorded
-    # under categories.completeness.details.flex in the artifact.
-    completeness = (artifact.get("categories") or {}).get("completeness") or {}
-    flex_details = (completeness.get("details", {}) or {}).get("flex", {}) or {}
-    has_flex = bool(flex_details.get("has_flex", False))
-    return {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [lon, lat]},
-        "properties": {
-            "id": agency_id,
-            "name": name,
-            "grade": grade,
-            "score": overall.get("score"),
-            "state": state or "",
-            "country": country or "",
-            "subdivision_code": subdivision_code or "",
-            "subdivision_name": subdivision_name or state or "",
-            "has_flex": has_flex,
-            # Only on a partial grade, so the national feature file does not
-            # grow a null on every point.
-            **partial,
-            # The grade letter is drawn as the marker's label so grade is never
-            # carried by color alone (WCAG 1.4.1); color only reinforces it.
-            "color": _MAP_GRADE_COLOR.get(grade, "#5a5a5a"),
-            "url": f"/agency/{agency_id}/",
-        },
-    }
-
-
-_MAP_LIB_VERSION = "4.7.1"
-_MAP_TABLE_INITIAL_ROWS = 50
-
-
-def _render_map_page(features: list[dict[str, Any]]) -> str:
-    """The agency map page: every located agency as a point labeled with its
-    grade letter and colored by grade, rendered client-side by MapLibre over the
-    keyless OpenFreeMap basemap and clustered at low zoom.
-
-    The map is an enhancement. The conformant primary is the agency table below
-    it (grade, state, score, link), reached by a 'Skip to the agency list'
-    bypass before the map. A bounded first set is server-rendered; a reader can
-    explicitly load the complete filterable table, or follow the crawlable
-    paginated directory without JavaScript. The MapLibre canvas is marked
-    aria-hidden and kept out of the tab order, so a keyboard or screen-reader
-    user works the table, never the canvas (docs/vpat.md).
-
-    Linked brushing ties each point to its row: hovering a point lights up its
-    row (scrolled into view unless reduced motion is set), and hovering or
-    focusing a row enlarges its point through a highlight layer, mirroring the
-    agency map's routes-hi pattern. The rows' existing agency links are the tab
-    stops (no extra tabindex); Space pins the highlight, Enter keeps its meaning
-    and follows the link. A user-driven filter updates a live result count
-    without moving focus out of the native control."""
-    count = len(features)
-    legend_items = "".join(
-        f'<li><span class="map-dot" style="background:{color}">'
-        f'<span class="map-dot-letter" aria-hidden="true">{grade}</span></span>'
-        f"Grade {grade}</li>"
-        for grade, color in _MAP_GRADE_COLOR.items()
-    )
-    # The accessible primary's bounded first set. The same sorted records become
-    # the complete table only after an explicit load, keeping the initial DOM
-    # stable at national scale.
-    rows_data = sorted(
-        (
-            {
-                "id": str(p.get("id", "")),
-                "name": str(p.get("name", "")),
-                "grade": qualified_grade(p.get("grade", "?"), p.get("grade_qualifier")),
-                "letter": str(p.get("grade", "?")),
-                "state": str(p.get("state", "") or ""),
-                "country": str(p.get("country", "") or ""),
-                "subdivision_code": str(p.get("subdivision_code", "") or ""),
-                "subdivision_name": str(p.get("subdivision_name", "") or ""),
-                "country_name": country_name(
-                    str(p.get("country", "") or ""), str(p.get("country", "") or "")
-                ),
-                "has_flex": bool(p.get("has_flex", False)),
-                "score": p.get("score"),
-            }
-            for p in (f.get("properties", {}) for f in features)
-        ),
-        key=lambda r: r["name"].lower(),
-    )
-    # The agency link ties each row to its GeoJSON feature for linked brushing.
-    # Do not duplicate that identifier in a data attribute: at full coverage,
-    # repeated row metadata has a measurable first-paint cost.
-    table_rows = "".join(
-        f'<tr data-grade="{esc(r["letter"])}" '
-        f'data-state="{esc(r["state"])}" '
-        f'data-country="{esc(r["country"])}" '
-        f'data-subdivision="{esc(r["subdivision_code"])}" '
-        f'data-has-flex="{str(r["has_flex"]).lower()}">'
-        f'<td><a href="/agency/{esc(r["id"])}/"><bdi>{esc(r["name"])}</bdi></a></td>'
-        f"<td>{esc(r['grade'])}</td>"
-        f"<td><bdi>{esc(_location_label(r)) or '&mdash;'}</bdi></td>"
-        f"<td>{esc(r['score'])}</td></tr>"
-        for r in rows_data[:_MAP_TABLE_INITIAL_ROWS]
-    )
-    # Countries are the primary scope. Every covered ISO subdivision is a
-    # namespaced drill-down, so adding a country needs no renderer branch and
-    # names such as Georgia cannot collide.
-    countries = sorted(
-        {(r["country"], r["country_name"]) for r in rows_data if r["country"]},
-        key=lambda row: (row[1], row[0]),
-    )
-    country_opts = "".join(
-        f'<option value="country:{esc(code)}">{esc(name)}</option>' for code, name in countries
-    )
-    subdivisions = sorted(
-        {
-            (
-                r["subdivision_code"],
-                r["subdivision_name"],
-                r["country_name"],
-                r["country"],
-            )
-            for r in rows_data
-            if r["subdivision_code"] and r["subdivision_name"]
-        },
-        key=lambda row: (row[2], row[1], row[0]),
-    )
-    subdivision_name_counts = Counter((code, name.casefold()) for _, name, _, code in subdivisions)
-    subdivision_options = []
-    for code, name, parent, country in subdivisions:
-        disambiguator = (
-            f" ({esc(code)})" if subdivision_name_counts[(country, name.casefold())] > 1 else ""
-        )
-        subdivision_options.append(
-            f'<option value="subdivision:{esc(code)}">{esc(name)}{disambiguator}, '
-            f"{esc(parent)}</option>"
-        )
-    subdivision_opts = "".join(subdivision_options)
-    legacy_states = sorted(
-        {
-            r["state"]
-            for r in rows_data
-            if r["state"] and r["country"] in ("", "US") and not r["subdivision_code"]
-        }
-    )
-    legacy_opts = "".join(
-        f'<option value="{esc(state)}">{esc(state)}, United States</option>'
-        for state in legacy_states
-    )
-    location_opts = (
-        f'<optgroup label="Countries">{country_opts}</optgroup>' if country_opts else ""
-    ) + (
-        f'<optgroup label="Subdivisions">{subdivision_opts}{legacy_opts}</optgroup>'
-        if subdivision_opts or legacy_opts
-        else ""
-    )
-    grade_opts = "".join(f'<option value="{g}">Grade {g}</option>' for g in _MAP_GRADE_COLOR)
-    country_labels_json = json_for_script(
-        {code: name for code, name in countries}, ensure_ascii=False
-    )
-    initial_count = min(count, _MAP_TABLE_INITIAL_ROWS)
-    needs_complete_load = count > _MAP_TABLE_INITIAL_ROWS
-    list_button_hidden = "" if needs_complete_load else " hidden"
-    list_status = (
-        f"The first {initial_count} of {count} scorecards are ready. Choose a filter or load the "
-        "complete list to fetch the remaining records."
-        if needs_complete_load
-        else f"All {count} scorecards are ready, and the filters are available."
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("Agency map", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Agency map.</h1>
-    <p class="page-lede">Every tracked feed scorecard with locatable
-    <abbr title="General Transit Feed Specification">GTFS</abbr> stops, placed at the feed's
-    service area, labeled with its grade letter and colored by grade. {count} feed scorecards
-    are on the map. Select a point for its grade and a link to the scorecard, or work
-    the list below.</p>
-    <p class="page-lede">To see the actual route lines instead of one point per feed scorecard,
-    open <a href="/routes/">every route on one map</a>.</p>
-    <a class="skip-link-inline" href="#agency-list">Skip to the agency list</a>
-    <form class="map-filters" aria-label="Filter the map and list">
-      <p class="map-filters-intro">Filter by grade, location, or flexible service. The map and the list update together.</p>
-      <div class="map-filter-row">
-        <label for="map-grade">Grade</label>
-        <select id="map-grade" name="grade" aria-describedby="map-list-status"><option value="">All grades</option>{grade_opts}</select>
-        <label for="map-state">Location</label>
-        <select id="map-state" name="state" aria-describedby="map-list-status"><option value="">All locations</option>{location_opts}</select>
-      </div>
-      <div class="map-filter-row">
-        <label><input type="checkbox" id="map-flex" name="flex" aria-describedby="map-list-status"> Offers GTFS-Flex (demand-responsive service)</label>
-      </div>
-    </form>
-    <div class="map-load-panel">
-      <button type="button" class="button button-secondary" id="map-list-load"{list_button_hidden}>
-        Load the complete filterable list
-      </button>
-      <p id="map-list-status" class="fineprint" role="status">{esc(list_status)}
-        <a href="/agencies/">Browse the paginated agency directory.</a></p>
-    </div>
-    <div class="map-load-panel">
-      <button type="button" class="button button-secondary" id="map-load">
-        Load interactive map
-      </button>
-      <p id="map-load-status" class="fineprint" role="status">The first scorecard rows are ready
-        now. Load the map only when you want the geographic view. It also loads the complete list.</p>
-    </div>
-    <div id="map" class="national-map national-map-pending" aria-hidden="true"><p class="map-fallback">
-      The interactive map has not loaded. Use the complete-list control or the paginated agency
-      directory for the same feed records, grades, locations, and scorecard links.</p></div>
-    <ul class="map-legend" aria-label="Grade colors">{legend_items}</ul>
-    <p class="fineprint">Points are placed at each feed's median stop. Basemap:
-      OpenFreeMap, &copy; OpenStreetMap contributors. Data: this scorecard, CC BY 4.0.</p>
-    <section id="agency-list" tabindex="-1" aria-labelledby="agency-list-h">
-      <h2 class="section-title" id="agency-list-h">Every feed scorecard on the map</h2>
-      <p class="map-count" role="status"><span id="map-result-count">{initial_count}</span> of {count}
-        feed scorecards shown.</p>
-      <table class="leaderboard map-table">
-        <caption class="visually-hidden">Feed scorecards on the coverage map, with grade, location,
-          and score. Use the grade and location filters above to narrow the list.</caption>
-        <thead><tr><th scope="col">Scorecard</th><th scope="col">Grade</th>
-          <th scope="col">Location</th><th scope="col">Score</th></tr></thead>
-        <tbody id="map-tbody">{table_rows}</tbody>
-      </table>
-    </section>
-    <noscript><p class="fineprint">The first {initial_count} map records are listed above.
-      Browse the <a href="/agencies/">complete paginated agency directory</a> for every
-      scorecard without JavaScript.</p></noscript>
-    <script>
-      (function () {{
-        var gradeEl = document.getElementById("map-grade");
-        var stateEl = document.getElementById("map-state");
-        var flexEl = document.getElementById("map-flex");
-        var countEl = document.getElementById("map-result-count");
-        var tbodyEl = document.getElementById("map-tbody");
-        var agencyListEl = document.getElementById("agency-list");
-        var listLoadEl = document.getElementById("map-list-load");
-        var listStatusEl = document.getElementById("map-list-status");
-        var loadEl = document.getElementById("map-load");
-        var loadStatusEl = document.getElementById("map-load-status");
-        var mapEl = document.getElementById("map");
-        var rows = Array.prototype.slice.call(
-          document.querySelectorAll("#map-tbody tr"));
-        var countryNames = {country_labels_json};
-        var all = null;  // the full FeatureCollection, fetched once
-        var dataPromise = null;
-        var rowsHydrated = {str(not needs_complete_load).lower()};
-        var map = null;
-
-        function rowAgencyId(tr) {{
-          var link = tr.querySelector('a[href^="/agency/"]');
-          var href = link ? link.getAttribute("href") : "";
-          var match = /^\\/agency\\/([^/]+)\\/$/.exec(href);
-          return match ? match[1] : "";
-        }}
-
-        function textValue(value) {{
-          return value === null || value === undefined ? "" : String(value);
-        }}
-
-        function locationLabel(properties) {{
-          var country = textValue(properties.country || "US").toUpperCase();
-          var subdivision = textValue(properties.subdivision_name);
-          var state = textValue(properties.state);
-          if (country === "US") return subdivision || state || "—";
-          var parent = countryNames[country] || country;
-          return subdivision ? subdivision + ", " + parent : parent || state || "—";
-        }}
-
-        function tableRow(feature) {{
-          var p = feature && feature.properties ? feature.properties : {{}};
-          var id = textValue(p.id);
-          if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) return null;
-          var tr = document.createElement("tr");
-          tr.setAttribute("data-grade", textValue(p.grade || "?"));
-          tr.setAttribute("data-state", textValue(p.state));
-          tr.setAttribute("data-country", textValue(p.country));
-          tr.setAttribute("data-subdivision", textValue(p.subdivision_code));
-          tr.setAttribute("data-has-flex", p.has_flex ? "true" : "false");
-
-          var nameCell = document.createElement("td");
-          var link = document.createElement("a");
-          link.href = "/agency/" + id + "/";
-          var name = document.createElement("bdi");
-          name.textContent = textValue(p.name || id);
-          link.appendChild(name);
-          nameCell.appendChild(link);
-          tr.appendChild(nameCell);
-
-          [textValue(p.grade || "?"), locationLabel(p), textValue(p.score)].forEach(
-            function (value, index) {{
-              var cell = document.createElement("td");
-              if (index === 1) {{
-                var bdi = document.createElement("bdi");
-                bdi.textContent = value;
-                cell.appendChild(bdi);
-              }} else {{
-                cell.textContent = value;
-              }}
-              tr.appendChild(cell);
-            }}
-          );
-          return tr;
-        }}
-
-        function setFiltersDisabled(disabled) {{
-          gradeEl.disabled = disabled;
-          stateEl.disabled = disabled;
-          if (flexEl) flexEl.disabled = disabled;
-        }}
-
-        function hydrateRows(geojson) {{
-          if (rowsHydrated) return;
-          var features = geojson && Array.isArray(geojson.features) ? geojson.features.slice() : [];
-          features.sort(function (left, right) {{
-            var a = textValue((left.properties || {{}}).name).toLowerCase();
-            var b = textValue((right.properties || {{}}).name).toLowerCase();
-            return a < b ? -1 : a > b ? 1 : 0;
-          }});
-          var fragment = document.createDocumentFragment();
-          features.forEach(function (feature) {{
-            var tr = tableRow(feature);
-            if (tr) fragment.appendChild(tr);
-          }});
-          while (tbodyEl.firstChild) tbodyEl.removeChild(tbodyEl.firstChild);
-          tbodyEl.appendChild(fragment);
-          rows = Array.prototype.slice.call(tbodyEl.querySelectorAll("tr"));
-          rowsHydrated = true;
-          setFiltersDisabled(false);
-          if (listLoadEl) listLoadEl.hidden = true;
-          if (listStatusEl) {{
-            listStatusEl.textContent =
-              "Complete list loaded. Grade, location, and flexible-service filters are ready.";
-          }}
-        }}
-
-        function loadData(afterRows) {{
-          if (!dataPromise) {{
-            dataPromise = fetch("/map.geojson", {{ headers: {{ Accept: "application/geo+json" }} }})
-              .then(function (response) {{
-                if (!response.ok) throw new Error("map data " + response.status);
-                return response.json();
-              }})
-              .then(function (geojson) {{
-                if (!geojson || !Array.isArray(geojson.features)) {{
-                  throw new Error("map data has no feature list");
-                }}
-                all = geojson;
-                hydrateRows(geojson);
-                return geojson;
-              }})
-              .catch(function (error) {{
-                dataPromise = null;
-                throw error;
-              }});
-          }}
-          return dataPromise.then(function (geojson) {{
-            if (afterRows) afterRows();
-            return geojson;
-          }});
-        }}
-
-        function matches(grade, state, country, subdivision, hasFlex) {{
-          var g = gradeEl.value, loc = stateEl.value, f = flexEl && flexEl.checked;
-          var countryPrefix = "country:";
-          var subdivisionPrefix = "subdivision:";
-          var locOk = !loc ||
-            (loc.indexOf(countryPrefix) === 0
-              ? country === loc.slice(countryPrefix.length)
-              : loc.indexOf(subdivisionPrefix) === 0
-              ? subdivision === loc.slice(subdivisionPrefix.length)
-              : state === loc);
-          // hasFlex is a string from the table's data attribute and a boolean
-          // from the GeoJSON properties; accept both.
-          var flexOk = !f || hasFlex === true || hasFlex === "true";
-          return (!g || grade === g) && locOk && flexOk;
-        }}
-        // The table is the conformant primary; filter it even when the map
-        // (and MapLibre) never load.
-        function filterTable() {{
-          var shown = 0;
-          rows.forEach(function (tr) {{
-            var ok = matches(tr.getAttribute("data-grade"),
-                             tr.getAttribute("data-state"),
-                             tr.getAttribute("data-country"),
-                             tr.getAttribute("data-subdivision"),
-                             tr.getAttribute("data-has-flex"));
-            tr.hidden = !ok;
-            if (ok) shown++;
-          }});
-          if (countEl) countEl.textContent = shown;
-        }}
-
-        // A changed filter updates the count in its role="status" live region
-        // (see #map-result-count), which a screen reader announces on its own,
-        // and the "Skip to the agency list" link jumps there on demand. So the
-        // filter never moves focus: on a native <select>, keyboard arrow keys
-        // fire "change" per option, and moving focus then would yank the caret
-        // out of the control mid-choice (WCAG 3.2.2 On Input).
-        function initMap() {{
-        var reduce = window.matchMedia
-          && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var worldBounds = [[-180, -85], [180, 85]];
-        map = new maplibregl.Map({{
-          container: "map",
-          style: "https://tiles.openfreemap.org/styles/positron",
-          bounds: worldBounds,
-          fitBoundsOptions: {{ padding: 16, duration: 0 }},
-          keyboard: false,
-          attributionControl: false
-        }});
-        // Take the canvas out of the tab order synchronously (not only on load),
-        // so this aria-hidden map never briefly holds a focusable canvas while a
-        // slower basemap style is still loading (WCAG aria-hidden-focus).
-        map.getCanvas().setAttribute("tabindex", "-1");
-        // No on-canvas controls: the canvas is aria-hidden and out of the tab
-        // order, so it must hold nothing focusable. Scroll/pinch zooms; clicking
-        // a cluster zooms in; the table is the operable primary.
-
-        var NONE = "__none__";  // sentinel agency id; no real feature matches
-        var fittedLocation = "";  // last location that changed the default camera
-
-        // Agency id -> table row, so a hovered map point can light up its row
-        // and the reverse. Visual only: the row text is the accessible source.
-        var rowById = {{}};
-        var current = null;   // agency id currently brushed, or null
-        var pinned = null;    // sticky selection from Space or a row tap, or null
-        var hiReady = false;  // the highlight layer exists once the map loads
-
-        function paintRow(id, on) {{
-          var tr = rowById[id];
-          if (tr) tr.classList.toggle("is-brushed", on);
-        }}
-        function highlight(id) {{
-          if (id === current) return;
-          if (current !== null) paintRow(current, false);
-          current = id;
-          if (hiReady) {{
-            map.setFilter("agencies-hi", ["==", ["get", "id"], id === null ? NONE : id]);
-          }}
-          if (id !== null) paintRow(id, true);
-        }}
-        function togglePin(id) {{
-          pinned = (pinned === id) ? null : id;
-          highlight(pinned);
-        }}
-
-        // Row -> point: hovering or focusing a row enlarges its point. The
-        // row's existing agency link is the tab stop (no tabindex added), so
-        // focus reaching it brushes through focusin; Space pins the highlight,
-        // while Enter keeps its meaning and follows the link. A click outside
-        // the link pins too, for touch.
-        function wireRows() {{
-          rowById = {{}};
-          rows.forEach(function (tr) {{
-            var id = rowAgencyId(tr);
-            if (!id) return;
-            rowById[id] = tr;
-            if (tr.getAttribute("data-map-wired") === "true") return;
-            tr.setAttribute("data-map-wired", "true");
-            tr.addEventListener("mouseenter", function () {{ highlight(id); }});
-            tr.addEventListener("mouseleave", function () {{ highlight(pinned); }});
-            tr.addEventListener("focusin", function () {{ highlight(id); }});
-            tr.addEventListener("focusout", function () {{ highlight(pinned); }});
-            tr.addEventListener("click", function (e) {{
-              if (e.target && e.target.closest && e.target.closest("a")) return;
-              togglePin(id);
-            }});
-            tr.addEventListener("keydown", function (e) {{
-              if (e.key !== " ") return;
-              e.preventDefault();  // Space pins, never scrolls the page
-              togglePin(id);
-            }});
-          }});
-        }}
-        wireRows();
-
-        function filtered() {{
-          if (!all) return {{ type: "FeatureCollection", features: [] }};
-          return {{
-            type: "FeatureCollection",
-            features: all.features.filter(function (f) {{
-              var p = f.properties || {{}};
-              return matches(
-                p.grade,
-                p.state || "",
-                p.country || "",
-                p.subdivision_code || "",
-                p.has_flex
-              );
-            }})
-          }};
-        }}
-        function fitFiltered(data) {{
-          // The default camera shows the world. Once a reader chooses a
-          // location, move the optional visual map to those results.
-          if (!map) return;
-          var location = stateEl.value;
-          if (!location) {{
-            // Clearing a location restores the default camera once. Grade and
-            // Flex changes with no active location leave a reader's pan/zoom
-            // alone instead of repeatedly snapping the map back.
-            if (fittedLocation) {{
-              map.fitBounds(worldBounds, {{
-                padding: 16, animate: !reduce, duration: reduce ? 0 : 500
-              }});
-            }}
-            fittedLocation = "";
-            return;
-          }}
-          fittedLocation = location;
-          if (!data.features.length) return;
-          if (data.features.length === 1) {{
-            map.easeTo({{
-              center: data.features[0].geometry.coordinates,
-              zoom: 7, animate: !reduce, duration: reduce ? 0 : 500
-            }});
-            return;
-          }}
-          var bounds = new maplibregl.LngLatBounds();
-          data.features.forEach(function (feature) {{
-            bounds.extend(feature.geometry.coordinates);
-          }});
-          map.fitBounds(bounds, {{
-            padding: 48, maxZoom: 8,
-            animate: !reduce, duration: reduce ? 0 : 500
-          }});
-        }}
-        function applyFilter() {{
-          filterTable();
-          var data = filtered();
-          var src = map && map.getSource("agencies");
-          if (src) src.setData(data);
-          fitFiltered(data);
-        }}
-
-        map.on("load", function () {{
-          // The canvas is a visual layer only; the table is the operable
-          // equivalent, so keep the canvas out of the keyboard tab order.
-          map.getCanvas().setAttribute("tabindex", "-1");
-          map.addSource("agencies", {{
-            type: "geojson", data: {{ type: "FeatureCollection", features: [] }},
-            cluster: true, clusterRadius: 48, clusterMaxZoom: 6
-          }});
-          // Clusters: a neutral disc with a count, a low-zoom convenience.
-          map.addLayer({{
-            id: "clusters", type: "circle", source: "agencies",
-            filter: ["has", "point_count"],
-            paint: {{
-              "circle-color": "#3a4a42",
-              "circle-radius": ["step", ["get", "point_count"], 14, 25, 18, 100, 24],
-              "circle-stroke-width": 1.5, "circle-stroke-color": "#ffffff"
-            }}
-          }});
-          map.addLayer({{
-            id: "cluster-count", type: "symbol", source: "agencies",
-            filter: ["has", "point_count"],
-            layout: {{
-              "text-field": ["get", "point_count_abbreviated"],
-              "text-font": ["Noto Sans Regular"],
-              "text-size": 12, "text-allow-overlap": true
-            }},
-            paint: {{ "text-color": "#ffffff" }}
-          }});
-          map.addLayer({{
-            id: "agencies", type: "circle", source: "agencies",
-            filter: ["!", ["has", "point_count"]],
-            paint: {{
-              "circle-radius": 9, "circle-color": ["get", "color"],
-              "circle-stroke-width": 1, "circle-stroke-color": "#ffffff"
-            }}
-          }});
-          // Highlight layer above the base points, empty until brushing sets
-          // its filter to one agency id, enlarging just that point (the agency
-          // map's routes-hi pattern). Added before the grade letters so the
-          // letter still draws on top of the enlarged disc.
-          map.addLayer({{
-            id: "agencies-hi", type: "circle", source: "agencies",
-            filter: ["==", ["get", "id"], NONE],
-            paint: {{
-              "circle-radius": 12, "circle-color": ["get", "color"],
-              "circle-stroke-width": 2, "circle-stroke-color": "#ffffff"
-            }}
-          }});
-          // The grade letter, drawn on every point so grade reads without color.
-          map.addLayer({{
-            id: "agency-grade", type: "symbol", source: "agencies",
-            filter: ["!", ["has", "point_count"]],
-            layout: {{
-              "text-field": ["get", "grade"], "text-size": 11,
-              "text-font": ["Noto Sans Bold"], "text-allow-overlap": true
-            }},
-            paint: {{
-              "text-color": "#ffffff",
-              "text-halo-color": "#1c1c1c", "text-halo-width": 0.8
-            }}
-          }});
-          hiReady = true;
-          if (current !== null) {{
-            map.setFilter("agencies-hi", ["==", ["get", "id"], current]);
-          }}
-          mapEl.classList.remove("national-map-pending");
-          if (loadStatusEl) loadStatusEl.textContent =
-            "Interactive basemap loaded. Loading the scorecard points and complete list.";
-          loadData(wireRows)
-            .then(function () {{
-              applyFilter();
-              if (loadStatusEl) loadStatusEl.textContent =
-                "Interactive map and complete scorecard list loaded.";
-            }})
-            .catch(function () {{
-              if (loadStatusEl) loadStatusEl.textContent =
-                "The basemap loaded, but the scorecard points did not. The paginated agency " +
-                "directory is still available.";
-            }});
-
-          map.on("click", "clusters", function (e) {{
-            var f = map.queryRenderedFeatures(e.point, {{ layers: ["clusters"] }})[0];
-            if (!f) return;
-            // MapLibre GL >= 3 returns a Promise here (the callback form was
-            // removed); a click on a cluster zooms in to expand it.
-            Promise.resolve(
-              map.getSource("agencies").getClusterExpansionZoom(f.properties.cluster_id)
-            ).then(function (zoom) {{
-              map.easeTo({{
-                center: f.geometry.coordinates, zoom: zoom,
-                animate: !reduce, duration: reduce ? 0 : 500
-              }});
-            }}).catch(function () {{}});
-          }});
-          map.on("click", "agencies", function (e) {{
-            var p = e.features[0].properties;
-            var link = document.createElement("a");
-            link.href = p.url; link.textContent = p.name + " (grade " + p.grade + ")";
-            var div = document.createElement("div");
-            div.appendChild(link);
-            new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(div).addTo(map);
-          }});
-          // Point -> row: hovering a point brushes its row and scrolls it into
-          // view (skipped under prefers-reduced-motion); leaving falls back to
-          // the pinned selection (or clears).
-          map.on("mousemove", "agencies", function (e) {{
-            map.getCanvas().style.cursor = "pointer";
-            var id = e.features[0].properties.id;
-            highlight(id);
-            var tr = rowById[id];
-            if (tr && !tr.hidden && !reduce) {{
-              tr.scrollIntoView({{ block: "nearest" }});
-            }}
-          }});
-          map.on("mouseleave", "agencies", function () {{
-            map.getCanvas().style.cursor = "";
-            highlight(pinned);
-          }});
-          map.on("mouseenter", "clusters", function () {{ map.getCanvas().style.cursor = "pointer"; }});
-          map.on("mouseleave", "clusters", function () {{ map.getCanvas().style.cursor = ""; }});
-        }});
-        }}
-        function syncFilters() {{
-          if (!map || !all || !map.getSource || !map.getSource("agencies")) {{
-            filterTable();
-            return;
-          }}
-          applyFilter();
-        }}
-        function onFilterChange() {{
-          // The first filter choice is also an explicit request for the
-          // complete dataset. Keep the chosen value, announce the short load,
-          // then apply it to every row and (when present) every map point.
-          if (!rowsHydrated) {{
-            if (listStatusEl) listStatusEl.textContent =
-              "Loading the complete scorecard list for this filter.";
-            loadData()
-              .then(syncFilters)
-              .catch(function () {{
-                setFiltersDisabled(false);
-                filterTable();
-                if (listStatusEl) listStatusEl.textContent =
-                  "The complete list could not load. This filter applies to the first " +
-                  "{initial_count} rows only; use the paginated agency directory for every " +
-                  "scorecard.";
-              }});
-            return;
-          }}
-          syncFilters();
-        }}
-        gradeEl.addEventListener("change", onFilterChange);
-        stateEl.addEventListener("change", onFilterChange);
-        if (flexEl) flexEl.addEventListener("change", onFilterChange);
-        filterTable();
-
-        listLoadEl.addEventListener("click", function () {{
-          if (listLoadEl.getAttribute("aria-disabled") === "true") return;
-          listLoadEl.setAttribute("aria-disabled", "true");
-          listLoadEl.textContent = "Loading complete list…";
-          if (listStatusEl) listStatusEl.textContent = "Loading the complete scorecard list.";
-          loadData()
-            .then(function () {{
-              syncFilters();
-              // This explicit action asked to open the complete result set, so
-              // move focus to its existing tabindex="-1" region after the
-              // initiating button is removed. Filter-triggered hydration never
-              // moves focus out of the selected control.
-              if (agencyListEl) agencyListEl.focus();
-            }})
-            .catch(function () {{
-              listLoadEl.removeAttribute("aria-disabled");
-              listLoadEl.textContent = "Try loading the complete list again";
-              if (listStatusEl) listStatusEl.textContent =
-                "The complete list could not load. The first scorecards and paginated agency " +
-                "directory are still available.";
-            }});
-        }});
-
-        loadEl.addEventListener("click", function () {{
-          loadEl.disabled = true;
-          loadEl.textContent = "Loading map…";
-          if (loadStatusEl) loadStatusEl.textContent = "Loading the interactive map.";
-          var css = document.createElement("link");
-          css.rel = "stylesheet";
-          css.href = "https://unpkg.com/maplibre-gl@{_MAP_LIB_VERSION}/dist/maplibre-gl.css";
-          document.head.appendChild(css);
-          var script = document.createElement("script");
-          script.src = "https://unpkg.com/maplibre-gl@{_MAP_LIB_VERSION}/dist/maplibre-gl.js";
-          script.onload = function () {{
-            loadEl.hidden = true;
-            initMap();
-          }};
-          script.onerror = function () {{
-            loadEl.disabled = false;
-            loadEl.textContent = "Try loading the map again";
-            if (loadStatusEl) loadStatusEl.textContent =
-              "The map could not load. Use the complete-list control or paginated agency directory.";
-          }};
-          document.head.appendChild(script);
-        }});
-      }})();
-    </script>"""  # noqa: S608 - static HTML template text, never executed as SQL
-    return _page(
-        title="Agency map — GTFS Scorecard",
-        description=(
-            "A world map of the feed scorecards currently covered, labeled and colored "
-            "by GTFS data quality grade."
-        ),
-        canonical=f"{BASE_URL}/map/",
-        wide=True,
-        body=body,
-    )
-
-
-# The protomaps PMTiles client, pinned alongside MapLibre. It registers the
-# pmtiles:// protocol so MapLibre can read a single range-requested archive of
-# vector tiles straight from static hosting (no tile server). See ADR 0023.
-_PMTILES_LIB_VERSION = "3.2.1"
-
-# Where the committed national-routes archive lives, served by the same static
-# host as the rest of the site (GitHub Pages, which honors HTTP range requests).
-_NATIONAL_ROUTES_PMTILES = "/tiles/national-routes.pmtiles"
-
-# Route-type colors for the all-routes map, paired with the words the legend
-# shows, so meaning never rides on color alone (WCAG 1.4.1). Order is the legend
-# order; the trailing entry is the catch-all for less common modes.
-_ROUTE_TYPE_MAP_COLORS: list[tuple[str, str]] = [
-    ("Bus", "#1A7A46"),
-    ("Rail", "#8844AA"),
-    ("Subway / metro", "#3344CC"),
-    ("Tram / light rail", "#C03020"),
-    ("Ferry", "#1B7FA8"),
-    ("Trolleybus", "#B5651D"),
-]
-_ROUTE_TYPE_OTHER = ("Other modes", "#5a5a5a")
-
-
-def _route_type_color_expr() -> list[Any]:
-    """A MapLibre ``match`` expression: route ``type`` string -> line color."""
-    expr: list[Any] = ["match", ["get", "type"]]
-    for label, color in _ROUTE_TYPE_MAP_COLORS:
-        expr.extend([label, color])
-    expr.append(_ROUTE_TYPE_OTHER[1])  # fallback for unlisted modes
-    return expr
-
-
-def _grade_color_expr() -> list[Any]:
-    """A MapLibre ``match`` expression: agency ``grade`` letter -> line color."""
-    expr: list[Any] = ["match", ["get", "grade"]]
-    for grade, color in _MAP_GRADE_COLOR.items():
-        expr.extend([grade, color])
-    expr.append("#5a5a5a")  # ungraded / unknown
-    return expr
-
-
-def _routes_map_script() -> str:
-    """The MapLibre bootstrap for the all-routes coverage map.
-
-    Reads the vector tiles from a single PMTiles archive over the pmtiles://
-    protocol (range requests, no tile server), draws every agency's route lines,
-    and lets the reader recolor by route type or agency grade. The canvas is a
-    visual enhancement marked aria-hidden: it carries no keyboard tab stop and no
-    zoom controls, because the operable equivalent is the agencies list and the
-    per-agency route tables linked above it. prefers-reduced-motion is honored
-    (no animated fly-to on click)."""
-    type_expr = json_for_script(_route_type_color_expr())
-    grade_expr = json_for_script(_grade_color_expr())
-    return f"""    <script src="https://unpkg.com/maplibre-gl@{_MAP_LIB_VERSION}/dist/maplibre-gl.js"></script>
-    <script src="https://unpkg.com/pmtiles@{_PMTILES_LIB_VERSION}/dist/pmtiles.js"></script>
-    <script>
-      (function () {{
-        if (!window.maplibregl || !window.pmtiles) return;
-        var reduce = window.matchMedia
-          && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var typeColor = {type_expr};
-        var gradeColor = {grade_expr};
-        var protocol = new pmtiles.Protocol();
-        maplibregl.addProtocol("pmtiles", protocol.tile);
-        var worldBounds = [[-180, -85], [180, 85]];
-        var map = new maplibregl.Map({{
-          container: "routes-map",
-          style: "https://tiles.openfreemap.org/styles/positron",
-          bounds: worldBounds,
-          fitBoundsOptions: {{ padding: 16, duration: 0 }},
-          attributionControl: false,
-          keyboard: false
-        }});
-        // Take the canvas out of the tab order synchronously (not only on load),
-        // so this aria-hidden map never briefly holds a focusable canvas while a
-        // slower basemap style is still loading (WCAG aria-hidden-focus).
-        map.getCanvas().setAttribute("tabindex", "-1");
-        map.on("load", function () {{
-          // The canvas is a visual layer only; the agencies list and per-agency
-          // route tables are the operable equivalent, so keep it out of the tab
-          // order (mirrors the aria-hidden container).
-          map.getCanvas().setAttribute("tabindex", "-1");
-          map.addSource("routes", {{
-            type: "vector",
-            url: "pmtiles://{_NATIONAL_ROUTES_PMTILES}",
-            attribution: "GTFS Scorecard, CC BY 4.0"
-          }});
-          map.addLayer({{
-            id: "routes-line", type: "line", source: "routes",
-            "source-layer": "routes",
-            layout: {{ "line-join": "round", "line-cap": "round" }},
-            paint: {{ "line-color": typeColor, "line-width": 1.6, "line-opacity": 0.85 }}
-          }});
-          map.on("click", "routes-line", function (e) {{
-            var p = e.features[0].properties;
-            var div = document.createElement("div");
-            var strong = document.createElement("strong");
-            strong.textContent = (p.agency_name || p.agency) + ", route " + p.route;
-            div.appendChild(strong);
-            var sub = document.createElement("div");
-            sub.textContent = p.type + ", grade " + p.grade;
-            div.appendChild(sub);
-            var link = document.createElement("a");
-            link.href = "/agency/" + p.agency + "/";
-            link.textContent = "Open this agency's scorecard";
-            div.appendChild(link);
-            new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(div).addTo(map);
-          }});
-          map.on("mouseenter", "routes-line", function () {{ map.getCanvas().style.cursor = "pointer"; }});
-          map.on("mouseleave", "routes-line", function () {{ map.getCanvas().style.cursor = ""; }});
-          // Recolor control: route type (default) or agency grade. Each radio
-          // also toggles which text legend is shown.
-          var radios = document.querySelectorAll('input[name="route-color-mode"]');
-          function apply(mode) {{
-            map.setPaintProperty("routes-line", "line-color",
-              mode === "grade" ? gradeColor : typeColor);
-            var typeLeg = document.getElementById("legend-type");
-            var gradeLeg = document.getElementById("legend-grade");
-            if (typeLeg) typeLeg.hidden = mode === "grade";
-            if (gradeLeg) gradeLeg.hidden = mode !== "grade";
-          }}
-          radios.forEach(function (r) {{
-            r.addEventListener("change", function () {{ if (r.checked) apply(r.value); }});
-          }});
-        }});
-      }})();
-    </script>"""
-
-
-def _render_routes_page(summary: dict[str, Any]) -> str:
-    """The all-routes coverage map: every feed record's route shapes on one canvas,
-    rendered from a single PMTiles archive of vector tiles.
-
-    This is an exploratory enhancement, not the conformant data interface. A
-    map of route lines cannot be a literal data table, so the page leads
-    with a prominent bypass to the equivalents that *are* AAA-conformant: the
-    sortable scorecard list and the per-scorecard route tables. See docs/vpat.md.
-    """
-    agency_count = int(summary.get("agency_count") or 0)
-    route_count = int(summary.get("route_count") or 0)
-
-    type_legend_items = "".join(
-        f'<li><span class="map-dot" style="background:{color}"></span>{esc(label)}</li>'
-        for label, color in [*_ROUTE_TYPE_MAP_COLORS, _ROUTE_TYPE_OTHER]
-    )
-    grade_legend_items = "".join(
-        f'<li><span class="map-dot" style="background:{color}"></span>Grade {grade}</li>'
-        for grade, color in _MAP_GRADE_COLOR.items()
-    )
-
-    body = f"""    {_breadcrumb([("Home", "/"), ("All routes", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Every route, one map.</h1>
-    <p class="page-lede">The route shapes of every tracked feed record, drawn from each
-    feed's own <abbr title="General Transit Feed Specification">GTFS</abbr> and
-    combined on a single map. {route_count} routes from {agency_count} feed records are
-    on it. Recolor by route type or by the scorecard's data-quality grade, and select
-    a line for the named operator and a link to its scorecard.</p>
-    <p class="page-lede"><strong>This map is a visual extra, not the accessible way
-    to read the data.</strong> A map of this many route lines can't be a data table.
-    For a screen-reader and keyboard friendly view, use
-    <a href="/agencies/">the alphabetical scorecard list</a>; each scorecard
-    carries <a href="/agency/unitrans/">a route-by-route table</a> of its lines.</p>
-    <section aria-labelledby="routes-map-h" class="route-map-section">
-      <h2 id="routes-map-h" class="section-title">All tracked routes</h2>
-      <a class="skip-link-inline" href="#routes-after-map">Skip to the accessible scorecard list</a>
-      <fieldset class="map-colormode">
-        <legend>Color routes by</legend>
-        <label><input type="radio" name="route-color-mode" value="type" checked> Route type</label>
-        <label><input type="radio" name="route-color-mode" value="grade"> Scorecard grade</label>
-      </fieldset>
-      <div id="routes-map" class="national-map" aria-hidden="true"></div>
-      <ul class="map-legend" id="legend-type" aria-label="Route type colors">{type_legend_items}</ul>
-      <ul class="map-legend" id="legend-grade" aria-label="Scorecard grade colors" hidden>{grade_legend_items}</ul>
-    </section>
-    <div id="routes-after-map" tabindex="-1"></div>
-    <p class="page-lede">Read the data without the map:</p>
-    <ul class="route-skip-targets">
-      <li><a href="/app/">All scorecards</a>, searchable by name, country, subdivision, grade, and size.</li>
-      <li><a href="/pulse/#changes">Coverage changes</a> since each feed's prior check.</li>
-      <li>Each scorecard (for example <a href="/agency/unitrans/">Unitrans</a>) lists its
-        routes and stops in a table.</li>
-    </ul>
-    <p class="fineprint">Routes are one representative shape per route, simplified for
-    the combined view; zoom in for detail. Tiles are served as a single PMTiles
-    archive over HTTP range requests. Basemap: OpenFreeMap, &copy; OpenStreetMap
-    contributors. Data: this scorecard, CC BY 4.0.</p>
-{_routes_map_script()}"""
-    head_extra = (
-        f'<link rel="stylesheet" '
-        f'href="https://unpkg.com/maplibre-gl@{_MAP_LIB_VERSION}/dist/maplibre-gl.css">'
-    )
-    return _page(
-        title="Every route on one map — GTFS Scorecard",
-        description=(
-            "A world vector map of every tracked feed record's transit routes, "
-            "colored by route type or data-quality grade."
-        ),
-        canonical=f"{BASE_URL}/routes/",
-        body=body,
-        head_extra=head_extra,
-    )
-
-
-def _leaderboard_sections(
-    board: dict[str, Any], histories: dict[str, list[dict[str, Any]]] | None = None
-) -> str:
-    """Render only same-feed changes from the legacy leaderboard payload.
-
-    The function is kept for downstream callers of the v1 payload, but ignores
-    ``top`` and ``bottom`` even if an old cached payload contains them. This is
-    defense in depth for the no-absolute-rankings policy.
-    """
-    hist = histories or {}
-    comparison = board.get("comparison") or {}
-
-    def _trend_cell(r: dict[str, Any]) -> str:
-        return f"<td>{_spark_mini(hist.get(str(r['id'])), str(r.get('name', r['id'])))}</td>"
-
-    def _trips_cell(r: dict[str, Any]) -> str:
-        t = r.get("annual_trips")
-        return f"<td>{esc(f'{t:,}')}</td>" if t is not None else "<td></td>"
-
-    def _move_table(rows: list[dict[str, Any]], caption: str) -> str:
-        if not rows:
-            return ""
-        show_trips = any(r.get("annual_trips") is not None for r in rows)
-        items = "".join(
-            f'<tr><td><a href="/agency/{esc(r["id"])}/"><bdi>'
-            f"{esc(r.get('name', r['id']))}</bdi></a></td>"
-            f"<td>{esc(r.get('grade'))}</td><td>{esc(r.get('score'))}</td>"
-            f"<td>{'+' if r['score_delta'] > 0 else ''}{esc(r['score_delta'])}</td>"
-            f"{_trips_cell(r) if show_trips else ''}{_trend_cell(r)}</tr>"
-            for r in rows
-        )
-        trips_th = "<th>Riders/yr</th>" if show_trips else ""
-        return (
-            f'<section class="feed-details"><h2 class="section-title">{esc(caption)}</h2>'
-            '<table class="leaderboard"><thead><tr><th>Agency</th><th>Grade</th>'
-            f"<th>Score</th><th>Change</th>{trips_th}<th>Trend</th></tr></thead>"
-            f"<tbody>{items}</tbody></table></section>"
-        )
-
-    return f"""<div class="section-grid">
-    {_move_table(board.get("most_improved", []), "Recent improvements")}
-    {_move_table(board.get("most_declined", []), "Changes to review")}
-    </div>
-    <p class="fineprint">These rows compare each feed only with its own prior check when
-    the rubric, scoring profile, validator, and measured category set are unchanged.
-    Absolute rankings and individual percentiles are not published.
-    The v1-compatible JSON is available at
-    <a href="/api/v1/leaderboard.json">leaderboard.json</a>; its historical top and bottom
-    arrays are always empty. {esc(comparison.get("note", ""))}</p>"""
-
-
-_NEED_LABELS = {
-    "high": "High need",
-    "moderate": "Moderate need",
-    "lower": "Lower need",
-    "unknown": "Need unknown",
-}
-
-# Choropleth encoding for the equity need tiers. Color is never the only signal:
-# each tier also carries a distinct SVG fill pattern (hatch density) and its name
-# in the state's title text and the paired table, so the map reads in grayscale
-# and to a screen reader (WCAG 1.4.1). Fills are the same family as the existing
-# expired-feed choropleth in styles.css (good green to rust).
-_NEED_TIER_FILL = {
-    "high": "#b5482a",
-    "moderate": "#d6894e",
-    "lower": "#5b9c7a",
-    "unknown": "#d8d2c4",
-}
-# Pattern id per tier (defined once in the SVG defs); "" means a plain fill.
-_NEED_TIER_PATTERN = {
-    "high": "needHatchDense",
-    "moderate": "needHatch",
-    "lower": "",
-    "unknown": "",
-}
-
-
-def _equity_choropleth(states_geo: dict[str, Any], by_state: dict[str, dict[str, Any]]) -> str:
-    """An inline SVG choropleth of the ACS need tiers, built from the committed,
-    public-domain simplified state geometry (web/us-states.json, see ADR 0022).
-
-    Each state is filled by tier color with a tier-specific hatch pattern, and
-    carries a <title> naming the tier and the numbers, so the map is operable
-    without color and to assistive tech. States with no overlay row render faint
-    and inert. It is purely static (no script, no tiles), so reduced-motion needs
-    nothing extra. The paired table below carries the same numbers."""
-    geo = states_geo.get("states") or {}
-    if not geo:
-        return ""
-    paths = []
-    for name, d in geo.items():
-        row = by_state.get(name)
-        if not row:
-            paths.append(
-                f'<path d="{esc(d)}" class="need-state need-empty" aria-hidden="true"></path>'
-            )
-            continue
-        tier = str(row.get("need_tier", "unknown"))
-        fill = _NEED_TIER_FILL.get(tier, _NEED_TIER_FILL["unknown"])
-        pattern = _NEED_TIER_PATTERN.get(tier, "")
-        share = row.get("low_grade_share")
-        comparable = row.get("comparison_eligible_count")
-        feed_records = row.get("feed_record_count", row.get("agency_count", 0))
-        noun = "feed record" if feed_records == 1 else "feed records"
-        label = f"{name}: {_NEED_LABELS.get(tier, tier)}, {feed_records} {noun} covered"
-        if (
-            isinstance(comparable, int)
-            and not isinstance(comparable, bool)
-            and comparable > 0
-            and isinstance(share, (int, float))
-            and not isinstance(share, bool)
-        ):
-            comparable_noun = (
-                "comparable feed record" if comparable == 1 else "comparable feed records"
-            )
-            label += f", {share}% on D or F across {comparable} {comparable_noun}"
-        fill_attr = f"fill:{fill}"
-        path = (
-            f'<path d="{esc(d)}" class="need-state need-{esc(tier)}" '
-            f'data-state="{esc(name)}" style="{fill_attr}">'
-            f"<title>{esc(label)}</title></path>"
-        )
-        # A hatch overlay path for the higher tiers, drawn on top with the same
-        # geometry so color is reinforced by texture in grayscale.
-        if pattern:
-            path += (
-                f'<path d="{esc(d)}" class="need-hatch" '
-                f'fill="url(#{pattern})" aria-hidden="true"></path>'
-            )
-        paths.append(path)
-    legend = "".join(
-        f'<span class="map-key"><span class="need-swatch need-{tier}" '
-        f'aria-hidden="true"></span>{esc(_NEED_LABELS[tier])}</span>'
-        for tier in ("high", "moderate", "lower")
-    )
-    return (
-        '<figure class="us-map need-map">'
-        f'<svg class="us-map-svg" viewBox="{esc(states_geo.get("viewBox", "0 0 960 600"))}" '
-        'role="img" aria-labelledby="need-map-h need-map-desc">'
-        '<title id="need-map-h">Transit need by state</title>'
-        '<desc id="need-map-desc">Each state is shaded and hatched by its ACS transit-need '
-        "tier; the same figures are in the state table below.</desc>"
-        "<defs>"
-        '<pattern id="needHatch" width="7" height="7" patternUnits="userSpaceOnUse" '
-        'patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" '
-        'stroke="#3a1d12" stroke-width="1.1" stroke-opacity="0.55"></line></pattern>'
-        '<pattern id="needHatchDense" width="4" height="4" patternUnits="userSpaceOnUse" '
-        'patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" '
-        'stroke="#2a1109" stroke-width="1.2" stroke-opacity="0.6"></line></pattern>'
-        "</defs>"
-        f"{''.join(paths)}"
-        "</svg>"
-        f'<figcaption class="map-legend"><span class="map-key-lab">Need tier:</span> {legend}'
-        '<span class="map-key need-empty-key"><span class="need-swatch need-empty" '
-        'aria-hidden="true"></span>No tracked feeds</span></figcaption>'
-        "</figure>"
-    )
-
-
-# Brushing between the equity choropleth and the state table: hovering (or, on
-# touch, tapping) a state and its table row light each other up. A progressive
-# enhancement over the static map and its accessible-primary table, so it adds no
-# tab stops and the page reads unchanged with JavaScript off.
-_EQUITY_BRUSH_JS = r"""    <script>
-      (function () {
-        var svg = document.querySelector(".need-map .us-map-svg");
-        var tables = document.getElementById("equity-tables");
-        if (!svg || !tables) return;
-        var paths = {}, rows = {};
-        svg.querySelectorAll("path[data-state]").forEach(function (p) {
-          paths[p.getAttribute("data-state")] = p;
-        });
-        tables.querySelectorAll("tr[data-state-key]").forEach(function (r) {
-          rows[r.getAttribute("data-state-key")] = r;
-        });
-        var current = null, pinned = null;
-        function paint(key, on) {
-          if (paths[key]) paths[key].classList.toggle("is-brushed", on);
-          if (rows[key]) rows[key].classList.toggle("is-brushed", on);
-        }
-        function brush(key) {
-          if (key === current) return;
-          if (current !== null) paint(current, false);
-          current = key;
-          if (key !== null) paint(key, true);
-        }
-        function wire(el, key) {
-          el.addEventListener("mouseenter", function () { brush(key); });
-          el.addEventListener("mouseleave", function () { brush(pinned); });
-          el.addEventListener("click", function () {
-            pinned = (pinned === key) ? null : key;
-            brush(pinned);
-          });
-        }
-        Object.keys(paths).forEach(function (key) { wire(paths[key], key); });
-        Object.keys(rows).forEach(function (key) { wire(rows[key], key); });
-      })();
-    </script>"""
-
-
-def _render_equity_page(overlay: dict[str, Any], states_geo: dict[str, Any] | None = None) -> str:
-    """The equity overlay page: high-need states carrying many weak feeds, so a
-    program sees where bad data lands on riders with the fewest alternatives.
-    Rendered from the published overlay (the equity workflow's ACS join); shows a
-    neutral note when the overlay has not been computed yet.
-
-    A state-level choropleth visualizes the ACS need tiers when both the overlay
-    and the committed state geometry are present. The priority and per-state
-    tables are the conformant primary: they carry every number the map encodes,
-    reached by a 'Skip to the state tables' bypass before the map."""
-    raw_comparison = overlay.get("comparison")
-    comparison = raw_comparison if isinstance(raw_comparison, dict) else {}
-    raw_eligible_count = comparison.get("eligible_count")
-    comparable_count = (
-        raw_eligible_count
-        if isinstance(raw_eligible_count, int) and not isinstance(raw_eligible_count, bool)
-        else 0
-    )
-    guarded_scores_available = comparable_count > 0
-    priority = (overlay.get("priority") or []) if guarded_scores_available else []
-    states = overlay.get("states") or []
-    by_state = {str(s.get("state")): s for s in states}
-
-    if not guarded_scores_available:
-        table = ""
-        lead = (
-            "ACS transit-need tiers remain available, but score-based priority, state "
-            "medians, and D/F shares are unavailable until current-contract checks create "
-            "a comparable cohort. No state quality ranking is shown for this snapshot."
-        )
-    elif priority:
-        rows = "".join(
-            f"<tr><td>{esc(s['state'])}</td><td>{esc(s['low_grade_share'])}%</td>"
-            f"<td>{esc(s['comparison_eligible_count'])}</td>"
-            f"<td>{esc(s.get('median_score'))}</td></tr>"
-            for s in priority
-        )
-        table = (
-            '<section aria-labelledby="priority-h"><h2 class="section-title" id="priority-h">'
-            "High-need states</h2>"
-            '<table class="leaderboard"><thead><tr><th scope="col">State</th>'
-            '<th scope="col">D/F share</th><th scope="col">Comparable feeds</th>'
-            '<th scope="col">Median score</th></tr></thead>'
-            f"<tbody>{rows}</tbody></table></section>"
-        )
-        lead = (
-            "High-need states (by ACS poverty, zero-vehicle, and disability shares), "
-            "ordered by the share of their feeds on a D or F grade. This is where weak "
-            "data lands on riders with the fewest alternatives."
-        )
-    else:
-        table = ""
-        lead = (
-            "No state currently meets the high-need threshold (two or more of the ACS "
-            "poverty, zero-vehicle, and disability indicators in their high band), or the "
-            "ACS indicators have not loaded yet. It refreshes from Census ACS on a schedule."
-        )
-
-    # The full per-state table: the conformant equivalent of the choropleth, so
-    # every state the map shades is also readable as text. A guarded score share
-    # may order states within a need tier only when the comparison cohort exists.
-    states_table = ""
-    if states:
-        tier_rank = {"high": 0, "moderate": 1, "lower": 2, "unknown": 3}
-        ordered = sorted(
-            states,
-            key=lambda s: (
-                tier_rank.get(str(s.get("need_tier")), 9),
-                -float(s.get("low_grade_share") or 0) if guarded_scores_available else 0,
-                str(s.get("state")),
-            ),
-        )
-
-        def _score_cell(state: dict[str, Any], key: str, suffix: str = "") -> str:
-            state_count = state.get("comparison_eligible_count")
-            if not (
-                guarded_scores_available
-                and isinstance(state_count, int)
-                and not isinstance(state_count, bool)
-                and state_count > 0
-            ):
-                return "Not compared"
-            value = state.get(key)
-            return f"{esc(value)}{suffix}" if value is not None else "Not compared"
-
-        srows = "".join(
-            f'<tr data-state-key="{esc(s.get("state"))}">'
-            f'<th scope="row">{esc(s.get("state"))}</th>'
-            f"<td>{esc(_NEED_LABELS.get(str(s.get('need_tier')), s.get('need_tier')))}</td>"
-            f"<td>{_score_cell(s, 'low_grade_share', '%')}</td>"
-            f"<td>{esc(s.get('feed_record_count', s.get('agency_count')))}</td>"
-            f"<td>{esc(s.get('comparison_eligible_count', 0))}</td>"
-            f"<td>{_score_cell(s, 'median_score')}</td></tr>"
-            for s in ordered
-        )
-        states_table = (
-            '<section aria-labelledby="states-h"><h2 class="section-title" id="states-h">'
-            "Every state</h2>"
-            '<p class="page-lede">The ACS need tier for every state we track, with guarded '
-            "score summaries only where a comparable feed cohort exists.</p>"
-            '<table class="leaderboard"><thead><tr><th scope="col">State</th>'
-            '<th scope="col">Need tier</th><th scope="col">D/F share</th>'
-            '<th scope="col">Feed records</th><th scope="col">Comparable feeds</th>'
-            '<th scope="col">Median score</th></tr></thead>'
-            f"<tbody>{srows}</tbody></table></section>"
-        )
-
-    choropleth = ""
-    skip = ""
-    if states_geo and by_state:
-        choropleth = _equity_choropleth(states_geo, by_state)
-        if choropleth:
-            skip = '<a class="skip-link-inline" href="#equity-tables">Skip to the state tables</a>'
-    brush_script = _EQUITY_BRUSH_JS if choropleth else ""
-
-    plain_summary = (
-        "this highlights high-need states where a guarded score cohort also shows weak "
-        "feeds, so help can go where it matters most."
-        if guarded_scores_available
-        else "this shows ACS transit-need tiers without making state quality comparisons "
-        "until current-contract feed checks are available."
-    )
-    comparison_contract = _comparison_contract_text(comparison)
-    return _page(
-        title="Equity overlay — GTFS Scorecard",
-        description="Where weak GTFS data meets high transit need, from Census ACS indicators.",
-        canonical=f"{BASE_URL}/equity/",
-        wide=True,
-        body=_strip_blank_line_whitespace(
-            f"""    {_breadcrumb([("Home", "/"), ("Equity overlay", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Equity overlay.</h1>
-    <p class="page-lede">{lead}</p>
-    {skip}
-    {choropleth}
-    <div id="equity-tables" tabindex="-1">
-    {table}
-    {states_table}
-    </div>
-    <p class="plain-summary"><strong>In plain words:</strong> {plain_summary} It never changes
-    any feed's grade.</p>
-    <p class="fineprint">Need tiers come from Census
-    <abbr title="American Community Survey">ACS</abbr> (poverty, zero-vehicle households,
-    disability share), joined to agencies by state. They prioritize data-quality help; they
-    never change a grade. Score summaries use {comparable_count} canonical, non-duplicate feed
-    scorecards under {comparison_contract}. The same data is at
-    <a href="/api/v1/equity.json">the equity API (equity.json)</a>. State outlines:
-    public-domain simplified geometry (docs/decisions/0022-equity-choropleth.md). State-level is
-    a first cut; a tract-level refinement is in progress.</p>
-    {brush_script}"""
-        ),
-    )
-
-
-def _reporter_coverage_section(coverage: dict[str, Any] | None) -> str:
-    """The reporter-side counts, in reporter units, beside the feed-side one.
-
-    /ntd/ answers "how ready is this feed to certify" over this project's
-    registry, and says so plainly. The question an FTA reviewer or a district
-    liaison asks first is the other one: which obligated reporters have nothing
-    to certify at all. That population was unreachable from a feed-outward join,
-    so it was never counted (#278).
-
-    Three things this section is careful about. Every number is a count of
-    reporters, and the registry counts feed records, so the two are never added.
-    A reporter with no GTFS link reported to FTA and no catalog match is a limit
-    of what these sources can see, not a finding about the agency and never a
-    zero; "has no feed" is never printed. And the range is published at both
-    ends, because a name-based join is wide and pretending otherwise would be
-    the overclaim. The link table is read by NTD ID and is self-reported: when
-    the snapshot says it was not read, the section says so rather than quietly
-    printing the older, wider range.
-    """
-    if not coverage:
-        return ""
-    obligated = coverage["obligated_reporters"]
-    low = coverage["no_discoverable_feed_low"]
-    high = coverage["no_discoverable_feed_high"]
-    fta_read = bool(coverage.get("fta_links_read"))
-    row_specs = [
-        ("tracked_by_registry", "Matched to a feed this site tracks"),
-        ("discoverable_elsewhere", "Feed found in another open catalog"),
-    ]
-    if fta_read:
-        row_specs.append(
-            ("fta_link_reported", "GTFS link reported to FTA, not matched to a catalog")
-        )
-    row_specs.append(("needs_human_review", "Name overlap only, needs a human"))
-    rows = "".join(
-        f"<tr><td>{esc(label)}</td><td>{esc(f'{coverage[key]:,}')}</td></tr>"
-        for key, label in row_specs
-    )
-    if fta_read:
-        last_row = "No GTFS link reported and no candidate in the catalogs read"
-        lede = f"""between <strong>{esc(f"{low:,}")} and
-      {esc(f"{high:,}")}</strong> have no GTFS link reported to FTA and no feed found in
-      the three open catalogs this site reads (this project's registry, the Transitland
-      Atlas, and the Mobility Database). The others either report a GTFS link to FTA or
-      are matched to a feed in those catalogs. {NTD_RANGE_CAVEAT}"""
-        fta_note = f""" {NTD_FTA_LINK_CAVEAT} It shows that the agency has told FTA
-      where its feed is, not that the feed is current or valid. The link table has no
-      report-year column, so it is matched by NTD ID against the Report Year
-      {esc(coverage["report_year"])} reporters; it was retrieved
-      {esc(coverage["fta_links_retrieved"])}."""
-        absence = NTD_ABSENCE_CAVEAT
-    else:
-        last_row = "No candidate in the three catalogs read"
-        lede = f"""between <strong>{esc(f"{low:,}")} and
-      {esc(f"{high:,}")}</strong> have no feed found in the three open catalogs this site
-      reads (this project's registry, the Transitland Atlas, and the Mobility Database).
-      {NTD_RANGE_CAVEAT} The GTFS links agencies report to FTA were not read for this
-      snapshot, so some reporters counted here do report a feed to FTA."""
-        fta_note = ""
-        absence = (
-            "A reporter with no feed found in these catalogs is a limit of what they can "
-            "see, not a finding about that agency"
-        )
-    return f"""<section class="feed-details" id="reporters">
-      <h2 class="section-title">Reporters, not feeds</h2>
-      <p class="page-lede">Of the <strong>{esc(f"{obligated:,}")} NTD reporters</strong>
-      that operated at least one fixed-route mode in Report Year
-      {esc(coverage["report_year"])}, {lede}</p>
-      <table class="leaderboard"><thead><tr><th>Reporters</th><th>Count</th></tr></thead>
-      <tbody>{rows}
-      <tr><td>{esc(last_row)}</td><td>{esc(f"{low:,}")}</td></tr></tbody></table>
-      <p class="fineprint">These are counts of NTD reporters. The
-      {esc(f"{obligated:,}")} above is a different denominator from the tracked-feed
-      count at the top of this page, which counts feed records: one operator can
-      publish several, and a regional feed can carry many operators. The two are never
-      added. {absence}, and the fix may belong to FTA's own
-      crosswalk or to a catalog rather than to the agency.{fta_note} Report year
-      {esc(coverage["report_year"])}, retrieved {esc(coverage["retrieved_utc"][:10])};
-      sources and terms are in <code>data/ntd/PROVENANCE.md</code>.</p>
-    </section>"""
-
-
-def _render_ntd_page(
-    payload: dict[str, Any],
-    histories: dict[str, list[dict[str, Any]]] | None = None,
-    state_pages: dict[str, str] | None = None,
-) -> str:
-    """The national NTD GTFS-readiness view, for an FTA or state-DOT
-    program lead. Reads the same ntd.json the pipeline publishes (the published,
-    valid, and current pillars rolled up across every tracked feed) and shows the
-    headline share ready to certify plus a per-state breakdown, so a liaison can
-    see where the gaps sit without opening each scorecard. It is a heads-up, not an
-    official determination; the agency's own D-10 certification is the official one.
-    """
-    total = payload.get("total", 0)
-    by_state = payload.get("by_state", {}) or {}
-    if total:
-        state_rows = "".join(
-            f"<tr><td>{_state_cell(state, state_pages)}</td><td>{esc(c.get('ready', 0))}</td>"
-            f"<td>{esc(c.get('at_risk', 0))}</td><td>{esc(c.get('not_ready', 0))}</td>"
-            f"<td>{esc(c.get('total', 0))}</td></tr>"
-            for state, c in sorted(by_state.items())
-        )
-        state_table = (
-            '<section class="feed-details"><h2 class="section-title">By state</h2>'
-            '<table class="leaderboard"><thead><tr><th>State</th><th>Ready</th>'
-            "<th>At risk</th><th>Not ready</th><th>Total</th></tr></thead>"
-            f"<tbody>{state_rows}</tbody></table>"
-            + (
-                '<p class="fineprint">A state name that is a link opens that state\'s '
-                "Report Year 2026 list of tracked feeds, with the shapes.txt and agency_id "
-                "checks for each.</p>"
-                if state_pages
-                else ""
-            )
-            + "</section>"
-        )
-        lead = (
-            f"<strong>{esc(payload.get('pct_ready', 0))}% of {esc(total)} tracked feeds "
-            "look ready to certify</strong> against four feed checks for RY2026: the "
-            "feed is published at a working "
-            "URL, it is valid, its calendar has not lapsed, and agency.txt provides "
-            "agency_id for the P-50 crosswalk."
-        )
-    else:
-        state_table = ""
-        lead = "No feeds have been assessed for NTD readiness yet."
-    reporter_section = _reporter_coverage_section(payload.get("reporter_coverage"))
-    one_fix = payload.get("one_fix_from_ready") or []
-    one_fix_total = payload.get("one_fix_total", len(one_fix))
-    hist = histories or {}
-    if one_fix:
-        one_fix_rows = "".join(
-            f'<tr><td><a href="/agency/{esc(r["id"])}/">{esc(r["name"])}</a></td>'
-            f"<td>{esc(r.get('state') or '')}</td><td>{esc(r.get('fix', ''))}</td>"
-            f"<td>{_spark_mini(hist.get(str(r['id'])), str(r['name']))}</td></tr>"
-            for r in one_fix
-        )
-        shown_note = (
-            f'<p class="fineprint">Showing {len(one_fix)} of {esc(one_fix_total)} feeds; '
-            'the full list is in <a href="/ntd.json">ntd.json</a>.</p>'
-            if one_fix_total > len(one_fix)
-            else ""
-        )
-        one_fix_table = (
-            '<h3 class="section-title">One fix from ready</h3>'
-            '<p class="page-lede">Each of these feeds is a single fix away from looking '
-            "ready to certify. The fix column is written to be forwarded as-is.</p>"
-            '<table class="leaderboard"><thead><tr><th>Agency</th><th>State</th>'
-            f"<th>The one fix</th><th>Trend</th></tr></thead><tbody>{one_fix_rows}</tbody></table>"
-            f"{shown_note}"
-        )
-    else:
-        one_fix_table = ""
-    ry2026 = (
-        '<section class="feed-details"><h2 class="section-title">Report year 2026: '
-        "small and rural reporters join</h2>"
-        '<p class="page-lede">Since Report Year 2023, NTD reporters with fixed-route '
-        "service have had to publish and maintain GTFS. For RY2026, every submission must "
-        "provide a stable agency_id for each represented reporter and crosswalk it to the "
-        "reporter's NTD ID on P-50; agency_id does not need to equal that five-digit ID. "
-        "In 2022 FTA proposed that a reporter without a GTFS feed could request a "
-        "one-year waiver by documenting that it is seeking technical assistance; we have "
-        "not confirmed how that waiver works under the current rule, so ask your NTD "
-        "validation analyst. The same rule adds shapes.txt to the published feed: "
-        '<a href="/ntd/shapes/">does your feed need shapes.txt, explained</a>.</p>'
-        f"{one_fix_table}"
-        '<p class="fineprint">Source: FTA\'s '
-        '<a href="https://www.federalregister.gov/documents/2025/07/10/2025-12813/'
-        'national-transit-database-reporting-changes-and-clarifications-for-report-years-2025-and-2026">'
-        "NTD reporting changes for report years 2025 and 2026</a>. State programs can "
-        'reach small agencies through the <a href="/program/all/">program rollups</a>, and any '
-        "expired feed's page carries a ready-to-send outreach note.</p></section>"
-    )
-    return _page(
-        title="NTD readiness — GTFS Scorecard",
-        description=(
-            "How many tracked transit feeds look ready for FTA National Transit "
-            "Database GTFS certification, nationally and by state."
-        ),
-        canonical=f"{BASE_URL}/ntd/",
-        wide=True,
-        body=f"""    {_breadcrumb([("Home", "/"), ("NTD readiness", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">NTD readiness.</h1>
-    <p class="page-lede">{lead}</p>
-    <section class="feed-details"><h2 class="section-title">Where feeds stand</h2>
-    <table class="leaderboard"><thead><tr><th>Status</th><th>Feeds</th></tr></thead>
-    <tbody>
-      <tr><td>Ready to certify</td><td>{esc(payload.get("ready", 0))}</td></tr>
-      <tr><td>At risk</td><td>{esc(payload.get("at_risk", 0))}</td></tr>
-      <tr><td>Not ready</td><td>{esc(payload.get("not_ready", 0))}</td></tr>
-    </tbody></table></section>
-    {reporter_section}
-    {ry2026}
-    {state_table}
-    <p class="plain-summary"><strong>In plain words:</strong> since Report Year 2023, every
-    NTD reporter with fixed-route or deviated-fixed-route service has to publish a valid,
-    current GTFS feed and certify it each year. For RY2026, each represented reporter also
-    needs a stable agency_id crosswalked on P-50. This page reads those four feed signals
-    for every feed we track and rolls them up, so a program can see at a glance how its
-    agencies are doing.</p>
-    <p class="fineprint">This is a data-quality heads-up, not an official compliance
-    determination. Each agency's annual
-    <a href="https://www.transit.dot.gov/ntd">D-10 certification</a> is the official one.
-    The same numbers are published as <abbr title="JavaScript Object Notation">JSON</abbr>
-    at <a href="/ntd.json">ntd.json</a>.</p>""",
-    )
-
-
-# What the final notice says about shapes.txt, and what it leaves open. Quoted
-# from 90 FR 30772-30773 (document 2025-12813): "FTA received 11 comments in
-# support of the proposed change to make the shapes.txt file mandatory" and
-# "FTA is adopting this change as proposed." The notice never mentions GTFS-Flex
-# or demand-response service, and never says how many routes or trips the file
-# must cover; the pages say so instead of paraphrasing a rule it does not state.
-_SHAPES_NOTICE_QUOTE = (
-    "FTA's final notice says it is making &ldquo;the shapes.txt file mandatory&rdquo; "
-    "and adopting the change &ldquo;as proposed.&rdquo; It does not say how many routes "
-    "or trips the file must cover, and it does not mention GTFS-Flex or other "
-    "demand-response service."
-)
-_FLEX_SHAPES_CAVEAT = (
-    "A feed in which every trip is GTFS-Flex demand-response service (riders are picked "
-    "up in zones or time windows, not along a fixed path) is reported on its own row as "
-    "a Flex-only feed and is not counted in the headline totals. The notice does not say "
-    "whether such a feed is expected to include shapes.txt. A feed that also runs "
-    "fixed-route trips stays in the count, even if it publishes Flex as well."
-)
-
-_FEDERAL_REGISTER_RY2026 = (
-    "https://www.federalregister.gov/documents/2025/07/10/2025-12813/"
-    "national-transit-database-reporting-changes-and-clarifications-for-report-years-2025-and-2026"
-)
-
-
-_FEDERAL_REGISTER_RY2026_PROPOSAL = (
-    "https://www.federalregister.gov/documents/2024/10/31/2024-25341/"
-    "national-transit-database-proposed-reporting-changes-and-clarifications-for-report-years-2025-and"
-)
-_FEDERAL_REGISTER_GTFS_WAIVER_PROPOSAL = (
-    "https://www.federalregister.gov/documents/2022/07/07/2022-14502/"
-    "national-transit-database-reporting-changes-and-clarifications"
-)
-
-
-def _state_cell(state: str, state_pages: dict[str, str] | None) -> str:
-    """A state name in a table, linked to its RY2026 page when it has one."""
-    href = (state_pages or {}).get(state)
-    if href:
-        return f'<a href="{esc(href)}">{esc(state)}</a>'
-    return esc(state)
-
-
-def _render_shapes_page(shapes: dict[str, Any], state_pages: dict[str, str] | None = None) -> str:
-    """The shapes.txt RY2026 explainer (/ntd/shapes/): does your GTFS feed need
-    shapes.txt, who FTA's requirement covers and when, how to check and fix a
-    feed, and where tracked feeds stand nationally and per state.
-
-    One page for two readers on the same external clock: the small-agency
-    manager hearing about the requirement for the first time, and the reporter
-    covering it (the for-reporters section is the story-shaped cut). The numbers
-    come from the shapes rollup published in ntd.json and stay population-level;
-    per-agency worklists live on the program pages, never here. Like every
-    readiness surface, it states what a feed contains and does not certify
-    anything; reporter type and waiver status live in the agency's own NTD
-    filing.
-    """
-    canonical = f"{BASE_URL}/ntd/shapes/"
-    total = shapes.get("total", 0)
-    pct_ready = shapes.get("pct_ready", 0)
-    by_state = shapes.get("by_state", {}) or {}
-    flex_total = int(shapes.get("flex_only", 0) or 0)
-    flex_by_state = shapes.get("flex_only_by_state", {}) or {}
-    state_pages_note = (
-        '<p class="fineprint">A state name that is a link opens that state\'s list of '
-        "tracked feeds. A state appears there once at least "
-        f"{MIN_STATE_PAGE_FEEDS} of its feeds have been checked for shapes.txt.</p>"
-        if state_pages
-        else ""
-    )
-    if total:
-        state_rows = "".join(
-            f"<tr><td>{_state_cell(state, state_pages)}</td><td>{esc(c.get('ready', 0))}</td>"
-            f"<td>{esc(c.get('at_risk', 0))}</td><td>{esc(c.get('not_ready', 0))}</td>"
-            f"<td>{esc(c.get('total', 0))}</td><td>{esc(flex_by_state.get(state, 0))}</td></tr>"
-            for state, c in sorted(by_state.items())
-        )
-        numbers = (
-            '<section class="feed-details"><h2 class="section-title">Where tracked feeds '
-            "stand</h2>"
-            f'<p class="page-lede">Across the {esc(total)} US feeds this site tracks and '
-            f"checks, <strong>{esc(pct_ready)}% carry a shape for every trip</strong>. "
-            "The rest have the file to add or finish before their report year."
-            + (
-                f" A further {esc(flex_total)} Flex-only "
-                f"{'feed is' if flex_total == 1 else 'feeds are'} reported separately below."
-                if flex_total
-                else ""
-            )
-            + "</p>"
-            f'<p class="fineprint">{_FLEX_SHAPES_CAVEAT}</p>'
-            '<table class="leaderboard"><thead><tr><th>Coverage</th><th>Feeds</th></tr></thead>'
-            "<tbody>"
-            f"<tr><td>Every trip has a shape</td><td>{esc(shapes.get('ready', 0))}</td></tr>"
-            "<tr><td>Some trips are missing one</td>"
-            f"<td>{esc(shapes.get('at_risk', 0))}</td></tr>"
-            f"<tr><td>No shapes yet</td><td>{esc(shapes.get('not_ready', 0))}</td></tr>"
-            f"<tr><td>Flex-only feed (not counted above)</td><td>{esc(flex_total)}</td></tr>"
-            "</tbody></table>"
-            '<h3 class="section-title">By state</h3>'
-            '<table class="leaderboard"><thead><tr><th>State</th><th>Full</th>'
-            "<th>Partial</th><th>None</th><th>Checked</th><th>Flex-only</th></tr></thead>"
-            f"<tbody>{state_rows}</tbody></table>"
-            f"{state_pages_note}</section>"
-        )
-        reporter_numbers = (
-            f"<p>&ldquo;Of {esc(total)} tracked US transit feeds checked, "
-            f"{esc(pct_ready)}% include a shape for every trip.&rdquo; "
-            "The per-state counts above support a local cut, counted over the covered "
-            "set with the state named. The same numbers are machine-readable in "
-            '<a href="/ntd.json">ntd.json</a>.</p>'
-        )
-    else:
-        numbers = (
-            '<section class="feed-details"><h2 class="section-title">Where tracked feeds '
-            'stand</h2><p class="page-lede">No feeds have been checked for shape coverage '
-            "yet.</p></section>"
-        )
-        reporter_numbers = (
-            "<p>Once the coverage rollup has run, this page carries the national and "
-            "per-state numbers; the machine-readable copy lives in "
-            '<a href="/ntd.json">ntd.json</a>.</p>'
-        )
-    body = f"""    {_breadcrumb([("Home", "/"), ("NTD readiness", "/ntd/"), ("shapes.txt, explained", None)])}
-    <a class="backlink" href="/ntd/">&larr; NTD readiness</a>
-    <h1 class="page-title">Does your GTFS feed need shapes.txt?</h1>
-    <p class="page-lede">If your agency reports fixed-route or deviated-fixed-route service
-    to the <abbr title="Federal Transit Administration">FTA</abbr>'s National Transit
-    Database, yes: the GTFS feed you publish needs to include shapes.txt. Full Reporters
-    have needed it since Report Year 2025, and Reduced, Rural, and Tribal Reporters join
-    in Report Year 2026.</p>
-
-    <section class="feed-details"><h2 class="section-title">What shapes.txt is</h2>
-    <p>shapes.txt is the file in a GTFS feed that traces each trip's path along the street
-    or rail line, point by point. Trip planners use it to draw your routes on the map.
-    A feed without it still lists stops and times, but an app can only connect the stops
-    with straight lines, so the map shows vehicles cutting across blocks they never
-    travel.</p>
-    <p>Each row in trips.txt points at a path through its shape_id column. Full coverage
-    means every trip carries a shape_id that matches a path in shapes.txt.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">Who needs it, and when</h2>
-    <p>FTA's July 2025 final rule added shapes.txt to the GTFS that
-    <abbr title="National Transit Database">NTD</abbr> reporters with fixed-route or
-    deviated-fixed-route service publish and certify each year on the D-10 form. The
-    requirement phases in by reporter type:</p>
-    <table class="leaderboard"><thead><tr><th>NTD reporter type</th>
-    <th>shapes.txt required from</th></tr></thead><tbody>
-      <tr><td>Full Reporters</td><td>Report Year 2025</td></tr>
-      <tr><td>Reduced, Rural, and Tribal Reporters</td><td>Report Year 2026</td></tr>
-    </tbody></table>
-    <p>Report Year 2026 is the step that reaches most small agencies, many of them
-    publishing GTFS under the NTD requirement for the first time. In 2022 FTA proposed
-    that a reporter without a GTFS feed could request a one-year waiver by documenting
-    that it is seeking technical assistance
-    (<a href="{_FEDERAL_REGISTER_GTFS_WAIVER_PROPOSAL}">the 2022 proposal</a>). We have
-    not confirmed how that waiver works under the current rule, so ask your NTD
-    validation analyst. Your reporter type and any waiver live in your own NTD filing,
-    not on this site.</p>
-    <p class="fineprint">Source: FTA's
-    <a href="{_FEDERAL_REGISTER_RY2026}">NTD reporting changes for report years 2025 and
-    2026</a>. Reporters with no fixed-route or deviated-fixed-route service are outside
-    the GTFS requirement.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">Check whether your feed has it</h2>
-    <p>The shapes.txt check already runs on every US feed this site tracks: open
-    <a href="/agencies/">your agency's scorecard page</a> and look for &ldquo;shapes.txt
-    covers your trips&rdquo; in the NTD GTFS readiness section. If your agency is
-    not tracked here, <a href="/try.html">paste your feed's URL</a> to grade it in about a
-    minute, or run <a href="/check/">the pre-publish check</a> on an export you have not
-    published yet; that one reads the zip in your browser and uploads nothing.</p>
-    <p>{_SHAPES_NOTICE_QUOTE} This site counts something simpler and stricter: whether
-    every trip in trips.txt carries a shape_id that matches a path in shapes.txt.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">How to add it</h2>
-    <p>Shape data usually comes from the software that builds your feed, not from
-    hand-drawn maps. If a vendor or scheduling tool produces your GTFS export, ask for
-    shapes.txt in the export, with trips.shape_id set to match. If some trips already have
-    shapes, the remaining work is to fill in the rest so every trip has a path.</p>
-    <p>After you republish, the next completed scoring run re-checks your feed and the readiness line
-    on your agency's page updates on its own.</p></section>
-
-    {numbers}
-
-    <section class="feed-details"><h2 class="section-title">For reporters: the Report Year
-    2026 story</h2>
-    <p>The story here is population-level: a federal data requirement reaches the smallest
-    transit agencies in Report Year 2026, and a measurable share of published feeds do not
-    carry the file yet. When FTA proposed the requirement in October 2024, it estimated
-    that over one-third of all reporters already maintained the file
-    (<a href="{_FEDERAL_REGISTER_RY2026_PROPOSAL}">the proposal</a>); the final notice does
-    not repeat the estimate.</p>
-    {reporter_numbers}
-    <p>Two claims these numbers do not support. First, &ldquo;Agency X is out of
-    compliance&rdquo;: reporter type and waiver status live in an agency's own NTD filing,
-    and this site reads published feeds, not filings; it states what a feed contains and
-    certifies nothing. Second, a worst-agencies ranking: the site covers the feeds it
-    tracks, so absence means not covered, never failing, and these denominators differ
-    from FTA's (tracked feeds, not all NTD reporters). Attribution and more guidance:
-    <a href="/press/">writing about this data</a>.</p></section>
-
-    <p class="fineprint">This page is a data-quality heads-up, not an official compliance
-    determination or legal advice. The official record is each agency's own NTD filing and
-    annual <a href="https://www.transit.dot.gov/ntd">D-10 certification</a>.</p>"""
-    jsonld = _tech_article_jsonld(
-        headline="Does your GTFS feed need shapes.txt? The RY2026 NTD requirement, explained",
-        description=(
-            "Who FTA's shapes.txt requirement covers, the Report Year 2026 phase-in for "
-            "small transit agencies, and how to check and fix a GTFS feed."
-        ),
-        canonical=canonical,
-        about={"@type": "Thing", "name": "GTFS shapes.txt NTD requirement"},
-    )
-    return _page(
-        title="Does your GTFS feed need shapes.txt? RY2026 NTD requirement",
-        description=(
-            "Who FTA's shapes.txt requirement covers, the Report Year 2026 phase-in for "
-            "small transit agencies, how to check your feed, and where tracked feeds stand."
-        ),
-        canonical=canonical,
-        wide=True,
-        body=body,
-        jsonld=jsonld,
-    )
-
-
-_STATE_SHAPES_LABELS = {
-    "flex_only": "Flex-only feed",
-    "ready": "Every trip has a shape",
-    "at_risk": "Some trips are missing a shape",
-    "not_ready": "No shapes yet",
-}
-_STATE_AGENCY_ID_LABELS = {
-    "ready": "Provided in agency.txt",
-    "at_risk": "Needs attention",
-    "not_ready": "Missing from agency.txt",
-}
-
-
-def _state_shapes_cell(row: StateFeedRow) -> str:
-    if row.shapes is None:
-        return "Not checked yet"
-    label = _STATE_SHAPES_LABELS.get(row.shapes, row.shapes)
-    if row.shapes == "at_risk" and row.total_trips and row.trips_with_shape is not None:
-        label += f" ({row.trips_with_shape:,} of {row.total_trips:,} trips have one)"
-    if row.shapes == "flex_only" and row.total_trips is not None:
-        label += f" ({row.trips_with_shape or 0:,} of {row.total_trips:,} trips have a shape)"
-    return label
-
-
-def _state_reporters_section(
-    state: str, reporters: list[StateReporter] | None, coverage: dict[str, Any] | None
-) -> str:
-    """The state's NTD reporters by match status, in reporter units.
-
-    The feed table above lists what this site tracks. A state program asks the
-    other question: of the reporters on FTA's roster for this state, how many
-    already match a feed someone can read. This regroups the committed national
-    snapshot by state and adds no measurement of its own.
-
-    The page prints counts only. Reporter names are in the CSV the section links,
-    labeled with the same plain-language status, so a name never sits in the
-    page beside a row that could be read as a finding. Nothing renders when the
-    snapshot did not reconcile or the state has no reporters in it.
-    """
-    if not reporters or not coverage:
-        return ""
-    counts = state_reporter_counts(reporters)
-    fta_read = bool(coverage.get("fta_links_read"))
-    statuses = [s for s in REPORTER_STATUS_ORDER if fta_read or s != "fta_link"]
-    total = len(reporters)
-    tracked = sum(counts["tracked"].values())
-    joining = sum(1 for r in reporters if r.reporter_type in RY2026_REPORTER_TYPES)
-    head = "".join(f"<th>{esc(t.removesuffix(' Reporter'))}</th>" for t in REPORTER_TYPE_ORDER)
-    body = "".join(
-        f"<tr><td>{esc(REPORTER_STATUS_LABELS[status])}</td>"
-        + "".join(f"<td>{esc(counts[status][t])}</td>" for t in REPORTER_TYPE_ORDER)
-        + f"<td>{esc(sum(counts[status].values()))}</td></tr>"
-        for status in statuses
-    )
-    fta_note = f" {NTD_FTA_LINK_CAVEAT}" if fta_read else ""
-    return f"""<section class="feed-details" id="reporters">
-    <h2 class="section-title">NTD reporters in {esc(state)}</h2>
-    <p>FTA's Report Year {esc(coverage["report_year"])} roster lists
-    <strong>{esc(total)} {esc(state)} {"reporter" if total == 1 else "reporters"}</strong>
-    with fixed-route service. {esc(tracked)} of them {"matches" if tracked == 1 else "match"}
-    a feed this site tracks. Reduced and Rural Reporters, the group the shapes.txt
-    requirement reaches in Report Year 2026, make up {esc(joining)} of the {esc(total)}.</p>
-    <table class="leaderboard"><thead><tr><th>Reporters</th>{head}<th>All</th></tr></thead>
-    <tbody>{body}</tbody></table>
-    <p>For a state program checking its own list:
-    <a href="reporters.csv" download>download the {esc(state)} reporter worklist (CSV)</a>.
-    It has one row per reporter with the status shown above.</p>
-    <p class="fineprint">These are counts of NTD reporters, a different unit from the
-    tracked feeds listed above: one operator can publish several feed records, and a
-    regional feed can carry many operators. The two are never added.
-    {NTD_ABSENCE_CAVEAT}, and the fix may belong to FTA's own crosswalk or to a catalog
-    rather than to the agency. A name-based match can miss an agency whose legal name
-    and public name differ.{fta_note} Retrieved {esc(coverage["retrieved_utc"][:10])};
-    sources and terms are in <code>data/ntd/PROVENANCE.md</code>.</p></section>"""
-
-
-def _render_ntd_state_page(
-    state: str,
-    rows: list[StateFeedRow],
-    reporters: list[StateReporter] | None = None,
-    coverage: dict[str, Any] | None = None,
-) -> str:
-    """One state's Report Year 2026 view (/ntd/states/<slug>/): which tracked feeds
-    in the state carry shapes.txt for every trip and provide agency_id, as a
-    worklist for the manager asking about one feed and the state program asking
-    about all of them.
-
-    Counts cover only the feeds where the check ran. A feed it did not run for is
-    listed as "Not checked yet" and left out of every count, so a missing
-    measurement never reads as a pass or a failure. The page states what a
-    published feed contains; reporter type, waivers, and filing dates live in each
-    agency's own NTD filing and in FTA's reporting calendar, and are not shown.
-    """
-    measured = [r for r in rows if r.shapes is not None]
-    counted = [r for r in measured if r.shapes != "flex_only"]
-    flex_only = len(measured) - len(counted)
-    full = sum(1 for r in measured if r.shapes == "ready")
-    partial = sum(1 for r in measured if r.shapes == "at_risk")
-    none_yet = sum(1 for r in measured if r.shapes == "not_ready")
-    unchecked = len(rows) - len(measured)
-    flex_lede = (
-        f" {esc(flex_only)} more {'is a Flex-only feed' if flex_only == 1 else 'are Flex-only feeds'}"
-        " (every trip is demand-response service), listed below and not counted in these numbers."
-        if flex_only
-        else ""
-    )
-    slug = state_slug(state)
-    canonical = f"{BASE_URL}/ntd/states/{slug}/"
-    table_rows = "".join(
-        f'<tr><td><a href="/agency/{esc(r.id)}/">{esc(r.name)}</a></td>'
-        f"<td>{esc(_state_shapes_cell(r))}</td>"
-        f"<td>{esc(_STATE_AGENCY_ID_LABELS.get(r.agency_id or '', 'Not checked yet'))}</td></tr>"
-        for r in rows
-    )
-    unchecked_note = (
-        f"<p>{esc(unchecked)} of the {esc(len(rows))} feeds listed "
-        f"{'has' if unchecked == 1 else 'have'} not been checked for shapes.txt yet. "
-        "They are listed as not checked and left out of the counts above.</p>"
-        if unchecked
-        else ""
-    )
-    shape_links = [
-        f'<a href="/fix/{code}/">{code}</a>'
-        for code in ("unused_shape", "stop_too_far_from_shape")
-        if code in FIX_CODES_WITH_PAGES
-    ]
-    shape_guides = (
-        " Two validator notices commonly follow new shapes: " + " and ".join(shape_links) + "."
-        if shape_links
-        else ""
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("NTD readiness", "/ntd/"), ("shapes.txt, explained", "/ntd/shapes/"), (state, None)])}
-    <a class="backlink" href="/ntd/shapes/">&larr; shapes.txt, explained</a>
-    <h1 class="page-title">{esc(state)} transit feeds and the NTD shapes.txt requirement.</h1>
-    <p class="page-lede">Of the {esc(len(counted))} {esc(state)} feeds this site tracks and
-    has checked for shapes.txt, <strong>{esc(full)} carry a shape for every trip</strong>,
-    {esc(partial)} cover some trips, and {esc(none_yet)} {"has" if none_yet == 1 else "have"} no shapes yet.{flex_lede}</p>
-
-    <section class="feed-details"><h2 class="section-title">What the requirement says</h2>
-    <p>FTA's July 2025 final notice makes shapes.txt part of the GTFS that NTD reporters with
-    fixed-route service publish: Full Reporters from Report Year 2025, and Reduced, Rural,
-    and Tribal Reporters from Report Year 2026. The same notice makes agency_id a required
-    field from Report Year 2025, where it had been required only when a feed names several
-    agencies. This page does not say which reporter type a feed belongs to, and filing dates
-    are FTA's to set: check your reporter type in your own NTD filing and the due date in
-    FTA's NTD reporting calendar. See
-    <a href="/ntd/shapes/">the shapes.txt explainer</a> for the rule and its sources.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">Tracked {esc(state)} feeds</h2>
-    <table class="leaderboard"><thead><tr><th>Agency</th><th>shapes.txt</th>
-    <th>agency_id</th></tr></thead><tbody>{table_rows}</tbody></table>
-    <p class="fineprint">{_FLEX_SHAPES_CAVEAT}</p>
-    {unchecked_note}
-    <p class="fineprint">{_SHAPES_NOTICE_QUOTE} The
-    shapes.txt column counts something simpler and stricter: whether every trip in trips.txt
-    carries a shape_id that matches a path in shapes.txt. The agency_id column reads agency.txt
-    only; the notice also names routes.txt and fare_attributes.txt. Each row reflects the
-    feed's most recent scoring run. Absence from this list means a feed is not tracked here, not that it
-    is out of compliance.</p></section>
-
-    {_state_reporters_section(state, reporters, coverage)}
-
-    <section class="feed-details"><h2 class="section-title">If your feed is on the list</h2>
-    <p>Ask whoever builds your GTFS export for shapes.txt with trips.shape_id set to
-    match, republish, and the next completed scoring run re-checks the feed.{shape_guides}</p>
-    <p>Not tracked here? <a href="/try.html">Paste your feed's URL</a> to grade it in about
-    a minute, or run <a href="/check/">the pre-publish check</a> on an export you have not
-    published yet; that one reads the zip in your browser and uploads nothing.</p></section>
-
-    <p class="fineprint">This page is a data-quality heads-up, not an official compliance
-    determination or legal advice. The official record is each agency's own NTD filing and
-    annual <a href="https://www.transit.dot.gov/ntd">D-10 certification</a>. Source:
-    <a href="{_FEDERAL_REGISTER_RY2026}">NTD reporting changes for report years 2025 and
-    2026</a>.</p>"""
-    description = (
-        f"Which tracked {state} transit feeds carry shapes.txt for every trip and provide "
-        "agency_id, two items in FTA's NTD GTFS requirement."
-    )
-    jsonld = _tech_article_jsonld(
-        headline=f"{state} transit feeds and the NTD shapes.txt requirement",
-        description=description,
-        canonical=canonical,
-        about={"@type": "Thing", "name": "GTFS shapes.txt NTD requirement"},
-    )
-    return _page(
-        title=_ntd_state_title(state),
-        description=description,
-        canonical=canonical,
-        wide=True,
-        body=body,
-        jsonld=jsonld,
-    )
-
-
-def _ntd_state_title(state: str) -> str:
-    """The NTD state page title: what an agency searching for it types first.
-
-    ADR 0081: "<state> transit GTFS for NTD" names the search, and the tail
-    names the two checks the page lists. A state name too long for the full
-    tail takes the shorter one; the page never claims a check it does not run.
-    """
-    for tail in (": shapes.txt and agency_id", ": shapes.txt check"):
-        title = f"{state} transit GTFS for NTD{tail}"
-        if len(title) <= _TITLE_MAX:
-            return title
-    stem = " transit GTFS for NTD"
-    return f"{_ellipsize_words(state, _TITLE_MAX - len(stem))}{stem}"
-
-
-def _write_ntd_state_pages(
-    write: Callable[..., None], artifacts: list[dict[str, Any]]
-) -> dict[str, str]:
-    """Write one page per state with enough measured feeds
-    (``ntd.MIN_STATE_PAGE_FEEDS``): the same RY2026 checks as a worklist, for the
-    manager asking about one feed and the state program asking about all of them.
-    Returns state name -> site path for the hub tables to link."""
-    links: dict[str, str] = {}
-    # Reporter-side rows, regrouped by state. Both are None together when the
-    # committed snapshot does not reconcile, and the section then renders nowhere.
-    coverage = published_reporter_coverage()
-    by_state = state_reporters() if coverage is not None else None
-    for state, rows in ntd_state_pages(artifacts).items():
-        links[state] = f"/ntd/states/{state_slug(state)}/"
-        reporters = (by_state or {}).get(state)
-        if reporters and coverage:
-            write(
-                f"ntd/states/{state_slug(state)}/reporters.csv",
-                state_reporter_csv(reporters, report_year=coverage["report_year"]),
-            )
-        write(
-            f"ntd/states/{state_slug(state)}/index.html",
-            _render_ntd_state_page(state, rows, reporters, coverage),
-            f"{BASE_URL}{links[state]}",
-            # The newest scoring run among the feeds the page lists.
-            lastmod=newest_data_date(r.snapshot_date for r in rows),
-        )
-    return links
-
-
-def _render_disappeared_page() -> str:
-    """The symptom-first explainer (/guide/disappeared-from-trip-planners/): why an
-    agency's service vanishes from Google Maps, Apple Maps, and Transit, and the
-    order to check the causes.
-
-    Riders and managers search the symptom ("bus route not showing in google
-    maps"), not a notice code, so this page meets that query in plain language
-    and funnels to the fix library, the agency's own scorecard page, and the
-    pre-publish check. Static content: no rollup payload, so the page stands
-    whether or not any pipeline has run. Like every page here, it explains and
-    never shames; the premise is that the buses are still running and the data
-    stopped saying so.
-    """
-    canonical = f"{BASE_URL}/guide/disappeared-from-trip-planners/"
-    body = f"""    {_breadcrumb([("Home", "/"), ("Why agencies disappear from trip planners", None)])}
-    <h1 class="page-title">Why did my agency disappear from Google Maps?</h1>
-    <p class="page-lede">The buses are still running, but riders opening Google Maps,
-    Apple Maps, or the Transit app can no longer find them. When that happens, the
-    service did not stop; the data did. Trip planners read your published GTFS feed on
-    their own schedule, and they drop service silently when the feed goes stale, breaks,
-    or moves. These are the causes, in the order worth checking.</p>
-
-    <section class="feed-details"><h2 class="section-title">1. The feed expired</h2>
-    <p>The most common cause. Every GTFS feed carries service calendars, and many carry
-    an explicit end date in feed_info.txt. The day the last calendar runs out, planners
-    stop showing your trips, without warning riders first. The fix is usually a same-day
-    re-export; the durable fix is publishing on a schedule so expiry never gets close.</p>
-    <p>Start with <a href="/fix/scorecard_feed_expired/">the feed has already expired</a>,
-    and the early warnings for a feed expiring
-    <a href="/fix/feed_expiration_date7_days/">within 7 days</a> or
-    <a href="/fix/feed_expiration_date30_days/">within 30 days</a>.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">2. The feed URL stopped
-    working</h2>
-    <p>Planners fetch your feed from a fixed URL. A website redesign that moves the zip
-    file, a lapsed TLS certificate, or a host outage all look the same from the outside:
-    the fetch fails, and after enough failed fetches your service ages out of the apps.
-    This is easy to miss because the website itself may look fine to a person.</p>
-    <p>Your agency's scorecard page shows when this site last fetched your feed
-    successfully; a long-failing fetch there usually means the planners are failing
-    too. (Details on how this site fetches feeds are on the
-    <a href="/fetcher/">fetcher page</a>.)</p></section>
-
-    <section class="feed-details"><h2 class="section-title">3. The calendar has a gap or
-    lives too far in the future</h2>
-    <p>A feed can be current and still describe no service for the next few weeks, for
-    example when an export carries next quarter's calendars but drops the current
-    one. Riders see nothing during the gap. See
-    <a href="/fix/big_gap_in_service/">a big gap in service</a> and
-    <a href="/fix/expired_calendar/">expired service calendars</a>.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">4. The feed moved and the
-    aggregators were not told</h2>
-    <p>Publishing a feed at a new URL is not enough; the places planners discover feeds
-    have to learn the new address too. That usually means updating your entry in the
-    <a href="https://mobilitydatabase.org/">Mobility Database</a>, your listing with any
-    state or regional data program, and your feed configuration in
-    <a href="https://support.google.com/transitpartners/">Google's transit partner
-    tools</a> if your agency manages one. If this site tracks your feed at an old
-    address, <a href="/submit.html">tell us the new one</a>.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">5. An export change broke the
-    feed</h2>
-    <p>Less common, but a scheduling-software upgrade or a settings change can produce a
-    feed with errors severe enough that a planner rejects the whole file. The free
-    <a href="/check/">pre-publish check</a> runs the canonical validator in your browser
-    before the feed goes out the door, so a broken export never reaches riders.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">Check your feed right now</h2>
-    <p>Find your agency on <a href="/agencies/">the agency list</a> for its current
-    grade, refresh status, and expiry outlook, or run
-    <a href="/try.html">an instant score</a> on any feed URL. If you maintain a feed,
-    <a href="/subscribe.html">subscribe to feed-health alerts</a> and the expiration
-    warning arrives before the silence does.</p></section>
-
-    <p class="fineprint">Each trip planner ingests feeds on its own rules and timetable,
-    so this page describes the common causes, not any planner's official policy. The
-    durable protection is the same in every case: publish on a schedule, and watch the
-    feed the way riders depend on it.</p>"""
-    jsonld = _tech_article_jsonld(
-        headline="Why did my agency disappear from Google Maps?",
-        description=(
-            "The five reasons a transit agency's service vanishes from Google Maps, Apple "
-            "Maps, and Transit, in the order to check them: expired feeds, broken feed "
-            "URLs, calendar gaps, unannounced feed moves, and broken exports."
-        ),
-        canonical=canonical,
-        about={"@type": "Thing", "name": "GTFS feed troubleshooting"},
-    )
-    return _page(
-        title="Why did my agency disappear from Google Maps? — GTFS Scorecard",
-        description=(
-            "The buses are still running but riders can't find them: the five GTFS feed "
-            "problems that make a transit agency vanish from trip planners."
-        ),
-        canonical=canonical,
-        wide=True,
-        body=body,
-        jsonld=jsonld,
-    )
-
-
-_ACCESS_BAND_LABELS = {
-    "most": "Nearly every stop marked",
-    "some": "Some stops marked",
-    "none": "No accessibility data yet",
-}
-
-
-def _portable_rollup_table(
-    countries: list[dict[str, Any]], columns: list[tuple[str, str, str]]
-) -> str:
-    """Country-first aggregate table with nested covered subdivisions.
-
-    ``columns`` is ``(payload key, heading, suffix)``. The API remains the
-    authoritative machine contract; this is its small accessible HTML twin.
-    """
-    if not countries:
-        return ""
-
-    def cells(row: dict[str, Any]) -> str:
-        parts = []
-        for key, _label, suffix in columns:
-            value = row.get(key)
-            rendered = "&mdash;" if value is None else f"{esc(value)}{suffix}"
-            parts.append(f"<td>{rendered}</td>")
-        return "".join(parts)
-
-    rows: list[str] = []
-    subdivision_disclosures: list[str] = []
-    headings = "".join(f'<th scope="col">{esc(label)}</th>' for _key, label, _ in columns)
-    for country in countries:
-        label = str(country.get("country_name") or country.get("country_code") or "Unlocated")
-        rows.append(f'<tr><th scope="row"><bdi>{esc(label)}</bdi></th>{cells(country)}</tr>')
-        subdivisions = country.get("subdivisions") or []
-        if not subdivisions:
-            continue
-        subdivision_rows: list[str] = []
-        for subdivision in subdivisions:
-            sub_label = str(subdivision.get("subdivision_name") or "Unlocated")
-            subdivision_rows.append(
-                f'<tr><th scope="row"><span aria-hidden="true">↳ </span><bdi>{esc(sub_label)}</bdi>'
-                f'<span class="visually-hidden">, <bdi>{esc(label)}</bdi></span></th>'
-                f"{cells(subdivision)}</tr>"
-            )
-        noun = "subdivision" if len(subdivisions) == 1 else "subdivisions"
-        subdivision_disclosures.append(
-            '<details class="subdivision-rollup"><summary>Show '
-            f"{len(subdivisions)} covered {noun} in <bdi>{esc(label)}</bdi></summary>"
-            '<div class="table-wrap"><table class="leaderboard">'
-            f'<caption class="visually-hidden">Covered subdivisions in {esc(label)}</caption>'
-            f'<thead><tr><th scope="col">Subdivision</th>{headings}</tr></thead>'
-            f"<tbody>{''.join(subdivision_rows)}</tbody></table></div></details>"
-        )
-    return (
-        '<section class="feed-details"><h2 class="section-title">By country and subdivision</h2>'
-        '<div class="table-wrap"><table class="leaderboard"><thead><tr>'
-        f'<th scope="col">Location</th>{headings}</tr></thead>'
-        f"<tbody>{''.join(rows)}</tbody></table></div>"
-        f"{''.join(subdivision_disclosures)}</section>"
-    )
-
-
-def _access_sections(coverage: dict[str, Any]) -> str:
-    """The accessibility-data coverage sections, inside the What-feeds-publish
-    page: how many feeds let a wheelchair user plan a trip at all (the share of
-    stops carrying ``wheelchair_boarding``), across the corpus and by U.S. state, with the
-    most complete feeds highlighted. Changes no grade; framed as coverage to
-    build on, for the advocate and the program staff who support them."""
-    count = coverage.get("measured_feed_record_count", coverage.get("agency_count", 0))
-    comparable_count = _guarded_comparison_count(coverage)
-    raw_count = coverage.get("feed_record_count", 0)
-    bands = coverage.get("bands", {})
-    if comparable_count > 0 and count:
-        band_rows = "".join(
-            f"<tr><td>{esc(_ACCESS_BAND_LABELS.get(key, key))}</td>"
-            f"<td>{esc(bands.get(key, 0))}</td></tr>"
-            for key in ("most", "some", "none")
-        )
-        band_chart = _service_bar_chart(
-            [
-                (
-                    _ACCESS_BAND_LABELS[key],
-                    round(100 * int(bands.get(key, 0)) / count, 1),
-                    f"{bands.get(key, 0)} of {count} feeds",
-                )
-                for key in ("most", "some", "none")
-            ],
-            title="Stop-level accessibility coverage",
-            note="Share of feeds in each coverage band.",
-            css_class="access-coverage-chart",
-        )
-        band_table = (
-            '<section class="feed-details"><h2 class="section-title">Where feeds stand</h2>'
-            f'{band_chart}<details class="viz-data"><summary>Show the table</summary>'
-            '<table class="leaderboard"><thead><tr><th>Stop-level coverage</th>'
-            f"<th>Feeds</th></tr></thead><tbody>{band_rows}</tbody></table></details></section>"
-        )
-        complete = coverage.get("most_complete", [])
-        complete_rows = "".join(
-            f'<tr><td><a href="/agency/{esc(m["id"])}/"><bdi>{esc(m["name"])}</bdi></a></td>'
-            f"<td><bdi>{esc(_location_label(m))}</bdi></td><td>{esc(m['pct'])}%</td></tr>"
-            for m in complete
-        )
-        complete_table = (
-            (
-                '<section class="feed-details"><h2 class="section-title">Most complete</h2>'
-                '<p class="page-lede">Feed records whose stops are the most fully marked for '
-                "wheelchair access. A target to aim for.</p>"
-                '<table class="leaderboard"><thead><tr><th>Feed record</th><th>Location</th>'
-                f"<th>Stops marked</th></tr></thead><tbody>{complete_rows}</tbody></table></section>"
-            )
-            if complete
-            else ""
-        )
-        state_rows = "".join(
-            f"<tr><td>{esc(s['state'])}</td>"
-            f"<td>{esc(s.get('feed_records', s.get('agencies', 0)))}</td>"
-            f"<td>{esc(s.get('average_boarding_pct'))}%</td><td>{esc(s['most'])}</td>"
-            f"<td>{esc(s['none'])}</td></tr>"
-            for s in coverage.get("states", [])
-        )
-        state_table = (
-            '<section class="feed-details"><h2 class="section-title">United States by state</h2>'
-            '<table class="leaderboard"><thead><tr><th>State</th><th>Feed records</th>'
-            "<th>Avg stops marked</th><th>Nearly all</th><th>None yet</th></tr></thead>"
-            f"<tbody>{state_rows}</tbody></table></section>"
-        )
-        location_table = _portable_rollup_table(
-            coverage.get("countries") or [],
-            [
-                ("feed_records", "Feed records", ""),
-                ("average_boarding_pct", "Avg stops marked", "%"),
-                ("most", "Nearly all", ""),
-                ("none", "None yet", ""),
-            ],
-        )
-        lead = (
-            f"Across {esc(count)} feeds, an average of "
-            f"<strong>{esc(coverage.get('average_boarding_pct'))}% of stops</strong> carry "
-            "wheelchair-access information. When a stop is unmarked, a rider who uses a "
-            "wheelchair cannot tell from a trip planner whether they can board there."
-        )
-    elif comparable_count <= 0:
-        band_table = complete_table = state_table = location_table = ""
-        lead = (
-            "Cross-feed accessibility coverage is unavailable until current-contract "
-            "checks create a comparable feed-record cohort. This snapshot makes no "
-            "corpus-wide completeness or named-feed claim."
-        )
-    else:
-        band_table = complete_table = state_table = location_table = ""
-        lead = (
-            f"{comparable_count} feed records meet the comparison contract, but none has "
-            "a readable accessibility-detail block yet."
-        )
-    comparison_note = (
-        f"The directory contains {esc(raw_count)} published feed records; "
-        f"{esc(comparable_count)} meet {_comparison_contract_text(coverage.get('comparison') or {})}, "
-        f"and {esc(count)} supply the accessibility detail used here."
-        if comparable_count > 0
-        else f"The directory contains {esc(raw_count)} published feed records. "
-        "No cross-feed denominator is published for this snapshot."
-    )
-    return f"""<p class="page-lede">{lead}
-    <strong>What this measures:</strong> whether feeds publish the data, never
-    whether a stop is physically usable.</p>
-    <div class="section-grid">
-    {band_table}
-    {complete_table}
-    </div>
-    {location_table}
-    {state_table}
-    <p class="fineprint">Coverage is the share of a feed's stops carrying
-    <code>wheelchair_boarding</code> and trips carrying <code>wheelchair_accessible</code>,
-    the portable GTFS accessibility fields used by trip planners. California's
-    Transit Data Guidelines are one regional source for this published scoring profile,
-    not its worldwide authority. It never changes a grade. The
-    same data is at <a href="/api/v1/accessibility.json">the accessibility API
-    (accessibility.json)</a>. This page is about data completeness; for how this site itself
-    meets <abbr title="Web Content Accessibility Guidelines">WCAG</abbr>, see
-    <a href="/accessibility/">Accessibility</a>. {comparison_note}</p>"""
-
-
-def _render_adoption_page(adoption: dict[str, Any], coverage: dict[str, Any]) -> str:
-    """What feeds publish (/adoption/): the capability-adoption view (flexible
-    service, fares and Fares v2, station pathways, translations) and the accessibility-data
-    coverage view, one page instead of two with identical skeletons. Reads the
-    the corpus adoption and accessibility-coverage rollups.
-    Changes no grade; a lens on where the spec is spreading, framed as adoption
-    to encourage. The retired /access/ URL redirects to #access here."""
-    count = adoption.get("measured_feed_record_count", adoption.get("agency_count", 0))
-    comparable_count = _guarded_comparison_count(adoption)
-    raw_count = adoption.get("feed_record_count", 0)
-    if comparable_count > 0 and count:
-        capabilities = [
-            ("Flexible (demand-responsive) service", adoption.get("flex") or {}),
-            ("Fare data (any model)", adoption.get("fares") or {}),
-            ("Fare data using Fares v2", adoption.get("fares_v2") or {}),
-            ("Station accessibility (pathways)", adoption.get("pathways") or {}),
-            ("Step-free station paths", adoption.get("step_free") or {}),
-            ("Contactless payment declared (cEMV)", adoption.get("cemv") or {}),
-            ("Translated rider information", adoption.get("translations") or {}),
-        ]
-
-        def cap_row(label: str, share: dict[str, Any] | None) -> str:
-            s = share or {}
-            return (
-                f"<tr><td>{esc(label)}</td><td>{esc(s.get('count', 0))}</td>"
-                f"<td>{esc(s.get('measured_feed_record_count', count))}</td>"
-                f"<td>{esc(s.get('pct', 0))}%</td></tr>"
-            )
-
-        cap_rows = "".join(cap_row(label, share) for label, share in capabilities)
-        cap_chart = _service_bar_chart(
-            [
-                (
-                    label,
-                    float(share.get("pct", 0)),
-                    f"{share.get('count', 0)} of "
-                    f"{share.get('measured_feed_record_count', count)} measured feeds",
-                )
-                for label, share in sorted(
-                    capabilities, key=lambda row: float(row[1].get("pct", 0)), reverse=True
-                )
-            ],
-            title="Adoption by capability",
-            note="Share of tracked feeds publishing each optional capability.",
-            css_class="adoption-chart",
-        )
-        cap_table = (
-            '<section class="feed-details"><h2 class="section-title">What feeds publish</h2>'
-            f'{cap_chart}<details class="viz-data"><summary>Show the table</summary>'
-            '<table class="leaderboard"><thead><tr><th>Capability</th><th>Feeds</th>'
-            "<th>Measured feeds</th>"
-            f"<th>Share</th></tr></thead><tbody>{cap_rows}</tbody></table></details></section>"
-        )
-        flex_sample = adoption.get("flex_sample", [])
-        flex_rows = "".join(
-            f'<tr><td><a href="/agency/{esc(m["id"])}/"><bdi>{esc(m["name"])}</bdi></a></td>'
-            f"<td><bdi>{esc(_location_label(m))}</bdi></td></tr>"
-            for m in flex_sample
-        )
-        flex_table = (
-            (
-                '<section class="feed-details"><h2 class="section-title">Publishing flexible '
-                'service</h2><p class="page-lede">Feeds that already describe demand-responsive or '
-                "dial-a-ride service in GTFS-Flex, so a trip planner can offer it.</p>"
-                '<table class="leaderboard"><thead><tr><th>Feed record</th><th>Location</th></tr></thead>'
-                f"<tbody>{flex_rows}</tbody></table></section>"
-            )
-            if flex_sample
-            else ""
-        )
-        translation_sample = adoption.get("translations_sample", [])
-        translation_rows = "".join(
-            f'<tr><td><a href="/agency/{esc(m["id"])}/"><bdi>{esc(m["name"])}</bdi></a></td>'
-            f"<td><bdi>{esc(_location_label(m))}</bdi></td>"
-            f"<td>{esc(', '.join(m.get('languages') or []))}</td>"
-            f"<td>{esc(m.get('translation_count', 0))}</td></tr>"
-            for m in translation_sample
-        )
-        translation_table = (
-            (
-                '<section class="feed-details"><h2 class="section-title">Publishing translations</h2>'
-                '<p class="page-lede">Feeds with usable rider-facing text in '
-                "<code>translations.txt</code>.</p>"
-                '<table class="leaderboard"><thead><tr><th>Feed record</th><th>Location</th>'
-                "<th>Language tags</th><th>Rows</th></tr></thead>"
-                f"<tbody>{translation_rows}</tbody></table></section>"
-            )
-            if translation_sample
-            else ""
-        )
-        state_rows = "".join(
-            f"<tr><td>{esc(s['state'])}</td>"
-            f"<td>{esc(s.get('feed_records', s.get('agencies', 0)))}</td>"
-            f"<td>{esc(s['flex'])}</td><td>{esc(s['fares'])}</td>"
-            f"<td>{esc(s['fares_v2'])}</td><td>{esc(s['pathways'])}</td>"
-            f"<td>{esc(s.get('translations', 0))} of "
-            f"{esc(s.get('translations_measured', 0))}</td></tr>"
-            for s in adoption.get("states", [])
-        )
-        state_table = (
-            '<section class="feed-details"><h2 class="section-title">United States by state</h2>'
-            '<table class="leaderboard"><thead><tr><th>State</th><th>Feed records</th>'
-            "<th>Flex</th><th>Fares</th><th>Fares v2</th><th>Pathways</th>"
-            "<th>Translations (of measured)</th></tr></thead>"
-            f"<tbody>{state_rows}</tbody></table></section>"
-        )
-        location_table = _portable_rollup_table(
-            adoption.get("countries") or [],
-            [
-                ("feed_records", "Feed records", ""),
-                ("flex", "Flex", ""),
-                ("fares", "Fares", ""),
-                ("fares_v2", "Fares v2", ""),
-                ("pathways", "Pathways", ""),
-                ("translations", "Translations", ""),
-                ("translations_measured", "Translation measured", ""),
-            ],
-        )
-        flex_s = adoption.get("flex", {})
-        fares = adoption.get("fares", {})
-        v2 = adoption.get("fares_v2", {})
-        paths = adoption.get("pathways", {})
-        translations = adoption.get("translations", {})
-        translation_denominator = translations.get("measured_feed_record_count", 0)
-        translation_sentence = (
-            f" Among {esc(translation_denominator)} feeds measured for translations, "
-            f"<strong>{esc(translations.get('pct', 0))}%</strong> publish rider-facing translations."
-            if translation_denominator
-            else " Translation adoption will appear after current feeds are measured."
-        )
-        lead = (
-            f"Across {esc(count)} feeds, <strong>{esc(flex_s.get('pct', 0))}%</strong> publish "
-            f"flexible (demand-responsive) service, <strong>{esc(fares.get('pct', 0))}%</strong> "
-            f"publish fare data ({esc(v2.get('pct', 0))}% using the newer Fares v2), and "
-            f"<strong>{esc(paths.get('pct', 0))}%</strong> model stations with accessible paths. "
-            "These are optional parts of GTFS; adoption shows where the spec is spreading."
-            f"{translation_sentence}"
-        )
-    elif comparable_count <= 0:
-        cap_table = flex_table = translation_table = state_table = location_table = ""
-        lead = (
-            "Cross-feed capability adoption is unavailable until current-contract checks "
-            "create a comparable feed-record cohort. This snapshot makes no adoption-rate "
-            "or named-feed claim."
-        )
-    else:
-        cap_table = flex_table = translation_table = state_table = location_table = ""
-        lead = (
-            f"{comparable_count} feed records meet the comparison contract, but none has "
-            "a readable capability-detail block yet."
-        )
-    comparison_note = (
-        f"The directory contains {esc(raw_count)} published feed records; "
-        f"{esc(comparable_count)} meet {_comparison_contract_text(adoption.get('comparison') or {})}, "
-        f"and {esc(count)} supply the capability detail used here."
-        if comparable_count > 0
-        else f"The directory contains {esc(raw_count)} published feed records. "
-        "No cross-feed denominator is published for this snapshot."
-    )
-    jump = (
-        '<nav class="grade-jump" aria-label="Jump to section">Jump to: '
-        '<a href="#features">Optional features</a> · '
-        '<a href="#access">Accessibility data coverage</a></nav>'
-    )
-    body = f"""    {_breadcrumb([("Home", "/"), ("What feeds publish", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">What feeds publish.</h1>
-    <p class="page-lede">{lead}</p>
-    <p class="page-lede"><strong>What this measures:</strong> adoption of optional
-    parts of the spec, never quality. None of these counts changes a grade, and a
-    feed without them is early, not failing.</p>
-    <p><a class="button-link" href="/app/#/?view=features">Build a feature shortlist</a></p>
-    {jump}
-    <section id="features" aria-labelledby="features-h" tabindex="-1">
-      <h2 class="section-title" id="features-h">Optional parts of GTFS</h2>
-      <div class="section-grid">
-      {cap_table}
-      {flex_table}
-      {translation_table}
-      </div>
-      {location_table}
-      {state_table}
-    </section>
-    {_route_rule()}
-    <section id="access" aria-labelledby="access-h" tabindex="-1">
-      <h2 class="section-title" id="access-h">Accessibility data coverage</h2>
-      {_access_sections(coverage)}
-    </section>
-    <p class="plain-summary"><strong>In plain words:</strong> a feed does not need any of these to
-    earn a good grade. This tracks where optional parts of GTFS are catching on, so an
-    agency can see what peers publish and a program can see where to help next.</p>
-    <p class="fineprint">Adoption is read from each feed's own files: GTFS-Flex
-    (<code>locations.geojson</code>, <code>booking_rules.txt</code>), fare data
-    (<code>fare_attributes.txt</code> for the legacy model, <code>fare_products.txt</code> and
-    <code>fare_leg_rules.txt</code> for Fares v2), and GTFS-Pathways (<code>pathways.txt</code>,
-    <code>levels.txt</code>), plus rider-facing translations (<code>translations.txt</code>).
-    It never changes a grade. The same data is at
-    <a href="/api/v1/adoption.json">the adoption API (adoption.json)</a>.
-    {comparison_note}</p>"""
-    return _page(
-        title="What feeds publish — GTFS Scorecard",
-        description=(
-            "Which GTFS features covered transit feeds publish: flexible service, fares, "
-            "Fares v2, pathways, translations, and how complete their accessibility data is."
-        ),
-        canonical=f"{BASE_URL}/adoption/",
-        body=_strip_blank_line_whitespace(body),
-        wide=True,
-    )
-
-
-_STALENESS_BUCKETS: tuple[tuple[str, Callable[[float], bool]], ...] = (
-    ("under 1 day", lambda d: d < 1),
-    ("1-2 days", lambda d: 1 <= d < 3),
-    ("3-7 days", lambda d: 3 <= d < 8),
-    ("over 7 days", lambda d: d >= 8),
-)
-
-
-def _staleness_distribution(
-    catalog: list[dict[str, Any]], now: dt.datetime
-) -> list[tuple[str, int]]:
-    """Bucket every tracked agency's snapshot age (catalog[i]["retrieved_at"],
-    which is the artifact's generated_at) so /status/ can answer "how fresh is
-    this dataset right now" without trusting the maintainer's word (FIX-11's
-    "excellent looks like" bar). An unparsable or missing timestamp counts as
-    "unknown" rather than being silently dropped."""
-    counts: dict[str, int] = {label: 0 for label, _ in _STALENESS_BUCKETS}
-    unknown = 0
-    for row in catalog:
-        raw = row.get("retrieved_at")
-        try:
-            when = dt.datetime.fromisoformat(str(raw))
-            if when.tzinfo is None:
-                when = when.replace(tzinfo=dt.UTC)
-        except (TypeError, ValueError):
-            unknown += 1
-            continue
-        age_days = max(0.0, (now - when).total_seconds() / 86400)
-        for label, test in _STALENESS_BUCKETS:
-            if test(age_days):
-                counts[label] += 1
-                break
-    result = [(label, counts[label]) for label, _ in _STALENESS_BUCKETS]
-    if unknown:
-        result.append(("unknown", unknown))
-    return result
-
-
-def _status_shard_rows(shards: list[dict[str, Any]]) -> str:
-    rows = []
-    for s in shards:
-        rows.append(
-            "<tr>"
-            f"<td>{esc(str(s.get('shard', '')))}</td>"
-            f"<td>{s.get('scored', 0)}</td>"
-            f"<td>{s.get('reused', 0)}</td>"
-            f"<td>{s.get('unreachable', 0)}</td>"
-            f"<td>{s.get('mirrored', 0)}</td>"
-            f"<td>{s.get('cache_hit', 0)}</td>"
-            f"<td>{s.get('wall_clock_seconds', 0):.0f}s</td>"
-            "</tr>"
-        )
-    return "".join(rows)
-
-
-def _scope_run_summary(
-    run_summary: dict[str, Any] | None, catalog: list[dict[str, Any]]
-) -> dict[str, Any] | None:
-    """Bound named run evidence to currently published feed records.
-
-    Aggregate shard counts still describe the historical run's attempted set.
-    Removed records are counted, never retained as dead public links or names.
-    The transform is idempotent so both the API boundary and HTML helper can
-    apply it defensively.
-    """
-    if run_summary is None:
-        return None
-    published_ids = {str(row.get("id") or "") for row in catalog}
-    published_ids.discard("")
-
-    def _scope_named_unreachable(record: dict[str, Any]) -> dict[str, Any]:
-        raw = [str(agency_id) for agency_id in record.get("unreachable_agencies", [])]
-        current = [agency_id for agency_id in raw if agency_id in published_ids]
-        source = int(record.get("source_unreachable_agency_count", len(raw)))
-        outside = int(
-            record.get(
-                "unreachable_outside_current_published_set",
-                max(0, source - len(current)),
-            )
-        )
-        result = dict(record)
-        result.update(
-            {
-                "unreachable_agencies": current,
-                "source_unreachable_agency_count": source,
-                "current_published_unreachable_count": len(current),
-                "unreachable_outside_current_published_set": outside,
-            }
-        )
-        return result
-
-    raw_ids = [str(agency_id) for agency_id in run_summary.get("unreachable_agencies", [])]
-    current_ids = [agency_id for agency_id in raw_ids if agency_id in published_ids]
-    source_count = int(run_summary.get("source_unreachable_agency_count", len(raw_ids)))
-    omitted = int(
-        run_summary.get(
-            "unreachable_outside_current_published_set",
-            max(0, source_count - len(current_ids)),
-        )
-    )
-    scoped = dict(run_summary)
-    scoped.update(
-        {
-            "unreachable_agencies": current_ids,
-            "source_unreachable_agency_count": source_count,
-            "current_published_unreachable_count": len(current_ids),
-            "unreachable_outside_current_published_set": omitted,
-            "published_feed_record_count": len(published_ids),
-            "shards": [
-                _scope_named_unreachable(shard)
-                for shard in run_summary.get("shards", [])
-                if isinstance(shard, dict)
-            ],
-            "scope_note": (
-                "Aggregate counts describe the feed-record set attempted by that run. "
-                "Named unreachable records are restricted to the current published catalog; "
-                "records outside that catalog are counted but not named or linked."
-            ),
-        }
-    )
-    return scoped
-
-
-def _status_evidence_section(
-    run_summary: dict[str, Any] | None, catalog: list[dict[str, Any]], now: dt.datetime
-) -> str:
-    """The latest-run-evidence half of /status/ (FIX-11,
-    docs/ideation/02-large-scale-fixes.md): what the latest scheduled run did --
-    shard outcomes, unreachable feeds, mirror fallbacks, validator cache hits --
-    plus how stale the published catalog is right now. Users are asked to trust
-    scheduled refreshes happened; the operational evidence used to live only in private
-    Actions logs, so one shard failing left ~1/12 of feed records silently showing
-    older data with no signal anywhere on the site. This section is that
-    signal, built entirely from data/artifacts/run/latest.json (merged by
-    `scorecard run-summary merge` in the collect job) and the same catalog the
-    directory page reads -- no separate trust required. Returns a fragment (no
-    page chrome); composed into the combined /status/ page by `_render_status`
-    alongside `_status_commitment_section`."""
-    run_summary = _scope_run_summary(run_summary, catalog)
-    staleness = _staleness_distribution(catalog, now)
-    staleness_rows = "".join(
-        f"<tr><td>{esc(label)}</td><td>{count}</td></tr>" for label, count in staleness
-    )
-    staleness_chart = _bucket_chart(
-        staleness,
-        title="Snapshot age distribution",
-        note=f"All {len(catalog)} tracked feed scorecards, grouped by snapshot age.",
-        css_class="staleness-chart",
-        accessible_unit="feed scorecard",
-    )
-
-    if run_summary is None:
-        run_section = """    <section class="feed-details"><h3 class="section-title">Run summary</h3>
-    <p>No run-health summary has been published yet. This page fills in the day after the
-    first run that writes <code>data/artifacts/run/latest.json</code>.</p></section>"""
-    else:
-        generated_at = dt.datetime.fromisoformat(run_summary["generated_at"])
-        degraded = bool(run_summary.get("degraded"))
-        threshold_pct = round(run_summary.get("degraded_threshold", 0) * 100)
-        badge_class = "pill-warn" if degraded else "pill-ok"
-        badge_text = "Run completed with warnings" if degraded else "Run completed"
-        unreachable_agencies = run_summary.get("unreachable_agencies", [])
-        omitted_unreachable = int(run_summary.get("unreachable_outside_current_published_set", 0))
-        names_by_id = {row["id"]: row["name"] for row in catalog}
-        # ADR 0070: a record we chose not to request says why, so a reader can
-        # tell "robots.txt asked us not to" from "the publisher was down".
-        run_reasons = run_summary.get("unreachable_reasons") or {}
-        not_fetched_reasons = {
-            str(aid): str(reason)
-            for aid, reason in run_reasons.items()
-            if str(reason).startswith("not fetched:")
-        }
-
-        def _unreachable_item(aid: str) -> str:
-            link = f'<a href="/agency/{esc(aid)}/">{esc(names_by_id.get(aid, aid))}</a>'
-            note = not_fetched_reasons.get(str(aid))
-            return f"<li>{link} ({esc(note)})</li>" if note else f"<li>{link}</li>"
-
-        current_unreachable_list = (
-            "<ul>" + "".join(_unreachable_item(aid) for aid in unreachable_agencies) + "</ul>"
-            if unreachable_agencies
-            else "<p>No currently published feed record was unreachable in this run.</p>"
-        )
-        omitted_note = (
-            f'<p class="fineprint">{omitted_unreachable} additional '
-            f"{'record was' if omitted_unreachable == 1 else 'records were'} part of this "
-            "run's attempted set but are outside the current published catalog. They remain "
-            "in the run totals without being named or linked here.</p>"
-            if omitted_unreachable
-            else ""
-        )
-        unreachable_list = current_unreachable_list + omitted_note
-        # Older merged artifacts carry only the threshold reason, so fall back to
-        # the sentence that reason used to be spelled as rather than going silent.
-        reasons = [str(r) for r in run_summary.get("degraded_reasons", []) if str(r).strip()]
-        if degraded and not reasons:
-            reasons = [
-                f"More than {threshold_pct}% of attempted feed records could not be "
-                "refreshed, so this run exceeded the warning threshold."
-            ]
-        degraded_note = (
-            "".join(f"<p>{esc(reason)}</p>" for reason in reasons)
-            + """<p>Records from the unrefreshed set that remain in the current catalog are
-        listed below.</p>"""
-            if degraded
-            else ""
-        )
-        shard_count = run_summary.get("shard_count", 0)
-        expected_shards = run_summary.get("expected_shard_count")
-        # "across 31 shards" reads as a fact about the size of the run. It is
-        # only a fact about how many shards came back, so name the denominator
-        # when the run recorded one; a reader cannot otherwise see that 31 is
-        # short of 32. With a denominator the noun agrees with it, so a single
-        # surviving shard still reads "1 of 32 shards".
-        if isinstance(expected_shards, int) and expected_shards > 0:
-            shard_word = "shard" if expected_shards == 1 else "shards"
-            shard_phrase = f"{shard_count} of {expected_shards} {shard_word}"
-        else:
-            shard_word = "shard" if shard_count == 1 else "shards"
-            shard_phrase = f"{shard_count} {shard_word}"
-        run_section = f"""    <section class="feed-details"><h3 class="section-title">Run summary</h3>
-    <p><span class="{badge_class}">{badge_text}</span> Recorded
-    {esc(_ago(now, generated_at))} ({esc(utc_stamp(generated_at))}).
-    The run attempted {run_summary.get("agency_count", 0)} feed records across
-    {shard_phrase}. The current catalog contains
-    {run_summary.get("published_feed_record_count", len(catalog))} feed records.</p>
-    <p class="fineprint">The badge describes this scoring run, not agency feed availability.
-    Current direct-URL liveness is reported above.</p>
-    {degraded_note}
-    <dl>
-      <dt>Scored (fresh data this run)</dt><dd>{run_summary.get("scored", 0)}</dd>
-      <dt>Reused (feed unchanged since last check)</dt><dd>{run_summary.get("reused", 0)}</dd>
-      <dt>Unreachable (all attempted records)</dt><dd>{run_summary.get("unreachable", 0)}</dd>
-      <dt>Of those, not fetched because of robots.txt</dt><dd>{run_summary.get("not_fetched", 0)}</dd>
-      <dt>Unreachable records still in the current catalog</dt><dd>{run_summary.get("current_published_unreachable_count", 0)}</dd>
-      <dt>Fell back to the Mobility Database mirror</dt><dd>{run_summary.get("mirrored", 0)}</dd>
-      <dt>Validator cache hits</dt><dd>{run_summary.get("cache_hit", 0)}</dd>
-    </dl>
-    </section>
-
-    <details class="viz-data"><summary>Show per-shard breakdown</summary>
-    <div style="overflow-x:auto"><table class="trend-table">
-      <caption class="visually-hidden">Outcome counts by CI shard</caption>
-      <thead><tr><th scope="col">Shard</th><th scope="col">Scored</th>
-      <th scope="col">Reused</th><th scope="col">Unreachable</th><th scope="col">Mirrored</th>
-      <th scope="col">Cache hit</th><th scope="col">Wall clock</th></tr></thead>
-      <tbody>{_status_shard_rows(run_summary.get("shards", []))}</tbody>
-    </table></div>
-    </details>
-
-    <section class="feed-details"><h3 class="section-title">Feed records unreachable this run</h3>
-    <p>The pipeline could not fetch or validate these currently published feeds in that run;
-    each continues to show its last successful scorecard. A feed host outage is one possible
-    cause, but this evidence does not diagnose why a check failed.</p>
-    {unreachable_list}
-    </section>"""
-
-    return f"""    <h2 class="section-title" id="evidence-h">Latest full scoring run</h2>
-    <p>This section reports one completed scoring run. It separates all attempted records from
-    records that remain in the current catalog and shows the age of each published score.
-    Machine-readable at
-    <a href="/api/v1/run-status.json">/api/v1/run-status.json</a>.</p>
-
-{run_section}
-
-    <section class="feed-details"><h3 class="section-title">Catalog freshness</h3>
-    <p>Age of the most recent successful score behind each current scorecard. A score can be
-    older than this run when its source was unchanged or could not be fetched.</p>
-    {staleness_chart}
-    <details class="viz-data"><summary>Show snapshot-age table</summary>
-    <div style="overflow-x:auto"><table class="trend-table">
-      <caption class="visually-hidden">Feed scorecard count by snapshot age</caption>
-      <thead><tr><th scope="col">Snapshot age</th><th scope="col">Feed scorecards</th></tr></thead>
-      <tbody>{staleness_rows}</tbody>
-    </table></div></details>
-    </section>
-
-    <p class="fineprint">Built from <a href="/api/v1/run-status.json">the run-status API</a>,
-    refreshed after each completed scoring run. See <a href="/how-to-read/">how to read a scorecard</a> for what
-    the grades themselves mean.</p>"""
-
-
-def _global_coverage_value(value: object, unit: str = "") -> str:
-    """Present one readiness-gate value without making ``null`` look like zero."""
-    if value is None:
-        return "Not available"
-    if isinstance(value, bool):
-        return "Yes" if value else "No"
-    if unit == "percent" and isinstance(value, (int, float)):
-        return f"{value:g}%"
-    if isinstance(value, int):
-        return f"{value:,}"
-    return str(value)
-
-
-def _global_coverage_charts(doc: dict[str, Any], feed_count: object, criteria: list[Any]) -> str:
-    """Two chart views of the same gate numbers, in the shared route-bar
-    grammar: progress toward the record threshold, and the per-country balance
-    the concentration ceiling constrains. Every value stays visible as text;
-    the thresholds come from the published criteria, never a second hardcoded
-    copy."""
-
-    def threshold_for(key: str) -> float | None:
-        for criterion in criteria:
-            if isinstance(criterion, dict) and criterion.get("key") == key:
-                threshold = criterion.get("threshold")
-                if isinstance(threshold, (int, float)) and not isinstance(threshold, bool):
-                    return float(threshold)
-        return None
-
-    charts_html = ""
-    record_threshold = threshold_for("reviewed_feed_records")
-    if isinstance(feed_count, int) and record_threshold:
-        share = min(100.0, round(feed_count / record_threshold * 100, 1))
-        charts_html += _service_bar_chart(
-            [("Reviewed feed records", share, f"{feed_count:,} of {int(record_threshold):,}")],
-            title="Progress toward the record threshold",
-            note="Reviewed European feed records as a share of the release threshold.",
-            css_class="coverage-progress",
-        )
-    raw_countries = doc.get("countries")
-    country_rows = [
-        row
-        for row in (raw_countries if isinstance(raw_countries, list) else [])
-        if isinstance(row, dict)
-        and isinstance(row.get("feed_record_count"), int)
-        and row.get("feed_record_count", 0) > 0
-    ]
-    if isinstance(feed_count, int) and feed_count > 0 and country_rows:
-        ceiling = threshold_for("largest_country_share")
-        ceiling_note = (
-            f"No single country may hold more than {ceiling:g}% of the cohort."
-            if ceiling
-            else "Shares of the reviewed cohort by country."
-        )
-        bars = [
-            (
-                str(row.get("country_name") or row.get("country_code") or "Unknown"),
-                round(row["feed_record_count"] / feed_count * 100, 1),
-                f"{row['feed_record_count']:,} records"
-                if row["feed_record_count"] != 1
-                else "1 record",
-            )
-            for row in sorted(country_rows, key=lambda r: -int(r.get("feed_record_count", 0)))
-        ]
-        charts_html += _service_bar_chart(
-            bars,
-            title="Reviewed records by country",
-            note=ceiling_note,
-            css_class="coverage-countries",
-        )
-    return charts_html
-
-
-def _global_coverage_section(payload: dict[str, Any] | None) -> str:
-    """Render the public view of the evidence-gated European beta contract.
-
-    The JSON remains the audit record.  This view gives a non-technical reader
-    the same pass/fail criteria, denominators, and exception counts without
-    implying that a reviewed GTFS cohort represents all European transport.
-    """
-    doc = payload if isinstance(payload, dict) else {}
-    ready = doc.get("ready") is True and doc.get("status") == "ready"
-    badge_class = "pill-ok" if ready else "pill-warn"
-    badge_text = "Ready" if ready else "Not ready"
-
-    raw_cohort = doc.get("cohort")
-    cohort = raw_cohort if isinstance(raw_cohort, dict) else {}
-    feed_count = cohort.get("feed_record_count")
-    country_count = cohort.get("country_count")
-    if feed_count is None or country_count is None:
-        cohort_line = (
-            "No coverage-gate payload has been published on this deployment yet. "
-            "The beta cannot be marked ready without that evidence."
-        )
-    else:
-        feed_word = "record" if feed_count == 1 else "records"
-        country_word = "country" if country_count == 1 else "countries"
-        cohort_line = (
-            f"The reviewed cohort currently contains <strong>{esc(_global_coverage_value(feed_count))}</strong> "
-            f"GTFS Schedule feed {feed_word} across "
-            f"<strong>{esc(_global_coverage_value(country_count))}</strong> {country_word}."
-        )
-
-    raw_criteria = doc.get("criteria")
-    criteria = raw_criteria if isinstance(raw_criteria, list) else []
-    charts_html = _global_coverage_charts(doc, feed_count, criteria)
-
-    criterion_rows: list[str] = []
-    operator_labels = {">=": "at least", "<=": "at most", "=": "equals"}
-    for criterion in criteria:
-        if not isinstance(criterion, dict):
-            continue
-        unit = str(criterion.get("unit") or "")
-        current = _global_coverage_value(criterion.get("actual"), unit)
-        threshold = _global_coverage_value(criterion.get("threshold"), unit)
-        operator = operator_labels.get(
-            str(criterion.get("operator") or ""), str(criterion.get("operator") or "")
-        )
-        met = criterion.get("met") is True
-        criterion_rows.append(
-            f'<tr><th scope="row">{esc(str(criterion.get("label") or criterion.get("key") or "Criterion"))}</th>'
-            f"<td>{esc(current)}</td><td>{esc(operator)} {esc(threshold)}</td>"
-            f'<td><span class="{"pill-ok" if met else "pill-warn"}">'
-            f"{'Met' if met else 'Not met'}</span></td></tr>"
-        )
-    if not criterion_rows:
-        criterion_rows.append(
-            '<tr><th scope="row">Coverage gate payload</th><td>Not available</td>'
-            '<td>Published evidence required</td><td><span class="pill-warn">Not met</span></td></tr>'
-        )
-
-    raw_exceptions = doc.get("exceptions")
-    exceptions = raw_exceptions if isinstance(raw_exceptions, list) else []
-    exception_rows: list[str] = []
-    for exception in exceptions:
-        if not isinstance(exception, dict):
-            continue
-        count = exception.get("count")
-        if not isinstance(count, int) or isinstance(count, bool) or count < 0:
-            continue
-        exception_rows.append(
-            f'<tr><th scope="row">{esc(str(exception.get("label") or exception.get("key") or "Exception"))}</th>'
-            f"<td>{count:,}</td></tr>"
-        )
-    if exception_rows:
-        exceptions_html = f"""<div class="table-wrap"><table>
-      <caption>Coverage-gate exceptions by reason</caption>
-      <thead><tr><th scope="col">Reason</th><th scope="col">Count</th></tr></thead>
-      <tbody>{"".join(exception_rows)}</tbody></table></div>
-    <p class="fineprint">A feed record can appear under more than one reason. The JSON lists
-    the affected record identifiers.</p>"""
-    else:
-        exceptions_html = "<p>No coverage-gate exceptions are recorded.</p>"
-
-    methodology_url = (
-        "https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/global-expansion.md"
-    )
-    return f"""    <h2 class="section-title" id="global-coverage">European beta readiness</h2>
-    <p><span class="{badge_class}">{badge_text}</span> {cohort_line}</p>
-    <p>This is a bounded European <abbr title="General Transit Feed Specification">GTFS</abbr>
-    Schedule beta gate based on feed records with reviewed reuse evidence. It is not a claim
-    of coverage for all European public transport, and it does not assess NeTEx coverage.</p>
-    {charts_html}
-    <section aria-labelledby="global-criteria-h"><h3 class="section-title" id="global-criteria-h">Readiness criteria</h3>
-    <div class="table-wrap"><table>
-      <caption>Current European beta measures compared with release thresholds</caption>
-      <thead><tr><th scope="col">Measure</th><th scope="col">Current</th>
-      <th scope="col">Threshold</th><th scope="col">Status</th></tr></thead>
-      <tbody>{"".join(criterion_rows)}</tbody></table></div></section>
-
-    <section aria-labelledby="global-exceptions-h"><h3 class="section-title" id="global-exceptions-h">Exceptions</h3>
-    {exceptions_html}</section>
-
-    <p class="fineprint">Read the auditable <a href="/api/v1/global-coverage.json">global coverage JSON</a>
-    or the <a href="{methodology_url}">global expansion methodology</a>. Counts are feed records,
-    not agencies, operators, routes, or services.</p>"""
-
-
-def _render_status(
-    status_doc: dict[str, Any],
-    run_summary: dict[str, Any] | None,
-    catalog: list[dict[str, Any]],
-    now: dt.datetime,
-    global_coverage: dict[str, Any] | None = None,
-) -> str:
-    """The one public /status/ page. EXP-10 (the refresh/liveness commitment)
-    and FIX-11 (latest-run evidence) both used to render their own
-    full page to this same URL, so whichever `write()` ran last silently
-    clobbered the other's file on disk. This composes both instead: the
-    commitment (`_status_commitment_section`, sourced from
-    `api/v1/status.json`) on top, framed as what we commit to; latest-run
-    evidence (`_status_evidence_section`, sourced from
-    `api/v1/run-status.json`) below, framed as latest-run evidence; and the
-    bounded European GTFS beta gate last. All three JSON endpoints are
-    cross-linked from here and from within each section."""
-    canonical = f"{BASE_URL}/status/"
-    body = f"""    {_breadcrumb([("Home", "/"), ("Status", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Service status</h1>
-    <p class="page-lede">This page shows whether configured feed URLs are responding, whether
-    scheduled scoring completed, and whether the bounded European beta criteria are met.
-    Direct liveness checks and the mirror-assisted daily run are reported separately because
-    they measure different things. Machine-readable at
-    <a href="/api/v1/status.json">/api/v1/status.json</a>,
-    <a href="/api/v1/run-status.json">/api/v1/run-status.json</a>, and
-    <a href="/api/v1/global-coverage.json">/api/v1/global-coverage.json</a>.</p>
-
-    {_route_rule()}
-{_status_commitment_section(status_doc)}
-
-    {_route_rule()}
-{_status_evidence_section(run_summary, catalog, now)}
-
-    {_route_rule()}
-{_global_coverage_section(global_coverage)}"""
-    return _page(
-        title="Status | GTFS Scorecard",
-        description=(
-            "The scorecard's monitoring schedule, current direct feed-URL liveness, latest "
-            "scoring run, catalog freshness, and bounded European GTFS beta readiness."
-        ),
-        canonical=canonical,
-        body=body,
-    )
-
-
-def _render_press_page() -> str:
-    """The reporter's page (/press/): how to cite the data, the claims it does
-    and does not support, and where the story-ready cuts live. Guards the
-    no-shaming principle at the exact moment it is most at risk: a journalist
-    reaching for an unfair ranking on deadline. Pure content, no data."""
-    canonical = f"{BASE_URL}/press/"
-    body = f"""    {_breadcrumb([("Home", "/"), ("For reporters", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Writing about this data.</h1>
-    <p class="page-lede">Everything here is free to use with attribution
-    (<abbr title="Creative Commons Attribution 4.0">CC BY 4.0</abbr>): "GTFS Scorecard
-    (gtfsscorecard.org), scored on top of the MobilityData gtfs-validator." This page says
-    what the numbers can and cannot support, so a story built on them holds up.</p>
-
-    <section class="feed-details"><h2 class="section-title">Claims the data supports</h2>
-    <ul>
-      <li>"Agency X's published schedule data expired on [date], so trip planners like
-      Google Maps stop showing its service." Expiry is read directly from the feed.</li>
-      <li>"N of the M feeds this site tracks in [country or subdivision] have expired."
-      Counts over the covered set, with the exact geographic scope named.</li>
-      <li>"Agency X's feed does not say which stops are wheelchair accessible." A statement
-      about published data, and usually a one-setting fix in the agency's software.</li>
-      <li>"Across the feeds currently covered, [pct]% publish fare data." This is a claim
-      about this site's corpus, not about all agencies in the world.</li>
-    </ul></section>
-
-    <section class="feed-details"><h2 class="section-title">Claims it does not support</h2>
-    <ul>
-      <li><strong>"The worst transit agency in [country]."</strong> The scorecard covers a
-      curated set of feeds, not every agency in any country; absence means not covered,
-      never failing, and a position here is not a national rank.</li>
-      <li><strong>"Agency X's vehicles are inaccessible."</strong> The accessibility number
-      measures whether the data is published, never whether a stop or vehicle is usable.</li>
-      <li><strong>"Agency X is out of compliance."</strong> Nothing here is an official
-      determination; the readiness signals map data quality onto requirements, and the
-      official checks belong to the agencies and their regulators.</li>
-      <li><strong>Grade differences as agency performance.</strong> A grade describes the
-      published feed bytes under a disclosed scoring contract, not the agency's capacity or
-      service quality. Public absolute rankings and individual peer percentiles are not
-      published; direct comparisons appear only for like-for-like scorecards.</li>
-    </ul></section>
-
-    <section class="feed-details"><h2 class="section-title">Story-ready data</h2>
-    <p>Every number on this site is downloadable. Start with the
-    <a href="/pulse/">coverage overview</a>, then use the country and subdivision
-    rows in <a href="/api/v1/by-location.json">the location API</a> to state the
-    denominator precisely. For a citable snapshot, use a dated
-    <a href="https://github.com/ChelseaKR/gtfs-scorecard/releases">dataset release</a>
-    rather than the live site, which can change after a completed scoring run. Methodology, rubric weights, and
-    the validator version are all published:
-    <a href="/how-to-read/">how to read a scorecard</a> and
-    <a href="/data/">the open dataset</a>.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">United States reporting context</h2>
-    <p>U.S.-only reporting can also use the <a href="/ntd/">FTA NTD readiness</a>
-    view, <a href="/ntd/shapes/">Report Year 2026 shapes.txt explainer</a>, state
-    program pages, and the compatibility
-    <a href="/api/v1/by-state.json">by-state API</a>. These sources support claims
-    about the covered U.S. feeds and should not be generalized to other countries.</p></section>
-
-    <p class="fineprint">Questions about a specific number, or a correction? Open an
-    issue on <a href="https://github.com/ChelseaKR/gtfs-scorecard">the repository</a>;
-    the data and the code that produced it are both public.</p>"""
-    return _page(
-        title="Writing about this data — GTFS Scorecard",
-        description=(
-            "How reporters can use GTFS Scorecard data: attribution, the claims the "
-            "numbers support and the ones they do not, and story-ready downloads."
-        ),
-        canonical=canonical,
-        body=body,
-    )
-
-
-def _render_procurement() -> str:
-    """A short, copy-paste page for an agency manager writing a vendor contract or
-    RFP: language that asks a GTFS vendor to deliver a feed that passes the same
-    canonical checks this site scores on. Pure content, no data; it turns the
-    scorecard into a procurement lever, framed as a requirement an agency can set
-    rather than a failure to catch after the fact."""
-    canonical = f"{BASE_URL}/procurement/"
-    repo = "https://github.com/ChelseaKR/gtfs-scorecard"
-    # The reader who writes one contract often writes several: this page is a
-    # standard-setting surface for state programs and the consultancies they
-    # hire, which is the bundle's audience rather than a single agency's.
-    program_pointer = _bundle_pointer(
-        "Setting this bar for more than one agency, as a state program, a "
-        "technical-assistance center, or a consultancy?"
-    )
-    clause = (
-        "The vendor shall deliver a GTFS Schedule feed that produces zero errors from the "
-        "current MobilityData canonical GTFS validator; includes a feed_info.txt with a "
-        "service window covering at least the next 30 days at all times; populates "
-        "wheelchair_boarding on stops and wheelchair_accessible on trips; and remains "
-        "downloadable at a stable public URL. These are the criteria of the GTFS Scorecard "
-        "conformance mark (Valid, Current, Accessible); the agency may verify the feed holds "
-        "the mark at any time on its public scorecard page, at no cost to either party."
-    )
-    acceptance = (
-        "Before acceptance, the vendor shall demonstrate the delivered feed earns at least "
-        "grade B on the GTFS Scorecard rubric, for example by running "
-        "`scorecard try <feed-url> --min-grade B` or the equivalent CI check, and shall "
-        "provide the resulting report to the agency."
-    )
-    return _page(
-        title="GTFS quality in your vendor contract — GTFS Scorecard",
-        description=(
-            "Copy-paste contract and RFP language for asking a GTFS vendor to deliver a "
-            "feed that passes the canonical validator and stays current."
-        ),
-        canonical=canonical,
-        body=f"""    {_breadcrumb([("Home", "/"), ("For agencies: procurement", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Put feed quality in the contract.</h1>
-    <p class="page-lede">A vendor builds your GTFS feed. The cleanest time to require it be
-    good is before you sign, not after a rider gets routed to the wrong corner. Here is
-    language you can paste into a contract or an <abbr title="Request for Proposal">RFP</abbr>.</p>
-
-    <section class="feed-details"><h2 class="section-title">Sample contract clause</h2>
-    <blockquote class="plain-summary">{esc(clause)}</blockquote></section>
-
-    <section class="feed-details"><h2 class="section-title">Sample acceptance test</h2>
-    <p>Deliverables need a gate a non-developer can hold. This one is a single command the
-    vendor runs and hands you the output of:</p>
-    <blockquote class="plain-summary">{esc(acceptance)}</blockquote>
-    <p>The conformance mark on the agency's scorecard page is the ongoing version of the
-    same gate: it appears while the feed is valid, current, and carries accessibility
-    fields, and it disappears when any of those lapses, so a contract can reference it as
-    a standing condition rather than a one-time check.</p></section>
-
-    <section class="feed-details"><h2 class="section-title">What each part buys you</h2>
-    <ul>
-      <li><strong>Zero validator errors</strong> is the same baseline publishers and
-      trip-planning apps apply, so your feed loads everywhere riders look.</li>
-      <li><strong>A 30-day forward window</strong> stops the silent failure where a feed
-      quietly expires and trip planners drop your agency.</li>
-      <li><strong>Accessibility fields</strong> let a wheelchair user plan a trip at all.</li>
-      <li><strong>A stable public URL</strong> lets trip planners refresh the feed
-      reliably instead of silently retaining an obsolete copy.</li>
-    </ul></section>
-
-    <section class="feed-details"><h2 class="section-title">Verify it cheaply</h2>
-    <p>You do not need to take the vendor's word for it. Find your agency on this site to see
-    where the feed stands today, add a <a href="{repo}/blob/main/docs/ci-action.md">GTFS
-    Scorecard check</a> to a build so a bad feed fails before it publishes, or
-    <a href="/try.html">request a one-off score</a> through the GitHub-backed path.</p></section>
-
-    {program_pointer}
-
-    <p class="fineprint">This is sample language to adapt, not legal advice. Check it against
-    your agency's procurement rules.</p>""",
-    )
-
-
-_RT_BAND_LABELS = {
-    "reliable": "Reliable (99%+ uptime)",
-    "mostly": "Mostly up (90–99%)",
-    "spotty": "Spotty (under 90%)",
-}
-
-
-def _rt_vintage_line(nat: dict[str, Any]) -> str:
-    """When the observations on this page were taken, stated on the page.
-
-    ``generated_at`` is the build time and is written at every render, so a
-    reader who takes it for the data's date reads a document stamped today over
-    rows nobody has sampled in days -- which is what happened while the monitor
-    was down between 2026-09-05 and 2026-09-08 (#389). The dates here are read
-    off the members' own recorded observations by ``rt_national.observed_vintage``.
-
-    A rollup with no vintage block, and one whose members recorded no dates,
-    each say so. Neither silently omits the sentence: an unstated vintage is
-    exactly the condition this line exists to make visible.
-    """
-    observed = nat.get("observed")
-    if not isinstance(observed, dict):
-        return (
-            '<p class="fineprint">This snapshot does not record when its readings were taken, '
-            "so nothing on this page states how current they are.</p>"
-        )
-    dated = int(observed.get("feed_records_dated") or 0)
-    undated = int(observed.get("feed_records_undated") or 0)
-    newest = observed.get("newest_last_observation")
-    oldest = observed.get("oldest_last_observation")
-    median = observed.get("median_last_observation")
-    if not dated or not newest:
-        missing = (
-            f" None of the {undated} feed records here records one."
-            if undated
-            else " No feed record here records one."
-        )
-        return (
-            '<p class="fineprint">These readings carry no observation date, so this page cannot '
-            f"say how current they are.{missing} The date this document was built is not a claim "
-            "about them.</p>"
-        )
-    if oldest == newest:
-        span = f"Every one of these {dated} feed records was last observed on {esc(oldest)}."
-    else:
-        span = (
-            f"The newest of these {dated} feed records was last observed on {esc(newest)}; "
-            f"the median on {esc(median)}, and the least recently observed on {esc(oldest)}."
-        )
-    undated_note = (
-        (
-            " One further monitored feed record carries no observation date and is not "
-            "described by those dates."
-            if undated == 1
-            else f" A further {undated} monitored feed records carry no observation date and "
-            "are not described by those dates."
-        )
-        if undated
-        else ""
-    )
-    return (
-        f'<p class="fineprint">{span}{undated_note} Sampling is periodic, so these are the '
-        "dates the readings were taken, not the date this page was built.</p>"
-    )
-
-
-def _render_rt_page(
-    nat: dict[str, Any], histories: dict[str, list[dict[str, Any]]] | None = None
-) -> str:
-    """The corpus realtime-reliability view, for a data team or a regional program.
-    Reads the rollup (``rt_national.national_rt``) over the uptime and header-lag
-    samples the monitor already records and shows how many realtime feeds are
-    reliable, the corpus median uptime and freshness, a U.S. state breakdown, and
-    the most reliable feeds. It changes no grade; absence of a realtime feed is
-    shown neutrally elsewhere, so this page only covers agencies that publish one.
-    """
-    count = nat.get("monitored_feed_record_count", nat.get("monitored_count", 0))
-    comparable_count = _guarded_comparison_count(nat)
-    raw_count = nat.get("feed_record_count", 0)
-    raw_monitored_count = nat.get("raw_monitored_feed_record_count", 0)
-    bands = nat.get("bands", {})
-    if comparable_count > 0 and count:
-        band_rows = "".join(
-            f"<tr><td>{esc(_RT_BAND_LABELS.get(key, key))}</td><td>{esc(bands.get(key, 0))}</td></tr>"
-            for key in ("reliable", "mostly", "spotty")
-        )
-        band_chart = _service_bar_chart(
-            [
-                (
-                    _RT_BAND_LABELS[key],
-                    round(100 * int(bands.get(key, 0)) / count, 1),
-                    f"{bands.get(key, 0)} of {count} feeds",
-                )
-                for key in ("reliable", "mostly", "spotty")
-            ],
-            title="Realtime reliability bands",
-            note="Share of monitored feeds in each uptime band.",
-            css_class="reliability-chart",
-        )
-        band_table = (
-            '<section class="feed-details"><h2 class="section-title">Where feeds stand</h2>'
-            f'{band_chart}<details class="viz-data"><summary>Show the table</summary>'
-            '<table class="leaderboard"><thead><tr><th>Reliability</th><th>Feeds</th>'
-            f"</tr></thead><tbody>{band_rows}</tbody></table></details></section>"
-        )
-        reliable = nat.get("most_reliable", [])
-        hist = histories or {}
-        reliable_rows = "".join(
-            f'<tr><td><a href="/agency/{esc(m["id"])}/"><bdi>{esc(m["name"])}</bdi></a></td>'
-            f"<td><bdi>{esc(_location_label(m))}</bdi></td><td>{esc(m['uptime_pct'])}%</td>"
-            f"<td>{esc(m.get('median_lag_seconds'))}</td>"
-            f"<td>{_spark_mini(hist.get(str(m['id'])), str(m['name']))}</td></tr>"
-            for m in reliable
-        )
-        reliable_table = (
-            (
-                '<section class="feed-details"><h2 class="section-title">Most reliable</h2>'
-                '<p class="page-lede">Comparison-eligible feed records that responded on nearly every check, freshest '
-                "first. A target to aim for.</p>"
-                '<table class="leaderboard"><thead><tr><th>Feed record</th><th>Location</th>'
-                "<th>Uptime</th><th>Median lag (s)</th><th>Score trend</th></tr></thead>"
-                f"<tbody>{reliable_rows}</tbody></table></section>"
-            )
-            if reliable
-            else ""
-        )
-        state_rows = "".join(
-            f"<tr><td>{esc(s['state'])}</td>"
-            f"<td>{esc(s.get('feed_records', s.get('agencies', 0)))}</td>"
-            f"<td>{esc(s.get('median_uptime_pct'))}%</td><td>{esc(s['reliable'])}</td></tr>"
-            for s in nat.get("states", [])
-        )
-        state_table = (
-            '<section class="feed-details"><h2 class="section-title">United States by state</h2>'
-            '<table class="leaderboard"><thead><tr><th>State</th><th>Feeds</th>'
-            "<th>Median uptime</th><th>Reliable</th></tr></thead>"
-            f"<tbody>{state_rows}</tbody></table></section>"
-        )
-        location_table = _portable_rollup_table(
-            nat.get("countries") or [],
-            [
-                ("feed_records", "Feed records", ""),
-                ("median_uptime_pct", "Median uptime", "%"),
-                ("reliable", "Reliable", ""),
-            ],
-        )
-        lag = nat.get("median_lag_seconds")
-        lag_txt = f"{esc(lag)} seconds" if lag is not None else "not recorded"
-        lead = (
-            f"Across <strong>{esc(count)} monitored feed records</strong>, the median realtime "
-            f"feed responded <strong>{esc(nat.get('median_uptime_pct'))}% of the time</strong>, "
-            f"with the data arriving about {lag_txt} behind real time."
-        )
-        # Only where readings are published is there anything to date. The two
-        # branches below publish no aggregate, so a vintage line there would
-        # describe numbers the page does not show.
-        vintage = _rt_vintage_line(nat)
-    elif comparable_count <= 0:
-        band_table = reliable_table = state_table = location_table = vintage = ""
-        lead = (
-            "Cross-feed realtime reliability is unavailable until current-contract checks "
-            "create a comparable feed-record cohort. The raw monitor state contains "
-            f"{esc(raw_monitored_count)} observed feed records, but this snapshot makes no "
-            "reliability aggregate or named-feed claim."
-        )
-    else:
-        band_table = reliable_table = state_table = location_table = vintage = ""
-        lead = (
-            f"{comparable_count} feed records meet the comparison contract, but none has "
-            "a realtime monitor observation yet."
-        )
-    comparison_note = (
-        f"The directory contains {esc(raw_count)} published feed records; "
-        f"{esc(comparable_count)} meet {_comparison_contract_text(nat.get('comparison') or {})}, "
-        f"and {esc(count)} have realtime observations used here."
-        if comparable_count > 0
-        else f"The directory contains {esc(raw_count)} published feed records. "
-        "No cross-feed denominator is published for this snapshot."
-    )
-    return _page(
-        title="Realtime reliability — GTFS Scorecard",
-        description=(
-            "How reliable the covered GTFS-Realtime feed records are: "
-            "uptime and freshness across the corpus, with regional breakdowns."
-        ),
-        canonical=f"{BASE_URL}/realtime/",
-        wide=True,
-        body=_strip_blank_line_whitespace(
-            f"""    {_breadcrumb([("Home", "/"), ("Realtime reliability", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">Realtime reliability.</h1>
-    <p class="page-lede">{lead}</p>{vintage}
-    {band_table}
-    {reliable_table}
-    {location_table}
-    {state_table}
-    <p class="plain-summary"><strong>In plain words:</strong> a realtime feed is only useful if
-    it is actually up and current. This tracks whether each monitored feed responded when we
-    checked and how far behind real time it was. An agency that publishes no realtime feed is not
-    counted here and is never penalized for it.</p>
-    <p class="fineprint">Reliability is the share of monitor runs the feed responded to, over the
-    recorded window; freshness is the median header lag. It never changes a grade. The same data
-    is at <a href="/api/v1/realtime.json">the realtime API (realtime.json)</a>. Sampling is
-    periodic, not continuous, so this is a reliability signal, not a complete uptime log.
-    {comparison_note}</p>"""
-        ),
-    )
-
-
-_PROBLEM_CHART_LABELS = {
-    "scorecard_wheelchair_boarding_unknown": "Stops missing wheelchair boarding information",
-    "scorecard_wheelchair_accessible_unknown": (
-        "Trips missing wheelchair accessibility information"
-    ),
-    "unknown_column": "Non-standard columns",
-    "unknown_file": "Non-standard files",
-    "expired_calendar": "Expired service calendars",
-    "service_window_outside_feed_period": "Service dates outside the feed period",
-}
-
-
-def _problem_chart_label(problem: dict[str, Any]) -> str:
-    """Stable corpus label for a problem whose ``what`` may contain one
-    agency's instance counts. Known common findings get practitioner-facing
-    copy; other validator codes get a readable fallback rather than presenting
-    one feed's numbers as the name of a corpus metric."""
-    code = str(problem.get("code") or "problem")
-    if code in _PROBLEM_CHART_LABELS:
-        return _PROBLEM_CHART_LABELS[code]
-    return code.removeprefix("scorecard_").replace("_", " ").capitalize()
-
-
-def _render_problems_page(nat: dict[str, Any]) -> str:
-    """The corpus "most common GTFS problems" knowledge base, for a practitioner
-    or a journalist. Reads the prevalence rollup and lists
-    the most widespread problems across tracked feeds, each with how many feeds
-    share it, what it means, and the one fix. Framed as common, fixable problems,
-    never as a ranking of who is worst; it changes no grade.
-    """
-    problems = nat.get("problems", [])
-    total = nat.get("comparison_feed_record_count", nat.get("total_agencies", 0))
-    comparable_count = _guarded_comparison_count(nat)
-    raw_count = nat.get("feed_record_count", 0)
-    guarded_available = comparable_count > 0 and total == comparable_count
-    if guarded_available and problems:
-        rows = ""
-        for p in problems:
-            code = esc(p["code"])
-            label = _problem_chart_label(p)
-            guide = (
-                f' <a class="fix-guide" href="/fix/{code}/">Read the fix guide for {code}</a>'
-                if p["code"] in FIX_CODES_WITH_PAGES
-                else ""
-            )
-            rows += (
-                '<li class="event">'
-                f"<p><strong>{esc(label)}</strong> "
-                f'<span class="mgrade">({esc(p["prevalence_pct"])}% of feeds, '
-                f"{esc(p['severity'])})</span></p>"
-                f'<p class="problem-example"><strong>Typical finding:</strong> {esc(p["what"])}</p>'
-                f"<p>{esc(p['why'])}</p>"
-                f"<p><strong>Fix:</strong> {esc(p['fix'])}"
-                f"{(' Effort: ' + esc(p['effort']) + '.') if p.get('effort') else ''}"
-                f"{guide}</p>"
-                "</li>"
-            )
-        chart_rows = [
-            (
-                _problem_chart_label(p),
-                float(p.get("prevalence_pct", 0)),
-                f"{p.get('feed_records', p.get('agencies', 0))} feed records",
-            )
-            for p in problems[:6]
-        ]
-        prevalence_chart = _service_bar_chart(
-            chart_rows,
-            title="The six most widespread problems",
-            note="Share of comparison-eligible feed records carrying each problem.",
-            css_class="problems-chart",
-        )
-        body_problems = (
-            f"{prevalence_chart}"
-            '<h3 class="section-sub">What each problem means and how to fix it</h3>'
-            f'<ul class="events">{rows}</ul>'
-        )
-        lead = (
-            f"Across {esc(total)} comparable feed records, these are the problems most feeds "
-            "share. Each one is common, which means each fix helps a lot of riders at once."
-        )
-    elif guarded_available:
-        body_problems = ""
-        lead = (
-            f"The {esc(total)} comparable feed records have no aggregated findings in this "
-            "snapshot. This is a measured empty result under one producer contract."
-        )
-    else:
-        problems = []
-        body_problems = ""
-        lead = (
-            "Cross-feed problem prevalence is unavailable until current-contract checks "
-            "create a comparable feed-record cohort. This snapshot makes no clean-corpus "
-            "or most-common-problem claim."
-        )
-    # Plain-language coverage governance: how much of what readers see in the corpus
-    # carries curated what/why/fix text, plus the queue of what to curate next.
-    # The metric makes the curation debt visible, which is the feature.
-    coverage = plain_language_coverage(nat)
-    if guarded_available and coverage["total_codes"]:
-        queue = coverage["uncurated_queue"][:10]
-        if queue:
-            queue_rows = "".join(
-                f"<tr><td>{esc(q['code'])}</td><td>{esc(q['instances'])}</td>"
-                f"<td>{esc(q['agencies'])}</td></tr>"
-                for q in queue
-            )
-            queue_table = (
-                "<p>Next up for curation, ranked by how often riders' data actually "
-                "hits each problem:</p>"
-                '<div class="table-wrap"><table class="leaderboard"><thead><tr><th>Notice code</th>'
-                "<th>Instances</th><th>Feed records</th></tr></thead>"
-                f"<tbody>{queue_rows}</tbody></table></div>"
-            )
-        else:
-            queue_table = "<p>Every problem code seen in the covered corpus has curated text.</p>"
-        coverage_section = (
-            '<section class="feed-details" aria-labelledby="coverage-h">'
-            '<h2 class="section-title" id="coverage-h">Plain-language coverage</h2>'
-            f"<p>Of the <strong>{esc(coverage['total_codes'])}</strong> distinct problem "
-            f"codes seen in the covered corpus, <strong>{esc(coverage['curated_codes'])}</strong> carry "
-            f"vetted plain-language text: {_coverage_shares(coverage)}. "
-            "Codes without curated text fall back to a generic line that links "
-            "to the validator's rule documentation.</p>"
-            f"{queue_table}</section>"
-        )
-    else:
-        coverage_section = ""
-    plain_summary = (
-        "most feeds trip on the same handful of things, and most of those are one export "
-        "setting. If you run an agency, scanning this list is a fast way to find a fix that "
-        "probably applies to you too."
-        if guarded_available and problems
-        else "this page waits for a valid comparison denominator before describing a problem "
-        "as common across feeds. Open an individual scorecard for its own current findings."
-    )
-    return _page(
-        title="The most common GTFS problems — GTFS Scorecard",
-        description=(
-            "The most widespread GTFS data problems across covered transit feeds, how many "
-            "feed records share each, and the one fix for each."
-        ),
-        canonical=f"{BASE_URL}/problems/",
-        wide=True,
-        body=_strip_blank_line_whitespace(
-            f"""    {_breadcrumb([("Home", "/"), ("Common problems", None)])}
-    <a class="backlink" href="/">&larr; Home</a>
-    <h1 class="page-title">The most common GTFS problems.</h1>
-    <p class="page-lede">{lead}</p>
-    <section aria-labelledby="problems-h">
-    <h2 class="section-title visually-hidden" id="problems-h">Most common problems</h2>
-    {body_problems}
-    </section>
-    {coverage_section}
-    <p class="plain-summary"><strong>In plain words:</strong> {plain_summary}</p>
-    <p class="fineprint">The directory contains {esc(raw_count)} published feed records.
-    Prevalence uses {esc(comparable_count)} canonical, non-duplicate records under
-    {_comparison_contract_text(nat.get("comparison") or {})}. It never changes a grade.
-    The same data is at
-    <a href="/api/v1/problems.json">the problems API (problems.json)</a>.</p>"""
-        ),
-    )
-
-
-_TREND_MONTHS: Final = (
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-)
-# The line is inset from the plot's left and right edges by this share of its
-# width, so the first and last value labels sit inside the plot.
-_TREND_X_INSET: Final = 4.0
-# Above this many points a dot per date is clutter; only the ends get one.
-_TREND_MAX_DOTS: Final = 31
-
-
-def _trend_axis_window(lo: float, hi: float) -> tuple[int, int, int]:
-    """The corpus chart's score axis as whole numbers: (bottom, top, tick step).
-
-    The window is centered on the data and at least four points tall. An axis
-    fitted to the data's own minimum and maximum makes a move of a few tenths
-    fill the whole plot; this one keeps it visible and in proportion. It stays
-    inside 0..100.
-    """
-    mid = (lo + hi) / 2
-    half = max(2.0, (hi - lo) / 2 + 0.5)
-    bottom, top = math.floor(mid - half), math.ceil(mid + half)
-    span = top - bottom
-    step = 1 if span <= 6 else 2 if span <= 12 else 5 if span <= 30 else 10
-    bottom = (bottom // step) * step
-    top = -((-top) // step) * step
-    if bottom < 0:
-        bottom, top = 0, min(100, top - bottom)
-    if top > 100:
-        bottom, top = max(0, bottom - (top - 100)), 100
-    return bottom, top, step
-
-
-def _trend_x_positions(points: list[dict[str, Any]]) -> tuple[list[float], list[dt.date] | None]:
-    """Each point's place along the date axis, 0 to 1, and the parsed dates.
-
-    Points are placed by calendar date, so a gap between checks shows as a
-    gap. If any date does not parse, or the dates are not strictly increasing,
-    the points are spaced evenly and no dates are returned.
-    """
-    n = len(points)
-    even = [i / (n - 1) for i in range(n)]
-    try:
-        dates = [dt.date.fromisoformat(str(p["date"])[:10]) for p in points]
-    except ValueError:
-        return even, None
-    if any(later <= earlier for earlier, later in itertools.pairwise(dates)):
-        return even, None
-    total = (dates[-1] - dates[0]).days
-    return [(d - dates[0]).days / total for d in dates], dates
-
-
-def _trend_date_labels(
-    points: list[dict[str, Any]], xs: list[float], dates: list[dt.date] | None
-) -> list[tuple[float, str]]:
-    """The date-axis labels as (position 0 to 1, text): always the first and
-    last date, plus the dates between that leave room for a label each side."""
-    last = len(points) - 1
-    if dates is None:
-        return [(xs[0], str(points[0]["date"])), (xs[last], str(points[last]["date"]))]
-    with_year = dates[0].year != dates[last].year
-    gap = 0.45 if with_year else 0.22
-
-    def text(d: dt.date) -> str:
-        short = f"{_TREND_MONTHS[d.month - 1]} {d.day}"
-        return f"{short}, {d.year}" if with_year else short
-
-    chosen = [0]
-    for i in range(1, last):
-        if xs[i] - xs[chosen[-1]] >= gap and xs[last] - xs[i] >= gap:
-            chosen.append(i)
-    chosen.append(last)
-    return [(xs[i], text(dates[i])) for i in chosen]
-
-
-def _corpus_trend_chart(points: list[dict[str, Any]], *, aria_label: str) -> tuple[str, int, int]:
-    """The corpus average as a small line chart with a drawn score axis.
-
-    Returns the chart's HTML and the axis bottom and top. The SVG carries the
-    geometry only (gridlines, line, dots) and stretches to its box, with
-    strokes that keep their width; every number on the chart is HTML text
-    placed by percentage, so it keeps its size on a narrow screen. The SVG
-    stays ``role="img"`` with the whole series in its label, each date has a
-    native hover readout, and the by-date table is the operable equivalent,
-    so the tick and value labels are hidden from assistive technology.
-    """
-    scores = [float(p["average_score"]) for p in points]
-    bottom, top, step = _trend_axis_window(min(scores), max(scores))
-    xs, dates = _trend_x_positions(points)
-    last = len(points) - 1
-
-    def px(x: float) -> float:
-        return _TREND_X_INSET + x * (100 - 2 * _TREND_X_INSET)
-
-    def py(value: float) -> float:
-        return (top - value) / (top - bottom) * 100
-
-    ticks = list(range(bottom, top + 1, step))
-    grid = "".join(
-        f'<line class="trend-grid" x1="0" x2="100" y1="{py(t):.2f}" y2="{py(t):.2f}"/>'
-        for t in ticks
-    )
-    line = " ".join(f"{px(x):.2f},{py(s):.2f}" for x, s in zip(xs, scores, strict=True))
-    # A dot is a near-zero-length stroke with a round cap: it stays a circle
-    # however the box is stretched. Each visible dot sits on a ring in the
-    # page color so it reads apart from the line through it.
-    dotted = range(len(points)) if len(points) <= _TREND_MAX_DOTS else (0, last)
-    dots = "".join(
-        f'<path class="trend-pt-ring{" trend-pt-last" if i == last else ""}" '
-        f'd="M{px(xs[i]):.2f} {py(scores[i]):.2f}h0.01"/>'
-        f'<path class="trend-pt{" trend-pt-last" if i == last else ""}" '
-        f'd="M{px(xs[i]):.2f} {py(scores[i]):.2f}h0.01"/>'
-        for i in dotted
-    )
-    hits = "".join(
-        f'<path class="trend-dot trend-hit" d="M{px(x):.2f} {py(s):.2f}h0.01">'
-        f"<title>{esc(str(p['date']))}: {esc(str(p['average_score']))}</title></path>"
-        for p, x, s in zip(points, xs, scores, strict=True)
-    )
-    series = "; ".join(f"{p['date']} {p['average_score']}" for p in points)
-    svg = (
-        '<svg class="trend-plot-svg" viewBox="0 0 100 100" preserveAspectRatio="none" '
-        f'role="img" aria-label="{esc(aria_label)}: {esc(series)}">'
-        f'{grid}<polyline class="trend-line" points="{line}"/>{dots}{hits}</svg>'
-    )
-    y_labels = "".join(
-        f'<span class="trend-ytick" style="top:{py(t):.2f}%">{t}</span>' for t in ticks
-    )
-
-    # Only the first and last values are printed on the chart. Each sits on the
-    # side of its dot the line does not leave from: above when the neighboring
-    # point is lower or level, below when it is higher.
-    def value_label(i: int, neighbor: int, extra: str) -> str:
-        side = "trend-val-below" if scores[neighbor] > scores[i] else "trend-val-above"
-        return (
-            f'<span class="trend-val {side}{extra}" '
-            f'style="left:{px(xs[i]):.2f}%;top:{py(scores[i]):.2f}%">'
-            f"{esc(str(points[i]['average_score']))}</span>"
-        )
-
-    values = value_label(0, 1, "") + value_label(last, last - 1, " trend-val-last")
-    x_labels = "".join(
-        f'<span style="left:{px(x):.2f}%">{esc(text)}</span>'
-        for x, text in _trend_date_labels(points, xs, dates)
-    )
-    chart = (
-        '<div class="trend-chart corpus-trend">'
-        f'<div class="trend-plot">{svg}'
-        f'<div class="trend-labels" aria-hidden="true">{y_labels}{values}</div></div>'
-        f'<div class="trend-xaxis" aria-hidden="true">{x_labels}</div>'
-        "</div>"
-    )
-    return chart, bottom, top
-
-
-def _trend_chart_and_table(points: list[dict[str, Any]]) -> tuple[str, str]:
-    """Line chart and by-date table for a series of two or more points."""
-    # A line chart with a drawn score axis and date axis. A dot at each date
-    # carries a native hover tooltip (date and average), and the numbers also
-    # live in the aria-label and the by-date table below.
-    spark, lo, hi = _corpus_trend_chart(points, aria_label="Covered-corpus average score by date")
-    # A range caption that names the full dates, since the date axis prints
-    # short ones; aria-hidden because the aria-label and table carry them.
-    axis = (
-        f'<p class="trend-axis" aria-hidden="true">Score axis {lo} to {hi}. '
-        f"{esc(str(points[0]['date']))} to {esc(str(points[-1]['date']))}.</p>"
-    )
-    rescored_col = any("rescored_agency_count" in p for p in points)
-    rows = "".join(
-        f"<tr><td>{esc(p['date'])}</td><td>{esc(p['average_score'])}</td>"
-        f"<td>{esc(p['agency_count'])}</td>"
-        + (f"<td>{esc(p.get('rescored_agency_count', 0))}</td>" if rescored_col else "")
-        + f"<td>{esc(p['expired_pct'])}%</td></tr>"
-        for p in reversed(points)
-    )
-    # The table is the chart's equivalent, so it is named by its heading and
-    # each column header is scoped, as on the site's other tables.
-    table = (
-        '<section class="feed-details">'
-        '<h2 class="section-title" id="trend-by-date-h">By date</h2>'
-        '<table class="leaderboard" aria-labelledby="trend-by-date-h"><thead><tr>'
-        '<th scope="col">Date</th><th scope="col">Avg score</th>'
-        '<th scope="col">Feeds</th>'
-        + ('<th scope="col">Of which rescored</th>' if rescored_col else "")
-        + '<th scope="col">Expired</th></tr></thead>'
-        f"<tbody>{rows}</tbody></table></section>"
-    )
-    chart = (
-        '<section class="feed-details"><h2 class="section-title">Covered-corpus average '
-        f"score</h2>{spark}{axis}</section>"
-    )
-    return chart, table
-
-
-def _trend_move(summary: dict[str, Any]) -> str:
-    delta = summary.get("score_delta")
-    return (
-        "held about steady"
-        if delta is None or abs(delta) < 0.1
-        else f"rose {delta} points"
-        if delta > 0
-        else f"slipped {abs(delta)} points"
-    )
-
-
-def _rescored_note(rescored: dict[str, Any]) -> str:
-    """One plain sentence on what the rescored points are and what they leave out."""
-    coverage = rescored.get("coverage") or {}
-    done = coverage.get("records_rescored")
-    left = coverage.get("records_not_rescored")
-    version = esc(str(rescored.get("rubric_version") or ""))
-    since = rescored.get("native_points_since")
-    since_text = f" before {esc(str(since))}" if since else ""
-    counts = (
-        f" {done:,} earlier records were rescored this way; {left:,} could not be, "
-        "because what they stored is not enough to apply the new rules, and they are left "
-        "out rather than estimated."
-        if isinstance(done, int) and isinstance(left, int)
-        else ""
-    )
-    panel = rescored.get("panel_feed_count")
-    panel_text = (
-        f" To compare like with like, this series follows the same {panel:,} feeds on every "
-        "date: those with a comparable score on its first date."
-        if isinstance(panel, int) and not isinstance(panel, bool) and panel > 0
-        else ""
-    )
-    return (
-        f"Points{since_text} use records from earlier rubric versions, rescored with the "
-        f"rubric {version} rules from what each record stored. No feed was downloaded "
-        f"again.{counts}{panel_text}"
-    )
-
-
-def _rescored_control_note(rescored: dict[str, Any]) -> str:
-    """What the native reproduction control found, in plain words."""
-    reproduction = rescored.get("reproduction") or {}
-    checked = reproduction.get("native_records_checked")
-    exact = reproduction.get("native_records_exact")
-    worst = reproduction.get("max_overall_difference")
-    if not isinstance(checked, int) or not isinstance(exact, int) or checked <= 0:
-        return ""
-    by_date = reproduction.get("native_average_by_date") or {}
-    same = sum(
-        1
-        for value in by_date.values()
-        if isinstance(value, dict)
-        and value.get("rescored_average") is not None
-        and value.get("rescored_average") == value.get("published_average")
-    )
-    text = (
-        f"As a check, the same method was run on the {checked:,} records the current rubric "
-        f"published itself: {exact:,} come out exactly as published."
-    )
-    if exact < checked and isinstance(worst, (int, float)):
-        text += (
-            f" The rest differ by at most {worst} point in the overall score, because "
-            "category scores are stored to one decimal."
-        )
-    if by_date:
-        text += (
-            f" On {same} of the {len(by_date)} dates those records cover, the national "
-            "average matches the published one to one decimal."
-        )
-    return text
-
-
-def _trend_sections(
-    points: list[dict[str, Any]],
-    summary: dict[str, Any],
-    improvers: list[dict[str, Any]] | None = None,
-    rescored: dict[str, Any] | None = None,
-) -> str:
-    """The guarded corpus quality trend, inside the coverage page: the average score over
-    time as an autoscaled line plus a by-date table and the 90-day improvers.
-    A measure of the whole corpus, not of any one agency; changes no grade.
-
-    When earlier-rubric records have been rescored under the current rubric
-    (``rescored``) and that method reproduces every native current-rubric
-    record exactly, the longer rescored series is the one charted, with the
-    rescored share named on every row. If the control does not hold, the native
-    series stays the headline and the rescored one is shown apart, labeled.
-    """
-    rescored_points = list((rescored or {}).get("points") or [])
-    merged = bool(
-        rescored
-        and rescored.get("reproduces_native_exactly")
-        and len(rescored_points) > len(points)
-    )
-    apart = ""
-    if merged and rescored is not None:
-        shown, shown_summary = rescored_points, dict(rescored.get("summary") or {})
-    else:
-        shown, shown_summary = points, summary
-        if rescored is not None and len(rescored_points) >= 2:
-            r_chart, _r_table = _trend_chart_and_table(rescored_points)
-            r_summary = rescored.get("summary") or {}
-            apart = (
-                '<section class="feed-details"><h2 class="section-title">Earlier records '
-                f"rescored under rubric {esc(str(rescored.get('rubric_version') or ''))}</h2>"
-                f"<p>{_rescored_note(rescored)} {_rescored_control_note(rescored)} "
-                "Because that check is not exact for every record, this series is shown "
-                "apart from the one above rather than joined to it. "
-                f"Over it, the average {_trend_move(r_summary)} between "
-                f"{esc(str((r_summary.get('first') or {}).get('date')))} and "
-                f"{esc(str((r_summary.get('last') or {}).get('date')))}.</p>"
-                f"{r_chart}</section>"
-            )
-    if len(shown) >= 2:
-        chart, table = _trend_chart_and_table(shown)
-        lead = (
-            f"Across feed scorecards with one rubric, scoring profile, validator, and measured "
-            f"category set, the corpus average score {_trend_move(shown_summary)} between "
-            f"{esc(shown_summary['first']['date'])} and {esc(shown_summary['last']['date'])} "
-            f"(now {esc(shown_summary['last']['average_score'])})."
-        )
-        if merged and rescored is not None:
-            lead += " " + _rescored_note(rescored)
-    elif len(shown) == 1:
-        table = chart = ""
-        date = esc(str(shown[0].get("date") or ""))
-        lead = (
-            f"Comparable history under the current scoring contract begins on {date}. "
-            "A trend appears after the corpus is checked on a later date. Rechecks on "
-            "the same day update that day's snapshot instead of adding another point."
-        )
-    else:
-        table = chart = ""
-        lead = (
-            "A coverage trend appears here once the corpus has been checked on more than one day."
-        )
-    chart += apart
-
-    # Top improvers section
-    if improvers:
-        imp_rows = "".join(
-            f"<tr>"
-            f'<td><a href="/agency/{esc(r["id"])}/"><bdi>{esc(r["name"])}</bdi></a></td>'
-            f"<td>{esc(r['score_start'])}</td>"
-            f"<td>{esc(r['score_end'])}</td>"
-            f"<td>+{esc(r['delta'])}</td>"
-            f"</tr>"
-            for r in improvers
-        )
-        improvers_section = (
-            '<section class="feed-details" aria-labelledby="improvers-heading">'
-            '<h2 id="improvers-heading" class="section-title">'
-            "Agencies that improved most (last 90 days)</h2>"
-            '<p class="fineprint">Feeds that moved up the most in this period, '
-            "measured by overall score. Only agencies with at least three checks are "
-            "included.</p>"
-            '<table class="leaderboard">'
-            "<thead><tr><th>Agency</th><th>Before</th><th>After</th>"
-            "<th>Change</th></tr></thead>"
-            f"<tbody>{imp_rows}</tbody>"
-            "</table></section>"
-        )
-    else:
-        improvers_section = ""
-
-    return f"""<p class="page-lede">{lead}</p>
-    {chart}
-    <div class="section-grid">
-    {table}
-    {improvers_section}
-    </div>
-    <p class="fineprint">The series carries each agency's most recent score forward to each
-    date and averages, so it is smooth even though agencies are checked on different days. It
-    never changes a grade. The same data is at <a href="/api/v1/trend.json">the trend API
-    (trend.json)</a>.</p>"""
-
-
 def _remove_unlisted_agency_pages(agency_pages: Path, published_ids: set[str]) -> None:
     """Remove generated HTML for ids absent from the bounded artifact index."""
     if not agency_pages.exists():
@@ -14165,150 +8261,7 @@ def _apply_registry_agency_names(
     return changed
 
 
-def _write_program_pages(
-    art: Path,
-    write: Callable[..., None],
-    directory_records: list[dict[str, Any]] | None = None,
-    offer: ProgramOffer | None = None,
-    ntd_state_links: dict[str, str] | None = None,
-) -> None:
-    """Every ``/program/<id>/`` rollup page, then ``/program/`` listing them.
-
-    The index is built from the payloads this run actually rendered, not from
-    the index artifact, so it can never list a page that was not written — and
-    it is skipped entirely when nothing rendered, which keeps each rollup page's
-    "All program rollups" breadcrumb pointing at a page that exists.
-
-    Lifted out of ``render_site`` with its loop and both guards, which is a net
-    ratchet-down of three branches on the site's largest function (CQ-05): the
-    index is new work, and the function it would have been written inside is the
-    one thing in this module already listed as debt.
-    """
-    rollup_index = art / "rollups" / "index.json"
-    if not rollup_index.exists():
-        return
-    rendered: list[dict[str, Any]] = []
-    # A state's rollup (id == the state's slug) points at that state's NTD page,
-    # when one was written; nothing else is matched by name.
-    ntd_by_slug = {
-        state_slug(state): (state, href) for state, href in (ntd_state_links or {}).items()
-    }
-    for entry in json.loads(rollup_index.read_text()).get("rollups", []):
-        payload_file = art / "rollups" / f"{entry['id']}.json"
-        if not payload_file.exists():
-            continue
-        payload = json.loads(payload_file.read_text())
-        rendered.append(payload)
-        others = state_hub_outside_members(payload, directory_records or [])
-        # A real <lastmod>, in the convention the sitemap comment already sets:
-        # generated pages pass a date they can source, hand-authored pages pass
-        # none. The rollups were the only generated family passing none, so a
-        # crawler had nothing to schedule 68 pages by. The date is the newest
-        # member snapshot, never the payload's generated_at -- every deploy
-        # rebuilds the rollups, so that field is the build clock and would
-        # restate "today" on 68 pages that did not change.
-        write(
-            f"program/{entry['id']}/index.html",
-            _render_rollup(payload, others, offer, ntd_by_slug.get(str(entry["id"]))),
-            f"{BASE_URL}/program/{entry['id']}/",
-            lastmod=_rollup_content_date(payload) or None,
-        )
-    if rendered:
-        # The index changes whenever any rollup it summarizes does, so the
-        # newest member snapshot across them all is its own date -- read from the
-        # same payloads the rows are built from.
-        index_lastmod = max((_rollup_content_date(payload) for payload in rendered), default="")
-        write(
-            "program/index.html",
-            _render_program_index(rendered),
-            f"{BASE_URL}/program/",
-            lastmod=index_lastmod or None,
-        )
-
-
-def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
-    """Generate all static pages, the sitemap, and robots.txt under web/.
-
-    ``now`` is the instant used for wall-clock-relative prose (the liveness
-    "checked N hours ago" note); it defaults to the real current time, but a
-    caller (e.g. the golden-file test) can freeze it so output derived from
-    ``_ago()`` is reproducible.
-    """
-    now = now or dt.datetime.now(dt.UTC)
-    root = _repo_root()
-    web = root / "web"
-    art = artifacts_dir()
-    index_file = art / "index.json"
-    index = json.loads(index_file.read_text()) if index_file.exists() else {"agencies": {}}
-    from .config import AGENCIES
-
-    # CLI renders have the registry loaded already. Direct library callers use
-    # the same manifest-aware reader without mutating the process-global map.
-    registry_by_id = dict(AGENCIES)
-    if not registry_by_id:
-        from .agencies import read_agencies
-
-        registry_by_id = {agency.id: agency for agency in read_agencies()}
-    index_changed = _scope_index_to_canonical_registry(index, registry_by_id)
-    published_ids = {str(agency_id) for agency_id in (index.get("agencies") or {})}
-    raw_liveness_state = _load_liveness()
-    liveness_state = _scope_liveness_state(raw_liveness_state, published_ids)
-    # Empirical finding-clearance timing, loaded once for the whole render.
-    # Empty when the corpus has not yet written a calibration file, which keeps
-    # the causally neutral band purely additive (EXP-03).
-    effort_bands = _load_effort_bands()
-    # The plan the program rollup pages' panel quotes (ADR 0064), read once
-    # from the same web/bundle/plan.json the deploy serves. None leaves each
-    # rollup with its plain pointer, which is what payments off must do.
-    program_offer = load_program_offer(web)
-    # Publishers whose "Source feed" link the agency page withholds: the
-    # opt-out ledger, read once. A ledger that is missing or malformed
-    # withholds every link, because a render that cannot see the requests
-    # must not assume there are none.
-    withheld_sources = _withheld_source_ids(root)
-    written: list[Path] = []
-    # The hand-authored pages, which this render lists but does not write. They
-    # carry no <lastmod>, and that is a decision rather than an omission: a
-    # truthful one would have to come from when the file last changed, and no
-    # source for that is deterministic here. Their mtime is checkout time, the
-    # publish workflows check out at depth 1 so `git log -- <path>` is empty for
-    # almost every file, and the render date would restate "today" on pages that
-    # have not changed in months. Each of those either churns the committed
-    # sitemap on every run or disagrees between a local render and CI, which is
-    # worse than the absent-and-honest field a crawler already handles. Pages
-    # generated below pass a real one (a fix guide's authored date, an agency's
-    # snapshot date) through `write(..., lastmod=...)`.
-    urls: list[str] = [
-        f"{BASE_URL}/",
-        f"{BASE_URL}/about/",
-        f"{BASE_URL}/support/",
-        f"{BASE_URL}/fetcher/",
-        f"{BASE_URL}/data/",
-        f"{BASE_URL}/data/history/",
-        f"{BASE_URL}/submit.html",
-        f"{BASE_URL}/try.html",
-        f"{BASE_URL}/subscribe.html",
-        f"{BASE_URL}/agencies/",
-        # The interactive directory names itself as canonical (ADR 0080):
-        # Google kept /app/ as its own canonical over the declared /agencies/.
-        f"{BASE_URL}/app/",
-    ]
-    sitemap_lastmods: dict[str, str] = {}
-    FIX_CODES_WITH_PAGES.clear()  # rebuilt below; never carry state across calls
-
-    def write(
-        rel: str, content: str, url: str | None = None, *, lastmod: str | None = None
-    ) -> None:
-        path = web / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
-        written.append(path)
-        if url:
-            urls.append(url)
-            if lastmod:
-                sitemap_lastmods[url] = lastmod
-
-    # Fix KB pages first, so agency findings can link to the ones that exist.
+def _write_fixes_and_docs(root: Path, write: Callable[..., None]) -> None:
     fixes_dir = root / "docs" / "fixes"
     fix_guides: list[dict[str, str]] = []
     for md_file in sorted(fixes_dir.glob("*.md")):
@@ -14335,17 +8288,14 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
             f"{BASE_URL}/fix/{code}/",
             lastmod=document.date_modified,
         )
-    write("fix/index.html", _render_fix_index(fix_guides), f"{BASE_URL}/fix/")
-
+    write(
+        "fix/index.html",
+        _render_fix_index(fix_guides, common_guide=_write_common_findings_page(root, write)),
+        f"{BASE_URL}/fix/",
+    )
     write("how-to-read/index.html", _render_guide(), f"{BASE_URL}/how-to-read/")
-    # Retire the hand-built visual prototype now that its strongest ideas live
-    # in the shared system. Keep old links useful without presenting a third,
-    # stale design language or indexing duplicate guidance.
     write("concept/index.html", _redirect_page("/how-to-read/", "Design concept"))
     write("accessibility/index.html", _render_accessibility(), f"{BASE_URL}/accessibility/")
-    # Published grades this project has taken back (corrections.py). Rendered
-    # whether or not any exist, so the page is a standing commitment rather than
-    # something that appears only after a bad enough mistake.
     from .corrections import load_corrections
 
     write(
@@ -14358,64 +8308,35 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
     write("claim/index.html", _render_claim_page(), f"{BASE_URL}/claim/")
     validate_catalogs()
     write("es/index.html", _render_spanish_rider_page(), f"{BASE_URL}/es/")
-    # No URL: the missing-address page is not a sitemap entry.
     write("404.html", _render_not_found_page())
     for locale in SUPPORTED_LOCALES:
         write(f"locales/{locale}.json", (CATALOG_DIR / f"{locale}.json").read_text())
     for locale in APP_CATALOG_LOCALES:
         write(f"locales/app.{locale}.json", (CATALOG_DIR / f"app.{locale}.json").read_text())
-    # The derived pseudolocale ships only as a preview catalog the app loads
-    # behind an explicit ?l10n=en-XA request; it is not a production language.
     write(
         f"locales/app.{PSEUDOLOCALE}.json",
         json.dumps(load_app_catalog(PSEUDOLOCALE), sort_keys=True, indent=2, ensure_ascii=False)
         + "\n",
     )
 
-    # The consumer-facing freshness/uptime commitment (EXP-10): machine-readable
-    # status.json, extending FIX-11's internal run-summary outward. Built from
-    # the same liveness state the daily liveness check keeps, so it renders (with
-    # an honest empty record) even before the first refresh has ever run. The
-    # human-readable page is written later, once the run summary and catalog
-    # (FIX-11's half of /status/) are also ready -- see `_render_status`.
-    from .status_commitment import build_status_commitment
 
-    status_doc = build_status_commitment(liveness_state, now, BASE_URL)
-    status_doc["scope"] = {
-        "published_feed_record_count": len(published_ids),
-        "liveness_records_in_scope": len(liveness_state),
-        "liveness_records_outside_current_published_set": (
-            len(raw_liveness_state) - len(liveness_state)
-        ),
-        "note": (
-            "Liveness statistics are restricted to feed records in the current published "
-            "artifact index. Records outside that index are excluded."
-        ),
-    }
-    write(
-        "api/v1/status.json",
-        json.dumps(status_doc, indent=2, sort_keys=True) + "\n",
-    )
-    crosswalk_file = root / "docs" / "crosswalk.md"
-    if crosswalk_file.exists():
-        crosswalk = _parse_authored_markdown(crosswalk_file.read_text(), str(crosswalk_file))
-        write(
-            "crosswalk/index.html",
-            _render_crosswalk_page(crosswalk),
-            f"{BASE_URL}/crosswalk/",
-            lastmod=crosswalk.date_modified,
-        )
-
-    _write_validator_page(root, write)
-
-    # web/ is committed between renders. Remove generated scorecard directories
-    # that are no longer present in the registry-bounded index, or a delisted
-    # feed would retain a directly reachable HTML page after disappearing from
-    # the directory and sitemap.
+def _write_redirects_and_agency_index(
+    root: Path,
+    web: Path,
+    art: Path,
+    index: dict[str, Any],
+    index_file: Path,
+    index_changed: int,
+    registry_by_id: dict[str, Agency],
+    published_ids: set[str],
+    liveness_state: dict[str, dict[str, Any]],
+    write: Callable[..., None],
+) -> tuple[
+    dict[str, list[dict[str, Any]]],
+    dict[str, list[dict[str, str]]],
+    frozenset[str] | None,
+]:
     _remove_unlisted_agency_pages(web / "agency", published_ids)
-    # Retained aliases keep historical artifacts reproducible and old inbound
-    # links useful, but the old URL is now a redirect rather than a second
-    # current scorecard. Inactive records without a live successor stay gone.
     retained_agency_redirects: dict[str, str] = {}
     for agency in sorted(registry_by_id.values(), key=lambda item: item.id):
         target = _published_alias_target(agency, registry_by_id, published_ids)
@@ -14432,20 +8353,12 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
                     link_label=successor.name if successor else None,
                 ),
             )
-    # Records the 2026-07-11 dedupe removed as http/https twins of a kept
-    # record. Their pages were indexed and still draw search traffic, so the
-    # old URL points at the kept record's current scorecard instead of a 404.
     _write_removed_twin_redirects(write, registry_by_id, published_ids, retained_agency_redirects)
     _write_agency_subpage_redirects(write, registry_by_id, retained_agency_redirects)
     write(
         "_meta/retained-agency-redirects.json",
         json.dumps(
-            {
-                "schema_version": 1,
-                "redirects": retained_agency_redirects,
-            },
-            indent=2,
-            sort_keys=True,
+            {"schema_version": 1, "redirects": retained_agency_redirects}, indent=2, sort_keys=True
         )
         + "\n",
     )
@@ -14455,23 +8368,11 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
     index_changed |= _apply_registry_agency_names(index, registry_by_id)
     if index_changed:
         index_file.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n")
-    # Per-feed score histories, keyed by id, for compact trend graphics on
-    # named change, NTD one-fix, and realtime tables.
     histories: dict[str, list[dict[str, Any]]] = {
         str(aid): (entry or {}).get("history") or []
         for aid, entry in (index.get("agencies") or {}).items()
     }
-    # Per-feed change-detection freshness from the daily liveness check; loaded once,
-    # early, so both the directory's expired-feed split and each agency page
-    # (below) read the same state. Keep every directory document bounded: the
-    # production corpus is large enough that one giant HTML list delays first
-    # paint even though the content itself is static.
-    agency_page_root = web / "agencies" / "page"
-    _remove_stale_agency_index_pages(agency_page_root)
-    # Clearance logs, read once and shared with the per-agency loop below. The
-    # directory links only to a log that will be written and is indexable (in the
-    # sitemap once it has earned an impression, ADR 0080), and only for an agency whose scorecard is rendered, so a listing
-    # link can never point at a page that does not exist.
+    _remove_stale_agency_index_pages(web / "agencies" / "page")
     fixlog_receipts: dict[str, list[dict[str, str]]] = {
         agency_id: load_fixlog(art / agency_id)
         for agency_id in sorted(index["agencies"])
@@ -14490,9 +8391,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         page_rel = (
             "agencies/index.html" if page_number == 1 else f"agencies/page/{page_number}/index.html"
         )
-        # Page 1 is already in the hand-authored URL set above, which passes no
-        # date; listing it here too is safe (the sitemap deduplicates, keeping
-        # the first position) and gives it the same derived lastmod.
         write(
             page_rel,
             _render_agency_index(
@@ -14508,10 +8406,22 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
                 index, liveness_state, page=page_number, page_size=_AGENCY_INDEX_PAGE_SIZE
             ),
         )
-    states = _states_by_agency()
+    return histories, fixlog_receipts, clearance_sitemap_ids
 
-    # Pass 1: read each scorecard once to build the catalog records the
-    # directory needs (grade, score, location, size, and comparison provenance).
+
+def _build_catalog_pass(
+    art: Path,
+    index: dict[str, Any],
+    registry_by_id: dict[str, Agency],
+    states: dict[str, str],
+    now: dt.datetime,
+) -> tuple[
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    dict[str, dict[str, Any]],
+    dict[str, list[dict[str, Any]]],
+]:
     catalog: list[dict[str, Any]] = []
     directory_catalog: list[dict[str, Any]] = []
     ntd_artifacts: list[dict[str, Any]] = []
@@ -14523,22 +8433,16 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         latest = art / agency_id / "latest.json"
         if not latest.exists():
             continue
-        # One unreadable artifact among ~1,200 agencies must not abort the whole
-        # site render; warn (naming the file) and skip just that agency.
         try:
             artifact = json.loads(latest.read_text())
         except (json.JSONDecodeError, OSError) as exc:
             print(f"::warning title=unreadable artifact::skipping {latest}: {exc}", file=sys.stderr)
             continue
-        # An artifact written before publish-time redaction can still carry a
-        # presigned redirect or a publisher's key in a URL. Everything below is
-        # built from this in-memory record, so one call covers the catalog,
-        # directory, API rows, pages and JSON-LD (url_redaction.py, ADR 0066).
         redact_artifact(artifact)
         overall = artifact["overall"]
         categories = artifact.get("categories", {})
-        fresh = artifact.get("categories", {}).get("freshness", {}).get("details", {})
-        comp = artifact.get("categories", {}).get("completeness", {}).get("details", {})
+        fresh = categories.get("freshness", {}).get("details", {})
+        comp = categories.get("completeness", {}).get("details", {})
         feed = artifact.get("feed", {})
         fixes = artifact.get("top_fixes", [])
         days = fresh.get("days_until_expiry")
@@ -14558,13 +8462,11 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
             artifact_subdivision_name=str(artifact_agency.get("subdivision_name") or ""),
             legacy_state=states.get(agency_id, ""),
         )
-        # Artifacts don't persist state; inject it so the NTD portfolio's
-        # per-state breakdown works at publish time.
         artifact_agency["state"] = states.get(agency_id, "")
         artifacts_by_id[agency_id] = artifact
         ntd_artifacts.append(artifact)
         problem_findings_by_id[agency_id] = agency_findings(artifact)
-        catalog_record = {
+        catalog_record: dict[str, Any] = {
             "id": agency_id,
             "name": artifact["agency"]["name"],
             "grade": overall["grade"],
@@ -14575,8 +8477,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
             "completeness": (categories.get("completeness") or {}).get("score"),
             "realtime": (categories.get("realtime") or {}).get("score"),
             "state": states.get(agency_id, ""),
-            # ISO country code so consumers and the app can place non-US
-            # agencies (Canada) instead of bucketing them as unlocated.
             "country": location.country_code,
             "stops": comp.get("stops"),
             "snapshot_date": artifact["snapshot_date"],
@@ -14585,28 +8485,12 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
                 fresh, artifact.get("snapshot_date")
             ),
             "expiry_status": expiry_status(days),
-            # Readiness for the FTA NTD GTFS requirement (published/valid/
-            # current/agency_id), so a state program can filter its portfolio by who is
-            # ready to certify without opening each scorecard. NTD is a
-            # US-federal concept, so this is null for non-US feeds (ADR 0026):
-            # the directory filter and national rollup never count them.
             "ntd_ready": (ntd_assess(artifact).status if location.country_code == "US" else None),
-            # Whether the feed clears Google/Apple Maps' four-week coverage bar.
-            # Measured against render_site's frozen UTC instant, the same one
-            # _google_gate_line uses for the on-page prose. dt.date.today() would
-            # read the runner's local zone, so a machine behind UTC could publish
-            # a different gate than the page it sits next to.
             "google_gate": google_from_artifact(artifact, now.date()).status,
             "feed_url": feed.get("static_url"),
             "top_fix": fixes[0]["fix"] if fixes else None,
             "scorecard_url": f"{BASE_URL}/agency/{agency_id}/",
-            # Identity: the Mobility Database id joins this row to the
-            # canonical registry so a consumer never has to fuzzy-match a slug.
             "mdb_id": agency_cfg.mdb_id if agency_cfg else "",
-            # Provenance: which validator and rubric produced this grade, when
-            # it was generated, and the hash of the exact feed bytes scored, so
-            # the grade is reproducible and citeable without opening the
-            # per-agency artifact.
             "validator_version": artifact.get("validator_version"),
             "reader_archive_profile": reader_archive_profile(artifact),
             "rubric_version": artifact.get("rubric_version"),
@@ -14625,207 +8509,22 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         directory_record = dict(catalog_record)
         directory_record.update(feature_measurements(artifact))
         directory_catalog.append(directory_record)
+    return catalog, directory_catalog, ntd_artifacts, artifacts_by_id, problem_findings_by_id
 
-    # The directory dataset the coverage view reads: per-feed size tier plus
-    # national and location summaries. Score aggregates use a current-rubric,
-    # identity-safe cohort; every record remains searchable. Built before the
-    # flat catalog because it enriches each record in place with size_tier,
-    # which the catalog then carries too. Written alongside index.json under
-    # data/artifacts so the web app reaches it through the same data base it uses
-    # for index.json and per-agency artifacts, and so the existing
-    # `git add data/artifacts` publishes it.
-    directory = build_directory(
-        directory_catalog,
-        dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        agencies=registry_by_id.values(),
-    )
-    (art / "directory.json").write_text(json.dumps(directory, indent=2, sort_keys=True) + "\n")
-    by_id = {r["id"]: r for r in directory["agencies"]}
-    # Directory records grouped by place, for each page's "Similar feeds".
-    records_by_place = records_grouped_by_place(directory["agencies"])
-    agency_seo_metadata = _plan_agency_seo_metadata(
-        directory["agencies"],
-        artifacts_by_id,
-        registry_by_id,
-        source_shown=_source_shown_ids(artifacts_by_id, withheld_sources, registry_by_id),
-    )
-    # build_directory adds the existing catalog's size and comparison fields.
-    # Copy only those established fields back; feature measurements belong to
-    # directory.json and features.json, not the older flat catalog contract.
-    for catalog_record in catalog:
-        directory_record = by_id[catalog_record["id"]]
-        for key in (
-            "size_tier",
-            "national_percentile",
-            "peer_percentile",
-            "comparison_eligible",
-        ):
-            catalog_record[key] = directory_record[key]
-    from . import RUBRIC_VERSION
-    from .comparisons import build_comparison_cohort
 
-    comparable_records, _comparison_metadata = build_comparison_cohort(
-        catalog, agencies=registry_by_id.values()
-    )
-    comparable_ids = {str(record["id"]) for record in comparable_records}
-    comparable_artifacts = [
-        artifacts_by_id[agency_id]
-        for agency_id in sorted(comparable_ids)
-        if agency_id in artifacts_by_id
-    ]
-    aggregate_context = {
-        "feed_record_count": len(catalog),
-        "comparison_eligible_count": len(comparable_ids),
-        "comparison": _comparison_metadata,
-    }
-
-    # Row-level consumer feature data: every current feed record, with unknown
-    # measurements kept distinct from a measured feature absence. The live
-    # directory reads the same enriched records, while this stable v1 endpoint
-    # lets other consumers build their own capability, completeness, and
-    # geography filters without opening ~1,200 per-agency artifacts.
-    from .features import build_feature_dataset
-
-    feature_payload = build_feature_dataset(
-        directory["agencies"], directory["generated_at"], _comparison_metadata
-    )
-    write(
-        "api/v1/features.json",
-        json.dumps(feature_payload, indent=2, sort_keys=True) + "\n",
-    )
-
-    # Evidence-gated global expansion contract: this deliberately measures a
-    # bounded European GTFS Schedule cohort, not Europe as a whole. Build it
-    # from the registry plus the same directory and feature documents consumers
-    # receive, then publish the complete evidence rows for auditability.
-    from .global_coverage import build_global_coverage
-
-    global_coverage_payload = build_global_coverage(
-        registry_by_id.values(),
-        directory,
-        feature_payload,
-        now.astimezone(dt.UTC).isoformat(timespec="seconds"),
-        now=now,
-    )
-    write(
-        "api/v1/global-coverage.json",
-        json.dumps(global_coverage_payload, indent=2, sort_keys=True) + "\n",
-    )
-
-    # Daily change feed: agencies whose grade or score moved since their last
-    # check, so a consumer ingests transitions instead of diffing the whole
-    # catalog. Written under data/artifacts (served and committed like the rest)
-    # as a stable changes/latest.json plus an immutable dated copy.
-    from . import DATA_ATTRIBUTION, DATA_LICENSE, SCHEMA_VERSION
-
-    changes = compute_changes(
-        index,
-        allowed_ids=comparable_ids,
-        required_rubric_version=RUBRIC_VERSION,
-    )
-    changes_payload = {
-        "schema_version": SCHEMA_VERSION,
-        "license": DATA_LICENSE,
-        "attribution": DATA_ATTRIBUTION,
-        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "feed_record_count": len(catalog),
-        "comparison_eligible_count": len(comparable_ids),
-        "comparison": _comparison_metadata,
-        "count": len(changes),
-        "changes": changes,
-    }
-    changes_dir = art / "changes"
-    changes_dir.mkdir(parents=True, exist_ok=True)
-    # Before the comparison contract was explicit, dated change snapshots did
-    # not disclose enough producer provenance to audit their named moves. Do
-    # not keep serving those legacy claims merely because artifact hydration is
-    # additive. Valid dated snapshots remain immutable.
-    _prune_unverifiable_change_snapshots(changes_dir)
-    changes_text = json.dumps(changes_payload, indent=2, sort_keys=True) + "\n"
-    (changes_dir / "latest.json").write_text(changes_text)
-    (changes_dir / f"{now.date().isoformat()}.json").write_text(changes_text)
-    # The human view of the movers lives on the national pulse page now; the
-    # retired URL keeps working via a static redirect (no sitemap entry).
-    write("changes/index.html", _redirect_page("/pulse/#changes", "What changed"))
-    # The same movers as a static Atom feed, so a reader, a state liaison, or a
-    # webhook can subscribe to grade drops without an opt-in store or an email
-    # sender (the email digest covers confirmed subscribers; this covers everyone
-    # else). Deterministic: timestamps come from snapshot dates, not wall-clock.
-    # Structural export changes (EXP-18) ride the same feed, comparison-gated
-    # the same way, so a subscriber hears about both kinds of change in one
-    # place.
-    export_changes = compute_export_changes(artifacts_by_id, allowed_ids=comparable_ids)
-    write(
-        "changes/feed.xml",
-        site_change_feed(
-            changes,
-            base_url=BASE_URL,
-            comparison=_comparison_metadata,
-            export_changes=export_changes,
-            checked_on=newest_data_date(
-                artifact.get("snapshot_date") for artifact in artifacts_by_id.values()
-            ),
-        ),
-    )
-
-    # Machine-readable methodology (category weights, grade bands, correctness
-    # deductions) so the grade is reproducible and contestable, not an opaque
-    # opinion. Published alongside the artifacts.
-    from .score import methodology
-
-    scoring_json = json.dumps(methodology(), indent=2) + "\n"
-    (art / "scoring.json").write_text(scoring_json)
-    # Also publish it under the site's api/v1, next to leaderboard.json and
-    # agencies.json, so the methodology sandbox on /how-to-read/ (and any other
-    # consumer) can fetch the same weights + grade bands the pipeline scored with
-    # over same-origin HTTP. One source (score.methodology), two byte-identical
-    # copies, so the interactive widget and the pipeline agree by construction.
-    write("api/v1/scoring.json", scoring_json)
-
-    # Public pipeline-health surface (FIX-11): what the latest recorded run did,
-    # merged by `scorecard run-summary merge` into data/artifacts/run/latest.json
-    # in the collect job. Absent on the first render after this shipped (no run
-    # has published a summary yet); the page and API both degrade to an
-    # explicit "not published yet" rather than a broken page.
-    run_summary_path = art / "run" / "latest.json"
-    run_summary: dict[str, Any] | None = None
-    if run_summary_path.exists():
+def _load_dated_agency_artifacts(agency_dir: Path) -> list[dict[str, Any]]:
+    dated_artifacts: list[dict[str, Any]] = []
+    for dated_path in sorted(agency_dir.glob("[0-9]" * 4 + "-[0-9][0-9]-[0-9][0-9].json")):
         try:
-            run_summary = json.loads(run_summary_path.read_text())
-        except (json.JSONDecodeError, OSError) as exc:
-            print(
-                f"::warning title=unreadable run summary::{run_summary_path}: {exc}",
-                file=sys.stderr,
-            )
-    run_summary = _scope_run_summary(run_summary, catalog)
-    # ADR 0070: records the latest run chose not to request, by reason.
-    not_fetched_by_id: dict[str, str] = {
-        str(aid): str(reason)
-        for aid, reason in ((run_summary or {}).get("unreachable_reasons") or {}).items()
-        if str(reason).startswith("not fetched:")
-    }
-    write("api/v1/run-status.json", json.dumps(run_summary, indent=2, sort_keys=True) + "\n")
-    # The combined /status/ page (EXP-10 + FIX-11): the commitment (status_doc,
-    # computed above from liveness state) and latest-run evidence (run_summary
-    # + catalog, both ready by this point in the render), composed into one page.
-    write(
-        "status/index.html",
-        _render_status(status_doc, run_summary, catalog, now, global_coverage_payload),
-        f"{BASE_URL}/status/",
-    )
+            dated_artifacts.append(json.loads(dated_path.read_text()))
+        except (json.JSONDecodeError, OSError):
+            continue
+    return dated_artifacts
 
-    # liveness_state was loaded earlier (with the directory page); each agency
-    # page below reuses that same read.
 
-    # Pass 2: render each agency page with its directory record, so the static
-    # page shows the same peer line as the interactive view (crawlers and no-JS
-    # visitors included). A second read is cheap next to scoring; an artifact
-    # that failed to parse in pass 1 is simply absent from the catalog and skipped
-    # here too.
-    # The Canada CIMD served-area need tiers (ADR 0027), produced by the gated
-    # `canada-equity` command, ride on a small committed file; inject each into its
-    # agency artifact for the page, and re-publish the file to the API. Absent
-    # (the command has not run) simply means Canadian pages show no tier.
+def _load_canada_equity_and_programs(
+    art: Path, write: Callable[..., None]
+) -> tuple[dict[str, Any], set[str]]:
     canada_equity: dict[str, Any] = {}
     ce_path = art / "canada-equity.json"
     if ce_path.exists():
@@ -14835,26 +8534,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
             write("api/v1/canada-equity.json", json.dumps(ce_doc, indent=2, sort_keys=True) + "\n")
         except (json.JSONDecodeError, OSError):
             canada_equity = {}
-
-    # The snapshots the consequence block joins at render time (issue #367):
-    # the NTD ridership CSV, the state-level ACS overlay, and the CIMD overlay,
-    # each with the stamp it records. The shared-reporter quarantine is computed
-    # over canonical registry records, as publish() and the rollups do.
-    from .config import AGENCIES as _REGISTRY
-    from .consequence import join_feed_context
-    from .consequence_sources import load_render_sources
-    from .ridership import duplicate_ntd_reporter_ids as _duplicate_reporters
-
-    consequence_sources = load_render_sources(
-        root,
-        frozenset(_duplicate_reporters(a for a in _REGISTRY.values() if a.is_canonical_feed)),
-    )
-
-    # Published rollup slugs, read once so an agency page and its brief link a
-    # portfolio page only when that page will actually exist. Gated on the
-    # payload file the render loop below reads, not on the index listing it:
-    # the loop writes a rollup page only when `<id>.json` is present, so an id
-    # listed without one is a link to a 404.
     program_ids: set[str] = set()
     rollup_index_file = art / "rollups" / "index.json"
     if rollup_index_file.exists():
@@ -14866,7 +8545,39 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
             }
         except (json.JSONDecodeError, OSError):
             program_ids = set()
+    return canada_equity, program_ids
 
+
+def _render_agency_pages_pass(
+    *,
+    web: Path,
+    art: Path,
+    root: Path,
+    index: dict[str, Any],
+    by_id: dict[str, dict[str, Any]],
+    registry_by_id: dict[str, Agency],
+    records_by_place: dict[tuple[str, str], list[dict[str, Any]]],
+    agency_seo_metadata: dict[str, AgencySeoMetadata],
+    liveness_state: dict[str, dict[str, Any]],
+    fixlog_receipts: dict[str, list[dict[str, str]]],
+    clearance_sitemap_ids: frozenset[str] | None,
+    effort_bands: dict[str, str],
+    withheld_sources: frozenset[str] | None,
+    not_fetched_by_id: dict[str, str],
+    now: dt.datetime,
+    write: Callable[..., None],
+) -> list[dict[str, Any]]:
+    from .config import AGENCIES as _REGISTRY
+    from .consequence import join_feed_context
+    from .consequence_sources import load_render_sources
+    from .mode_language import adapt_artifact_language
+    from .ridership import duplicate_ntd_reporter_ids as _duplicate_reporters
+
+    canada_equity, program_ids = _load_canada_equity_and_programs(art, write)
+    consequence_sources = load_render_sources(
+        root,
+        frozenset(_duplicate_reporters(a for a in _REGISTRY.values() if a.is_canonical_feed)),
+    )
     map_features: list[dict[str, Any]] = []
     for agency_id in sorted(index["agencies"]):
         latest = art / agency_id / "latest.json"
@@ -14875,8 +8586,8 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         try:
             artifact = json.loads(latest.read_text())
         except (json.JSONDecodeError, OSError):
-            continue  # already warned in pass 1
-        redact_artifact(artifact)  # the same rule as pass 1 (ADR 0066)
+            continue
+        redact_artifact(artifact)
         with _rendering_feed(agency_id):
             agency_cfg = registry_by_id.get(agency_id)
             artifact_agency = artifact.setdefault("agency", {})
@@ -14885,37 +8596,22 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
                 registry_name=agency_cfg.name if agency_cfg else "",
                 artifact_name=str(artifact_agency.get("name") or ""),
             )
-            # Feed every public narrative surface the same mode-aware copy. This
-            # covers the full scorecard, call brief, and board one-pager together.
-            from .mode_language import adapt_artifact_language
-
             artifact = adapt_artifact_language(artifact)
             artifact["canada_equity"] = canada_equity.get(agency_id)
+            dir_row = by_id[agency_id]
             feature = _map_feature(
                 agency_id,
                 artifact,
-                by_id[agency_id].get("state", ""),
-                by_id[agency_id].get("country", ""),
-                by_id[agency_id].get("subdivision_code", ""),
-                by_id[agency_id].get("subdivision_name", ""),
+                dir_row.get("state", ""),
+                dir_row.get("country", ""),
+                dir_row.get("subdivision_code", ""),
+                dir_row.get("subdivision_name", ""),
             )
             if feature is not None:
                 map_features.append(feature)
             history = index["agencies"][agency_id].get("history", [])
-            # The dated snapshots (oldest first; the newest equals latest.json) drive
-            # both the previous-run finding diff and the grade story, so read each one
-            # once and reuse. An unreadable day is skipped, not fatal.
-            dated = sorted((art / agency_id).glob("[0-9]" * 4 + "-[0-9][0-9]-[0-9][0-9].json"))
-            dated_artifacts: list[dict[str, Any]] = []
-            for dated_path in dated:
-                try:
-                    dated_artifacts.append(json.loads(dated_path.read_text()))
-                except (json.JSONDecodeError, OSError):
-                    continue
+            dated_artifacts = _load_dated_agency_artifacts(art / agency_id)
             prev_artifact = _previous_indexed_artifact(agency_id, history, dated_artifacts)
-            # Stop names for the map's accessible equivalent come from the geometry
-            # artifact (the map's own data), kept out of the per-day JSON to avoid
-            # bloating it. Absent or unreadable geometry simply means no stop list.
             stop_names = _geometry_stop_names(art / agency_id / "geometry.geojson")
             receipts = (
                 fixlog_receipts[agency_id]
@@ -14925,474 +8621,271 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
             feed_context = join_feed_context(
                 artifact,
                 consequence_sources,
-                us_state=str(by_id[agency_id].get("state") or ""),
+                us_state=str(dir_row.get("state") or ""),
             )
-            write(
-                f"agency/{agency_id}/index.html",
-                _render_agency(
-                    artifact,
-                    history,
-                    prev_artifact,
-                    by_id[agency_id],
-                    liveness_state.get(agency_id),
-                    stop_names,
-                    has_fixlog=bool(receipts),
-                    now=now,
-                    artifacts=dated_artifacts,
-                    effort_bands=effort_bands,
-                    seo_metadata=agency_seo_metadata[agency_id],
-                    program_ids=program_ids,
-                    feed_context=feed_context,
-                    license_notice=notice_for_agency(agency_cfg),
-                    similar=similar_feeds(
-                        by_id[agency_id],
-                        records_by_place.get(place_key(by_id[agency_id]), []),
-                    ),
-                    source_withheld=_source_withheld(agency_id, withheld_sources, agency_cfg),
-                    not_fetched_reason=not_fetched_by_id.get(agency_id),
-                ),
-                f"{BASE_URL}/agency/{agency_id}/",
-                # The sitemap's <lastmod> is the date the published feed file
-                # last changed, as observed in the history, or the last
-                # template revision if later. Never the snapshot date: every daily check
-                # moves that, and it would tell crawlers 2,400 pages changed
-                # every day when most did not.
-                lastmod=agency_page_lastmod(history),
+            source_withheld = _source_withheld(agency_id, withheld_sources, agency_cfg)
+            _write_single_agency_outputs(
+                web=web,
+                agency_id=agency_id,
+                artifact=artifact,
+                history=history,
+                prev_artifact=prev_artifact,
+                dir_row=dir_row,
+                liveness=liveness_state.get(agency_id),
+                stop_names=stop_names,
+                receipts=receipts,
+                clearance_sitemap_ids=clearance_sitemap_ids,
+                dated_artifacts=dated_artifacts,
+                effort_bands=effort_bands,
+                seo_meta=agency_seo_metadata[agency_id],
+                program_ids=program_ids,
+                feed_context=feed_context,
+                agency_cfg=agency_cfg,
+                peers=similar_feeds(dir_row, records_by_place.get(place_key(dir_row), [])),
+                source_withheld=source_withheld,
+                not_fetched_reason=not_fetched_by_id.get(agency_id),
+                now=now,
+                write=write,
             )
-            # The named, dated badge the page's embed snippet points at. Written
-            # beside the page so it lives and dies with it, and kept out of the
-            # sitemap: it is an image, not a page.
-            write(
-                f"agency/{agency_id}/badge.svg",
-                render_named_badge(
-                    badge_state(str(artifact["agency"]["name"]), artifact, now.date())
-                ),
-            )
-            write(
-                f"agency/{agency_id}/brief/index.html",
-                _render_brief(
-                    artifact,
-                    history,
-                    prev_artifact,
-                    by_id[agency_id],
-                    liveness_state.get(agency_id),
-                    program_ids,
-                    effort_bands=effort_bands,
-                    feed_context=feed_context,
-                ),
-            )
-            # The board packet one-pager: same precomputed fields, different reader
-            # (the agency's board rather than the liaison), so progress leads and the
-            # fixes read as the asks (docs/RESEARCH-ROADMAP.md E6).
-            write(
-                f"agency/{agency_id}/board/index.html",
-                _render_board_page(
-                    artifact,
-                    history,
-                    prev_artifact,
-                    by_id[agency_id],
-                    effort_bands=effort_bands,
-                    feed_context=feed_context,
-                ),
-            )
-            # The durable clearance log, only once the collect step has recorded at
-            # least one provenance-bearing receipt. Remove a previously generated
-            # page when reconciliation fails closed, or committed web output would
-            # keep serving a stale claim after its evidence disappeared.
-            fixlog_page_dir = web / "agency" / agency_id / "fixes"
-            if receipts:
-                write(
-                    f"agency/{agency_id}/fixes/index.html",
-                    _render_fixlog_page(
-                        artifact,
-                        receipts,
-                        by_id[agency_id],
-                        seo_metadata=agency_seo_metadata[agency_id],
-                    ),
-                    # A thin log is noindex and kept out of the sitemap, and an
-                    # indexable one is listed only once it has earned a search
-                    # impression (ADR 0080).
-                    (
-                        f"{BASE_URL}/agency/{agency_id}/fixes/"
-                        if fixlog_in_sitemap(agency_id, receipts, clearance_sitemap_ids)
-                        else None
-                    ),
-                    # The newest clearance the page lists, never the build date.
-                    lastmod=fixlog_lastmod(receipts),
-                )
-            elif fixlog_page_dir.exists():
-                shutil.rmtree(fixlog_page_dir)
-            # This feed's own Atom history (grade moves, expiry crossings, score
-            # swings, and any structural export change on the latest run), so
-            # anyone supporting the agency can subscribe to just it. The grade/
-            # score/expiry events are the same ones the "What changed over time"
-            # timeline shows; the export-change event mirrors the "What changed
-            # inside the export" block on the agency page (EXP-18).
-            write(
-                f"agency/{agency_id}/feed.xml",
-                agency_change_feed(
-                    agency_id,
-                    artifact["agency"]["name"],
-                    _agency_feed_events(artifact, history),
-                    base_url=BASE_URL,
-                    checked_on=data_date(artifact.get("snapshot_date")),
-                ),
-            )
+    return map_features
 
-    # A flat machine-readable catalog so a consumer gets every agency's grade and
-    # feed URL in one request instead of fetching every artifact.
-    _write_catalog(write, catalog)
 
-    # The open national quality dataset (one row per agency, latest score) plus a
-    # CSV, so researchers and state programs can download and analyze it directly.
-    from .dataset import build_quality_dataset, to_csv
-
-    dataset = build_quality_dataset(index, agencies=registry_by_id.values())
-    write("dataset.json", json.dumps(dataset, indent=2, sort_keys=True) + "\n")
-    write("dataset.csv", to_csv(dataset))
-
-    # NTD GTFS-readiness portfolio (national + per state), so a program
-    # lead can see "% ready to certify" without opening each scorecard.
-    from .ntd import one_fix_from_ready, portfolio_summary, shapes_portfolio_summary
-
-    # portfolio_summary excludes non-US feeds itself (NTD is US-federal); the full
-    # ntd_artifacts list still feeds the GTFS-quality rollups below. See ADR 0026.
-    summary = portfolio_summary(ntd_artifacts)
-    one_fix = one_fix_from_ready(ntd_artifacts)
-    # Additive: shapes.txt coverage rolled up the same way (FTA requires the file
-    # from Full Reporters in RY2025 and Reduced, Rural, and Tribal Reporters in
-    # RY2026), counted only over feeds where the check ran.
-    shapes_summary = shapes_portfolio_summary(ntd_artifacts)
-    shapes_payload: dict[str, Any] = {
-        "total": shapes_summary.total,
-        "ready": shapes_summary.ready,
-        "at_risk": shapes_summary.at_risk,
-        "not_ready": shapes_summary.not_ready,
-        "pct_ready": shapes_summary.pct_ready,
-        "flex_only": shapes_summary.flex_only,
-        "flex_only_by_state": shapes_summary.flex_only_by_state,
-        "by_state": shapes_summary.by_state,
-    }
-    ntd_payload = {
-        "total": summary.total,
-        "ready": summary.ready,
-        "at_risk": summary.at_risk,
-        "not_ready": summary.not_ready,
-        "pct_ready": summary.pct_ready,
-        "by_state": summary.by_state,
-        # Additive: the report-year-2026 triage list (reduced, rural, and tribal
-        # reporters join the GTFS requirement in RY2026). Capped so the JSON
-        # stays small; the count is the real total.
-        "one_fix_from_ready": one_fix[:40],
-        "one_fix_total": len(one_fix),
-        "shapes": shapes_payload,
-    }
-    # Additive, and in a different unit: reporter-side counts from the committed
-    # RY2024 snapshot (#278). Omitted entirely when the snapshot cannot be
-    # reconciled, so a reader never sees a reporter count that does not add up.
-    reporter_coverage = published_reporter_coverage()
-    if reporter_coverage is not None:
-        ntd_payload["reporter_coverage"] = reporter_coverage
-    write("ntd.json", json.dumps(ntd_payload, indent=2, sort_keys=True) + "\n")
-    # The human page over the same readiness numbers, for an FTA or state-DOT lead.
-    ntd_state_links = _write_ntd_state_pages(write, ntd_artifacts)
-    # Both national NTD pages report the newest scoring run behind their counts.
-    ntd_lastmod = newest_data_date(a.get("snapshot_date") for a in ntd_artifacts)
+def _write_single_agency_outputs(
+    *,
+    web: Path,
+    agency_id: str,
+    artifact: dict[str, Any],
+    history: list[dict[str, Any]],
+    prev_artifact: dict[str, Any] | None,
+    dir_row: dict[str, Any],
+    liveness: dict[str, Any] | None,
+    stop_names: list[str] | None,
+    receipts: list[dict[str, str]],
+    clearance_sitemap_ids: frozenset[str] | None,
+    dated_artifacts: list[dict[str, Any]],
+    effort_bands: dict[str, str],
+    seo_meta: AgencySeoMetadata,
+    program_ids: set[str],
+    feed_context: FeedContext | None,
+    agency_cfg: Agency | None,
+    peers: list[dict[str, Any]],
+    source_withheld: bool,
+    not_fetched_reason: str | None,
+    now: dt.datetime,
+    write: Callable[..., None],
+) -> None:
     write(
-        "ntd/index.html",
-        _render_ntd_page(ntd_payload, histories, ntd_state_links),
-        f"{BASE_URL}/ntd/",
-        lastmod=ntd_lastmod,
+        f"agency/{agency_id}/index.html",
+        _render_agency(
+            artifact,
+            history,
+            prev_artifact,
+            dir_row,
+            liveness,
+            stop_names,
+            has_fixlog=bool(receipts),
+            now=now,
+            artifacts=dated_artifacts,
+            effort_bands=effort_bands,
+            seo_metadata=seo_meta,
+            program_ids=program_ids,
+            feed_context=feed_context,
+            license_notice=notice_for_agency(agency_cfg),
+            similar=peers,
+            source_withheld=source_withheld,
+            not_fetched_reason=not_fetched_reason,
+        ),
+        f"{BASE_URL}/agency/{agency_id}/",
+        lastmod=agency_page_lastmod(history),
     )
-    # The shapes.txt explainer: the RY2026 requirement in plain language, with the
-    # national and per-state coverage numbers, for the manager hearing about the
-    # requirement for the first time and the reporter covering it.
     write(
-        "ntd/shapes/index.html",
-        _render_shapes_page(shapes_payload, ntd_state_links),
-        f"{BASE_URL}/ntd/shapes/",
-        lastmod=ntd_lastmod,
+        f"agency/{agency_id}/badge.svg",
+        render_named_badge(badge_state(str(artifact["agency"]["name"]), artifact, now.date())),
     )
-    # The symptom-first troubleshooting guide: why service vanishes from trip
-    # planners, for the manager who searches the symptom rather than a notice
-    # code. Static content; funnels into the fix library and the pre-publish check.
     write(
-        "guide/disappeared-from-trip-planners/index.html",
-        _render_disappeared_page(),
-        f"{BASE_URL}/guide/disappeared-from-trip-planners/",
+        f"agency/{agency_id}/brief/index.html",
+        _render_brief(
+            artifact,
+            history,
+            prev_artifact,
+            dir_row,
+            liveness,
+            program_ids,
+            effort_bands=effort_bands,
+            feed_context=feed_context,
+        ),
     )
-
-    # National accessibility-data coverage (how many feeds let a wheelchair user
-    # plan a trip at all), for advocates and the programs that support them. Built
-    # from the same artifacts already read, published as an API endpoint and a page.
-    from .access import coverage_record, national_coverage
-
-    coverage_records = [
-        rec for art in comparable_artifacts if (rec := coverage_record(art)) is not None
-    ]
-    coverage = national_coverage(coverage_records)
-    coverage_payload = {
-        "license": DATA_LICENSE,
-        "attribution": DATA_ATTRIBUTION,
-        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        **aggregate_context,
-        **coverage,
-    }
     write(
-        "api/v1/accessibility.json",
-        json.dumps(coverage_payload, indent=2, sort_keys=True) + "\n",
+        f"agency/{agency_id}/board/index.html",
+        _render_board_page(
+            artifact,
+            history,
+            prev_artifact,
+            dir_row,
+            effort_bands=effort_bands,
+            feed_context=feed_context,
+        ),
     )
-    # Accessibility coverage lives on the What-feeds-publish page now.
-    write("access/index.html", _redirect_page("/adoption/#access", "Accessibility data coverage"))
-    # /api/ has never been a page: the read API is the set of files under
-    # /api/v1/, and the page that lists them is the open-data page's "Get the
-    # data" section. A reader who types the directory, or who wants the data
-    # as files and guesses at an API, lands on that list instead of a 404.
-    # Declared in site-seo.json's redirect_aliases like the other stubs.
+    fixlog_page_dir = web / "agency" / agency_id / "fixes"
+    if receipts:
+        write(
+            f"agency/{agency_id}/fixes/index.html",
+            _render_fixlog_page(artifact, receipts, dir_row, seo_metadata=seo_meta),
+            (
+                f"{BASE_URL}/agency/{agency_id}/fixes/"
+                if fixlog_in_sitemap(agency_id, receipts, clearance_sitemap_ids)
+                else None
+            ),
+            lastmod=fixlog_lastmod(receipts),
+        )
+    elif fixlog_page_dir.exists():
+        shutil.rmtree(fixlog_page_dir)
     write(
-        "api/index.html",
-        _redirect_page(
-            "/data/#get-h", "The read API", "the open data page, which lists every endpoint"
+        f"agency/{agency_id}/feed.xml",
+        agency_change_feed(
+            agency_id,
+            artifact["agency"]["name"],
+            _agency_feed_events(artifact, history),
+            base_url=BASE_URL,
+            checked_on=data_date(artifact.get("snapshot_date")),
         ),
     )
 
-    # National adoption of the newer GTFS capabilities (flexible service, fare
-    # data and Fares v2, station pathways), read from the same per-agency detail
-    # completeness already records. Published as an API endpoint and a page.
-    from .adoption import adoption_record, national_adoption
 
-    adoption_records = [
-        rec for art in comparable_artifacts if (rec := adoption_record(art)) is not None
-    ]
-    adoption_national = national_adoption(adoption_records)
-    adoption_payload = {
-        "license": DATA_LICENSE,
-        "attribution": DATA_ATTRIBUTION,
-        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        **aggregate_context,
-        **adoption_national,
-    }
-    write(
-        "api/v1/adoption.json",
-        json.dumps(adoption_payload, indent=2, sort_keys=True) + "\n",
-    )
-    write(
-        "adoption/index.html",
-        _render_adoption_page(adoption_payload, coverage_payload),
-        f"{BASE_URL}/adoption/",
-    )
-
-    # A copy-paste procurement page so an agency can require feed quality in a
-    # vendor contract or RFP, not only catch problems after publication.
-    write("procurement/index.html", _render_procurement(), f"{BASE_URL}/procurement/")
-    write("press/index.html", _render_press_page(), f"{BASE_URL}/press/")
-
-    # National realtime reliability, for a data team or state program. Built from
-    # the uptime/lag samples the realtime monitor already records in data/rt-health
-    # (ADR 0012), so it stays serverless and adds no polling. Names come from the
-    # registry/index; state from the same map the directory uses.
+def _collect_rt_summaries(
+    published_ids: set[str],
+    registry_by_id: dict[str, Agency],
+    index: dict[str, Any],
+    states: dict[str, str],
+) -> list[dict[str, Any]]:
     from .rt_health import RtHealthRecordCorruptError, load_observations, state_path, summarize
-    from .rt_national import national_rt
 
     rt_summaries: list[dict[str, Any]] = []
     rt_dir = state_path("_probe").parent
-    if rt_dir.exists():
-        for hf in sorted(rt_dir.glob("*.json")):
-            rt_id = hf.stem
-            # Health files are longitudinal evidence and intentionally survive
-            # registry retirement. This page and its raw monitored count describe
-            # only the current published catalog.
-            if rt_id not in published_ids:
-                continue
-            try:
-                health = summarize(load_observations(rt_id))
-            except RtHealthRecordCorruptError:
-                # Logged, not raised: the national rollup covers ~2,100 feed
-                # records and one corrupt file must not fail the whole build.
-                # The file itself is left untouched for a human to fix.
-                log.warning(
-                    "%s: rt-health record is corrupt; excluding it from the national rollup.", rt_id
-                )
-                continue
-            if health.observations == 0:
-                continue
-            cfg = registry_by_id.get(rt_id)
-            name = cfg.name if cfg else index["agencies"].get(rt_id, {}).get("name", rt_id)
-            rt_summaries.append(
-                {
-                    "id": rt_id,
-                    "name": name,
-                    "state": states.get(rt_id, ""),
-                    "country": cfg.country if cfg else "",
-                    "subdivision_code": cfg.subdivision_code if cfg else "",
-                    "subdivision_name": cfg.subdivision_name if cfg else "",
-                    **health.to_dict(),
-                }
+    if not rt_dir.exists():
+        return rt_summaries
+    for hf in sorted(rt_dir.glob("*.json")):
+        rt_id = hf.stem
+        if rt_id not in published_ids:
+            continue
+        try:
+            health = summarize(load_observations(rt_id))
+        except RtHealthRecordCorruptError:
+            log.warning(
+                "%s: rt-health record is corrupt; excluding it from the national rollup.", rt_id
             )
-    comparable_rt_summaries = [
-        summary for summary in rt_summaries if str(summary.get("id") or "") in comparable_ids
-    ]
-    rt_rollup = national_rt(comparable_rt_summaries)
-    rt_payload = {
-        "license": DATA_LICENSE,
-        "attribution": DATA_ATTRIBUTION,
-        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        **aggregate_context,
-        "raw_monitored_feed_record_count": len(rt_summaries),
-        **rt_rollup,
-    }
-    write(
-        "api/v1/realtime.json",
-        json.dumps(rt_payload, indent=2, sort_keys=True) + "\n",
-    )
-    write(
-        "realtime/index.html",
-        _render_rt_page(rt_payload, histories),
-        f"{BASE_URL}/realtime/",
-    )
-
-    # National "most common problems" knowledge base, for practitioners and the
-    # press. Findings are retained by feed id in pass 1, then restricted to the
-    # guarded cohort here so duplicate or old-contract records cannot inflate
-    # prevalence or the curation queue.
-    from .findings_national import national_problems
-
-    problems = national_problems(
-        [problem_findings_by_id[agency_id] for agency_id in sorted(comparable_ids)],
-        total_feed_records=len(comparable_ids),
-    )
-    problems_payload = {
-        "license": DATA_LICENSE,
-        "attribution": DATA_ATTRIBUTION,
-        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        **aggregate_context,
-        **problems,
-    }
-    write(
-        "api/v1/problems.json",
-        json.dumps(problems_payload, indent=2, sort_keys=True) + "\n",
-    )
-    write(
-        "problems/index.html",
-        _render_problems_page(problems_payload),
-        f"{BASE_URL}/problems/",
-    )
-
-    # National quality trend over time, derived from the per-agency histories in
-    # the index (no new stored state), for the "is transit data getting better?"
-    # question. Pure and reproducible.
-    from .national_trend import as_of_points, trend_summary
-
-    # Corpus claims use the same identity-safe, current-rubric cohort as the
-    # directory aggregates. Strip older rubric points before building the
-    # series so a methodology release cannot appear as national improvement or
-    # regression. The named top-improvers ranking is retired; Pulse already
-    # carries the guarded same-feed change view.
-    trend_index = {
-        "agencies": {
-            agency_id: {
-                **entry,
-                "history": _current_rubric_history(entry.get("history", [])),
+            continue
+        if health.observations == 0:
+            continue
+        cfg = registry_by_id.get(rt_id)
+        name = cfg.name if cfg else index["agencies"].get(rt_id, {}).get("name", rt_id)
+        rt_summaries.append(
+            {
+                "id": rt_id,
+                "name": name,
+                "state": states.get(rt_id, ""),
+                "country": cfg.country if cfg else "",
+                "subdivision_code": cfg.subdivision_code if cfg else "",
+                "subdivision_name": cfg.subdivision_name if cfg else "",
+                **health.to_dict(),
             }
-            for agency_id, entry in index.get("agencies", {}).items()
-            if agency_id in comparable_ids
-        }
-    }
-    trend_points = as_of_points(trend_index)
-    trend_sum = trend_summary(trend_points)
-    # Earlier-rubric records rescored under the current rubric from stored data
-    # (rescore_history.py). Additive: `points` above keeps its meaning (records
-    # the current rubric produced), and the rescored series is published beside
-    # it with its method, coverage, and the native reproduction control.
-    rescored_trend = _rescored_trend(art, index, comparable_ids, trend_points)
-    improvers: list[dict[str, Any]] = []
+        )
+    return rt_summaries
+
+
+def _publish_ridership_impact(
+    web: Path,
+    root: Path,
+    ntd_artifacts: list[dict[str, Any]],
+    comparable_ids: set[str],
+    comparison_metadata: dict[str, Any],
+    write: Callable[..., None],
+) -> dict[str, Any] | None:
+    from . import DATA_ATTRIBUTION, DATA_LICENSE
+    from .config import AGENCIES
+    from .ridership import duplicate_ntd_reporter_ids, load_ridership, weighted_impact
+
+    (web / "api" / "v1" / "ridership-impact.json").unlink(missing_ok=True)
+    rid = load_ridership(root / "data" / "ntd-ridership.csv")
+    if rid is None or not comparable_ids:
+        return None
+    rid_records = []
+    for a in ntd_artifacts:
+        agency_id = str(a.get("agency", {}).get("id", ""))
+        cfg = AGENCIES.get(agency_id) if agency_id in comparable_ids else None
+        if cfg is None or cfg.country != "US":
+            continue
+        days = (a.get("categories", {}).get("freshness", {}).get("details", {})).get(
+            "days_until_expiry"
+        )
+        rid_records.append(
+            {
+                "id": agency_id,
+                "ntd_id": cfg.ntd_id,
+                "score": a.get("overall", {}).get("score"),
+                "grade": a.get("overall", {}).get("grade"),
+                "expiry_status": expiry_status(days),
+            }
+        )
+    candidate_impact = weighted_impact(
+        rid_records,
+        rid,
+        quarantined_ntd_ids=duplicate_ntd_reporter_ids(
+            agency for agency in AGENCIES.values() if agency.is_canonical_feed
+        ),
+    )
+    if candidate_impact.get("matched_ntd_reporters", 0) <= 0:
+        return None
     write(
-        "api/v1/trend.json",
+        "api/v1/ridership-impact.json",
         json.dumps(
             {
                 "license": DATA_LICENSE,
                 "attribution": DATA_ATTRIBUTION,
                 "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-                "summary": trend_sum,
-                "points": trend_points,
-                "top_improvers": improvers,
-                "comparison": _comparison_metadata,
-                **({"rescored": rescored_trend} if rescored_trend else {}),
+                "source": "FTA NTD annual metrics (data.transportation.gov, g27i-aq2u)",
+                "comparison_eligible_count": len(comparable_ids),
+                "comparison": comparison_metadata,
+                **candidate_impact,
             },
             indent=2,
             sort_keys=True,
         )
         + "\n",
     )
-    write("trends/index.html", _redirect_page("/pulse/#trend", "Coverage trend"))
+    return candidate_impact
 
-    # National map: a single small GeoJSON of every located agency as a point
-    # colored by grade, rendered client-side (no tile server). Agencies whose
-    # feed has no located stops carry no geometry and are simply absent.
-    geojson = {
-        "type": "FeatureCollection",
-        "license": DATA_LICENSE,
-        "attribution": DATA_ATTRIBUTION,
-        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "features": map_features,
-    }
-    write("map.geojson", json.dumps(geojson, sort_keys=True) + "\n")
-    write("map/index.html", _render_map_page(map_features), f"{BASE_URL}/map/")
 
-    # Side-by-side compare: one static page over the artifacts that already
-    # exist; the two pickers come from the same catalog the directory uses.
-    # That list is published beside the page and fetched on demand rather than
-    # inlined twice, so the document does not grow with the registry.
-    write("compare/index.html", _render_compare_page(catalog), f"{BASE_URL}/compare/")
-    write("compare/agencies.json", _render_compare_picker_data(catalog))
+def _load_optional_json(path: Path, *, warn_label: str | None = None) -> dict[str, Any] | None:
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text())
+        return data if isinstance(data, dict) else None
+    except (json.JSONDecodeError, OSError) as exc:
+        if warn_label:
+            print(f"::warning title={warn_label}::{path}: {exc}", file=sys.stderr)
+        return None
 
-    # In-browser SQL over the published parquet: the static-first principle
-    # applied to analytics (no backend, nothing sent to a server).
-    write("query/index.html", _render_query_page(), f"{BASE_URL}/query/")
 
-    # The tools index the primary nav points at: every self-serve tool, one line
-    # each, so discovery never depends on the footer.
-    write("tools/index.html", _render_tools_page(), f"{BASE_URL}/tools/")
+def _publish_public_api_and_equity(
+    *,
+    web: Path,
+    now: dt.datetime,
+    index: dict[str, Any],
+    registry_by_id: dict[str, Agency],
+    catalog: list[dict[str, Any]],
+    states: dict[str, str],
+    dataset: dict[str, Any],
+    written: list[Path],
+    write: Callable[..., None],
+) -> None:
+    from . import DATA_ATTRIBUTION, DATA_LICENSE
+    from .config import AGENCIES
+    from .publicapi import build_api
+    from .warehouse import duckdb_available, to_parquet
 
-    # Pre-publish check: reads a GTFS zip client-side at the moment of export,
-    # before it is published anywhere. No upload, no backend.
-    write("check/index.html", _render_check_page(), f"{BASE_URL}/check/")
-
-    # National all-routes map: every agency's route shapes on one canvas, read
-    # from a committed PMTiles archive (ADR 0023). The archive itself is built
-    # out-of-band by scripts/build_national_pmtiles.py (tippecanoe is not in the
-    # daily image); here we only aggregate the route counts for the page copy, so
-    # the page renders even when the archive predates the latest geometry.
-    from .national_routes import build_national_routes
-
-    route_grades = {
-        c["id"]: {"name": str(c.get("name", c["id"])), "grade": str(c.get("grade", "?"))}
-        for c in catalog
-    }
-    national_routes = build_national_routes(
-        art,
-        route_grades,
-        allowed_agency_ids=published_ids,
-    )
-    write(
-        "routes/index.html",
-        _render_routes_page(national_routes.summary),
-        f"{BASE_URL}/routes/",
-    )
-
-    # Versioned static public API: cross-agency endpoints (list, leaderboard, per
-    # state, national stats) served as flat JSON from object storage, no query
-    # server (ADR 0013). Per-agency detail stays the published artifact.
-    from .publicapi import build_api, leaderboard
-
-    # The CLI populates AGENCIES before rendering. Direct library callers (the
-    # golden renderer and downstream instance builders) may not, so load the
-    # same registry file locally for coverage counts without mutating the
-    # module-global registry.
-    coverage_agencies = list(AGENCIES.values())
-    if not coverage_agencies:
-        coverage_agencies = list(registry_by_id.values())
-
+    coverage_agencies = list(AGENCIES.values()) or list(registry_by_id.values())
     locations = {
         str(record["id"]): {
             "country": str(record.get("country") or ""),
@@ -15401,7 +8894,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         }
         for record in catalog
     }
-
     api = build_api(
         index,
         agencies=coverage_agencies,
@@ -15412,10 +8904,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
     )
     for name, payload in api.items():
         write(f"api/v1/{name}", json.dumps(payload, indent=2, sort_keys=True) + "\n")
-    # Identity crosswalk: the scorecard slug joined to the Mobility Database id
-    # and NTD id it already carries, so a consumer can join grades to either
-    # registry (or to FTA data) without fuzzy matching. Ecosystem citizenship:
-    # the Transitland Atlas invites exactly this kind of crosswalk use.
     write(
         "api/v1/ids.json",
         json.dumps(
@@ -15441,10 +8929,6 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         )
         + "\n",
     )
-    # The small agency index the find-as-you-type pickers read (the home page
-    # search and the alerts signup form), so neither downloads the full history
-    # index or the feed-URL crosswalk to suggest a name. Compact separators on
-    # purpose: this file is fetched by browsers, not read by people.
     from .agency_index import INDEX_PATH, build_agency_index
 
     write(
@@ -15456,78 +8940,441 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         )
         + "\n",
     )
+    if duckdb_available():
+        to_parquet(dataset["rows"], str(web / "api" / "v1" / "agencies.parquet"))
+        written.append(web / "api" / "v1" / "agencies.parquet")
 
-    # United States rider-trips context (ADR 0021): when the NTD ridership snapshot is present
-    # (the daily run fetches it via `scorecard ntd-ridership --fetch`), weight
-    # quality by annual unlinked passenger trips and publish the national
-    # numbers. National framing only: trips on expired feeds, never a ranking.
-    from .ridership import duplicate_ntd_reporter_ids, load_ridership, weighted_impact
 
-    ridership_impact: dict[str, Any] | None = None
-    # This endpoint is optional. Remove an earlier render before inspecting the
-    # current inputs so a missing NTD snapshot or empty guarded cohort can never
-    # leave old, unguarded national numbers publicly reachable.
-    ridership_api_path = web / "api" / "v1" / "ridership-impact.json"
-    ridership_api_path.unlink(missing_ok=True)
-    ridership_csv = root / "data" / "ntd-ridership.csv"
-    rid = load_ridership(ridership_csv)
-    if rid is not None and comparable_ids:
-        rid_records = []
-        for a in ntd_artifacts:
-            agency_id = str(a.get("agency", {}).get("id", ""))
-            if agency_id not in comparable_ids:
-                continue
-            cfg = AGENCIES.get(agency_id)
-            if cfg is None or cfg.country != "US":
-                continue
-            days = (a.get("categories", {}).get("freshness", {}).get("details", {})).get(
-                "days_until_expiry"
-            )
-            rid_records.append(
-                {
-                    "id": agency_id,
-                    "ntd_id": cfg.ntd_id,
-                    "score": a.get("overall", {}).get("score"),
-                    "grade": a.get("overall", {}).get("grade"),
-                    "expiry_status": expiry_status(days),
-                }
-            )
-        candidate_impact = weighted_impact(
-            rid_records,
-            rid,
-            quarantined_ntd_ids=duplicate_ntd_reporter_ids(
-                agency for agency in AGENCIES.values() if agency.is_canonical_feed
-            ),
+def _write_equity_page(web: Path, write: Callable[..., None]) -> None:
+    overlay = _load_optional_json(web / "api" / "v1" / "equity.json") or {}
+    states_geo = _load_optional_json(web / "us-states.json") or {}
+    write("equity/index.html", _render_equity_page(overlay, states_geo), f"{BASE_URL}/equity/")
+
+
+def render_site(now: dt.datetime | None = None) -> list[Path]:
+    """Generate all static pages, the sitemap, and robots.txt under web/.
+
+    ``now`` is the instant used for wall-clock-relative prose (the liveness
+    "checked N hours ago" note); it defaults to the real current time, but a
+    caller (e.g. the golden-file test) can freeze it so output derived from
+    ``_ago()`` is reproducible.
+    """
+    now = now or dt.datetime.now(dt.UTC)
+    root = _repo_root()
+    web = root / "web"
+    art = artifacts_dir()
+    index_file = art / "index.json"
+    index = _load_optional_json(index_file) or {"agencies": {}}
+    from . import DATA_ATTRIBUTION, DATA_LICENSE, RUBRIC_VERSION, SCHEMA_VERSION
+    from .agencies import read_agencies
+    from .comparisons import build_comparison_cohort
+    from .config import AGENCIES
+    from .dataset import build_quality_dataset, to_csv
+    from .features import build_feature_dataset
+    from .findings_national import national_problems
+    from .global_coverage import build_global_coverage
+    from .national_routes import build_national_routes
+    from .national_trend import as_of_points, trend_summary
+    from .ntd import one_fix_from_ready, portfolio_summary, shapes_portfolio_summary
+    from .publicapi import leaderboard
+    from .rt_national import national_rt
+    from .score import methodology
+    from .status_commitment import build_status_commitment
+
+    registry_by_id = dict(AGENCIES) or {agency.id: agency for agency in read_agencies()}
+    index_changed = _scope_index_to_canonical_registry(index, registry_by_id)
+    published_ids = {str(agency_id) for agency_id in (index.get("agencies") or {})}
+    raw_liveness_state = _load_liveness()
+    liveness_state = _scope_liveness_state(raw_liveness_state, published_ids)
+    effort_bands = _load_effort_bands()
+    program_offer = load_program_offer(web)
+    withheld_sources = _withheld_source_ids(root)
+    written: list[Path] = []
+    urls: list[str] = [
+        f"{BASE_URL}/",
+        f"{BASE_URL}/about/",
+        f"{BASE_URL}/support/",
+        f"{BASE_URL}/fetcher/",
+        f"{BASE_URL}/data/",
+        f"{BASE_URL}/data/history/",
+        f"{BASE_URL}/submit.html",
+        f"{BASE_URL}/try.html",
+        f"{BASE_URL}/subscribe.html",
+        f"{BASE_URL}/agencies/",
+        f"{BASE_URL}/app/",
+    ]
+    sitemap_lastmods: dict[str, str] = {}
+    FIX_CODES_WITH_PAGES.clear()
+    COMMON_FINDINGS_LINKED.clear()
+
+    def write(
+        rel: str, content: str, url: str | None = None, *, lastmod: str | None = None
+    ) -> None:
+        path = web / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        written.append(path)
+        if url:
+            urls.append(url)
+            if lastmod:
+                sitemap_lastmods[url] = lastmod
+
+    _write_fixes_and_docs(root, write)
+
+    status_doc = build_status_commitment(liveness_state, now, BASE_URL)
+    status_doc["scope"] = {
+        "published_feed_record_count": len(published_ids),
+        "liveness_records_in_scope": len(liveness_state),
+        "liveness_records_outside_current_published_set": (
+            len(raw_liveness_state) - len(liveness_state)
+        ),
+        "note": (
+            "Liveness statistics are restricted to feed records in the current published "
+            "artifact index. Records outside that index are excluded."
+        ),
+    }
+    write("api/v1/status.json", json.dumps(status_doc, indent=2, sort_keys=True) + "\n")
+    crosswalk_file = root / "docs" / "crosswalk.md"
+    if crosswalk_file.exists():
+        crosswalk = _parse_authored_markdown(crosswalk_file.read_text(), str(crosswalk_file))
+        write(
+            "crosswalk/index.html",
+            _render_crosswalk_page(crosswalk),
+            f"{BASE_URL}/crosswalk/",
+            lastmod=crosswalk.date_modified,
         )
-        if candidate_impact.get("matched_ntd_reporters", 0) > 0:
-            ridership_impact = candidate_impact
-            write(
-                "api/v1/ridership-impact.json",
-                json.dumps(
-                    {
-                        "license": DATA_LICENSE,
-                        "attribution": DATA_ATTRIBUTION,
-                        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-                        "source": "FTA NTD annual metrics (data.transportation.gov, g27i-aq2u)",
-                        "comparison_eligible_count": len(comparable_ids),
-                        "comparison": _comparison_metadata,
-                        **ridership_impact,
-                    },
-                    indent=2,
-                    sort_keys=True,
-                )
-                + "\n",
-            )
+    _write_validator_page(root, write)
 
-    # The coverage overview: worldwide comparisons stay score/delta-only. U.S.
-    # NTD ridership is shown in the explicitly labeled context sentence above,
-    # never used to move U.S. feeds ahead of equally scored feeds elsewhere.
-    # retired URLs redirect to their anchors so old links keep working.
-    board = leaderboard(
+    histories, fixlog_receipts, clearance_sitemap_ids = _write_redirects_and_agency_index(
+        root,
+        web,
+        art,
         index,
-        dataset,
+        index_file,
+        index_changed,
+        registry_by_id,
+        published_ids,
+        liveness_state,
+        write,
+    )
+    states = _states_by_agency()
+    catalog, directory_catalog, ntd_artifacts, artifacts_by_id, problem_findings_by_id = (
+        _build_catalog_pass(art, index, registry_by_id, states, now)
+    )
+
+    directory = build_directory(
+        directory_catalog,
+        dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         agencies=registry_by_id.values(),
     )
+    (art / "directory.json").write_text(json.dumps(directory, indent=2, sort_keys=True) + "\n")
+    by_id = {r["id"]: r for r in directory["agencies"]}
+    records_by_place = records_grouped_by_place(directory["agencies"])
+    agency_seo_metadata = _plan_agency_seo_metadata(
+        directory["agencies"],
+        artifacts_by_id,
+        registry_by_id,
+        source_shown=_source_shown_ids(artifacts_by_id, withheld_sources, registry_by_id),
+    )
+    for catalog_record in catalog:
+        directory_record = by_id[catalog_record["id"]]
+        for key in ("size_tier", "national_percentile", "peer_percentile", "comparison_eligible"):
+            catalog_record[key] = directory_record[key]
+
+    comparable_records, _comparison_metadata = build_comparison_cohort(
+        catalog, agencies=registry_by_id.values()
+    )
+    comparable_ids = {str(record["id"]) for record in comparable_records}
+    comparable_artifacts = [
+        artifacts_by_id[aid] for aid in sorted(comparable_ids) if aid in artifacts_by_id
+    ]
+    aggregate_context = {
+        "feed_record_count": len(catalog),
+        "comparison_eligible_count": len(comparable_ids),
+        "comparison": _comparison_metadata,
+    }
+
+    feature_payload = build_feature_dataset(
+        directory["agencies"], directory["generated_at"], _comparison_metadata
+    )
+    write("api/v1/features.json", json.dumps(feature_payload, indent=2, sort_keys=True) + "\n")
+
+    global_coverage_payload = build_global_coverage(
+        registry_by_id.values(),
+        directory,
+        feature_payload,
+        now.astimezone(dt.UTC).isoformat(timespec="seconds"),
+        now=now,
+    )
+    write(
+        "api/v1/global-coverage.json",
+        json.dumps(global_coverage_payload, indent=2, sort_keys=True) + "\n",
+    )
+
+    changes = compute_changes(
+        index, allowed_ids=comparable_ids, required_rubric_version=RUBRIC_VERSION
+    )
+    changes_payload = {
+        "schema_version": SCHEMA_VERSION,
+        "license": DATA_LICENSE,
+        "attribution": DATA_ATTRIBUTION,
+        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        **aggregate_context,
+        "count": len(changes),
+        "changes": changes,
+    }
+    changes_dir = art / "changes"
+    changes_dir.mkdir(parents=True, exist_ok=True)
+    _prune_unverifiable_change_snapshots(changes_dir)
+    changes_text = json.dumps(changes_payload, indent=2, sort_keys=True) + "\n"
+    (changes_dir / "latest.json").write_text(changes_text)
+    (changes_dir / f"{now.date().isoformat()}.json").write_text(changes_text)
+    write("changes/index.html", _redirect_page("/pulse/#changes", "What changed"))
+    export_changes = compute_export_changes(artifacts_by_id, allowed_ids=comparable_ids)
+    write(
+        "changes/feed.xml",
+        site_change_feed(
+            changes,
+            base_url=BASE_URL,
+            comparison=_comparison_metadata,
+            export_changes=export_changes,
+            checked_on=newest_data_date(
+                artifact.get("snapshot_date") for artifact in artifacts_by_id.values()
+            ),
+        ),
+    )
+
+    scoring_json = json.dumps(methodology(), indent=2) + "\n"
+    (art / "scoring.json").write_text(scoring_json)
+    write("api/v1/scoring.json", scoring_json)
+
+    run_summary = _scope_run_summary(
+        _load_optional_json(art / "run" / "latest.json", warn_label="unreadable run summary"),
+        catalog,
+    )
+    not_fetched_by_id = {
+        str(aid): str(reason)
+        for aid, reason in ((run_summary or {}).get("unreachable_reasons") or {}).items()
+        if str(reason).startswith("not fetched:")
+    }
+    write("api/v1/run-status.json", json.dumps(run_summary, indent=2, sort_keys=True) + "\n")
+    write(
+        "status/index.html",
+        _render_status(status_doc, run_summary, catalog, now, global_coverage_payload),
+        f"{BASE_URL}/status/",
+    )
+
+    map_features = _render_agency_pages_pass(
+        web=web,
+        art=art,
+        root=root,
+        index=index,
+        by_id=by_id,
+        registry_by_id=registry_by_id,
+        records_by_place=records_by_place,
+        agency_seo_metadata=agency_seo_metadata,
+        liveness_state=liveness_state,
+        fixlog_receipts=fixlog_receipts,
+        clearance_sitemap_ids=clearance_sitemap_ids,
+        effort_bands=effort_bands,
+        withheld_sources=withheld_sources,
+        not_fetched_by_id=not_fetched_by_id,
+        now=now,
+        write=write,
+    )
+
+    _write_catalog(write, catalog)
+    dataset = build_quality_dataset(index, agencies=registry_by_id.values())
+    write("dataset.json", json.dumps(dataset, indent=2, sort_keys=True) + "\n")
+    write("dataset.csv", to_csv(dataset))
+
+    summary = portfolio_summary(ntd_artifacts)
+    one_fix = one_fix_from_ready(ntd_artifacts)
+    shapes_summary = shapes_portfolio_summary(ntd_artifacts)
+    shapes_payload: dict[str, Any] = {
+        "total": shapes_summary.total,
+        "ready": shapes_summary.ready,
+        "at_risk": shapes_summary.at_risk,
+        "not_ready": shapes_summary.not_ready,
+        "pct_ready": shapes_summary.pct_ready,
+        "flex_only": shapes_summary.flex_only,
+        "flex_only_by_state": shapes_summary.flex_only_by_state,
+        "by_state": shapes_summary.by_state,
+    }
+    ntd_payload: dict[str, Any] = {
+        "total": summary.total,
+        "ready": summary.ready,
+        "at_risk": summary.at_risk,
+        "not_ready": summary.not_ready,
+        "pct_ready": summary.pct_ready,
+        "by_state": summary.by_state,
+        "one_fix_from_ready": one_fix[:40],
+        "one_fix_total": len(one_fix),
+        "shapes": shapes_payload,
+    }
+    reporter_coverage = published_reporter_coverage()
+    if reporter_coverage is not None:
+        ntd_payload["reporter_coverage"] = reporter_coverage
+    write("ntd.json", json.dumps(ntd_payload, indent=2, sort_keys=True) + "\n")
+    ntd_state_links = _write_ntd_state_pages(write, ntd_artifacts)
+    ntd_lastmod = newest_data_date(a.get("snapshot_date") for a in ntd_artifacts)
+    write(
+        "ntd/index.html",
+        _render_ntd_page(ntd_payload, histories, ntd_state_links),
+        f"{BASE_URL}/ntd/",
+        lastmod=ntd_lastmod,
+    )
+    write(
+        "ntd/shapes/index.html",
+        _render_shapes_page(shapes_payload, ntd_state_links),
+        f"{BASE_URL}/ntd/shapes/",
+        lastmod=ntd_lastmod,
+    )
+    write(
+        "guide/disappeared-from-trip-planners/index.html",
+        _render_disappeared_page(),
+        f"{BASE_URL}/guide/disappeared-from-trip-planners/",
+    )
+
+    from .access import coverage_record, national_coverage
+    from .adoption import adoption_record, national_adoption
+
+    coverage = national_coverage(
+        [rec for a in comparable_artifacts if (rec := coverage_record(a)) is not None]
+    )
+    coverage_payload = {
+        "license": DATA_LICENSE,
+        "attribution": DATA_ATTRIBUTION,
+        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        **aggregate_context,
+        **coverage,
+    }
+    write(
+        "api/v1/accessibility.json", json.dumps(coverage_payload, indent=2, sort_keys=True) + "\n"
+    )
+    write("access/index.html", _redirect_page("/adoption/#access", "Accessibility data coverage"))
+    write(
+        "api/index.html",
+        _redirect_page(
+            "/data/#get-h", "The read API", "the open data page, which lists every endpoint"
+        ),
+    )
+
+    adoption_national = national_adoption(
+        [rec for a in comparable_artifacts if (rec := adoption_record(a)) is not None]
+    )
+    adoption_payload = {
+        "license": DATA_LICENSE,
+        "attribution": DATA_ATTRIBUTION,
+        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        **aggregate_context,
+        **adoption_national,
+    }
+    write("api/v1/adoption.json", json.dumps(adoption_payload, indent=2, sort_keys=True) + "\n")
+    write(
+        "adoption/index.html",
+        _render_adoption_page(adoption_payload, coverage_payload),
+        f"{BASE_URL}/adoption/",
+    )
+    write("procurement/index.html", _render_procurement(), f"{BASE_URL}/procurement/")
+    write("press/index.html", _render_press_page(), f"{BASE_URL}/press/")
+
+    rt_summaries = _collect_rt_summaries(published_ids, registry_by_id, index, states)
+    rt_rollup = national_rt([s for s in rt_summaries if str(s.get("id") or "") in comparable_ids])
+    rt_payload = {
+        "license": DATA_LICENSE,
+        "attribution": DATA_ATTRIBUTION,
+        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        **aggregate_context,
+        "raw_monitored_feed_record_count": len(rt_summaries),
+        **rt_rollup,
+    }
+    write("api/v1/realtime.json", json.dumps(rt_payload, indent=2, sort_keys=True) + "\n")
+    write("realtime/index.html", _render_rt_page(rt_payload, histories), f"{BASE_URL}/realtime/")
+
+    problems = national_problems(
+        [problem_findings_by_id[aid] for aid in sorted(comparable_ids)],
+        total_feed_records=len(comparable_ids),
+    )
+    problems_payload = {
+        "license": DATA_LICENSE,
+        "attribution": DATA_ATTRIBUTION,
+        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        **aggregate_context,
+        **problems,
+    }
+    write("api/v1/problems.json", json.dumps(problems_payload, indent=2, sort_keys=True) + "\n")
+    write("problems/index.html", _render_problems_page(problems_payload), f"{BASE_URL}/problems/")
+
+    trend_index = {
+        "agencies": {
+            aid: {**entry, "history": _current_rubric_history(entry.get("history", []))}
+            for aid, entry in index.get("agencies", {}).items()
+            if aid in comparable_ids
+        }
+    }
+    trend_points = as_of_points(trend_index)
+    trend_sum = trend_summary(trend_points)
+    rescored_trend = _rescored_trend(art, index, comparable_ids, trend_points)
+    improvers: list[dict[str, Any]] = []
+    write(
+        "api/v1/trend.json",
+        json.dumps(
+            {
+                "license": DATA_LICENSE,
+                "attribution": DATA_ATTRIBUTION,
+                "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+                "summary": trend_sum,
+                "points": trend_points,
+                "top_improvers": improvers,
+                "comparison": _comparison_metadata,
+                **({"rescored": rescored_trend} if rescored_trend else {}),
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+    )
+    write("trends/index.html", _redirect_page("/pulse/#trend", "Coverage trend"))
+
+    geojson = {
+        "type": "FeatureCollection",
+        "license": DATA_LICENSE,
+        "attribution": DATA_ATTRIBUTION,
+        "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "features": map_features,
+    }
+    write("map.geojson", json.dumps(geojson, sort_keys=True) + "\n")
+    write("map/index.html", _render_map_page(map_features), f"{BASE_URL}/map/")
+    write("compare/index.html", _render_compare_page(catalog), f"{BASE_URL}/compare/")
+    write("compare/agencies.json", _render_compare_picker_data(catalog))
+    write("query/index.html", _render_query_page(), f"{BASE_URL}/query/")
+    write("tools/index.html", _render_tools_page(), f"{BASE_URL}/tools/")
+    write("check/index.html", _render_check_page(catalog), f"{BASE_URL}/check/")
+
+    route_grades = {
+        c["id"]: {"name": str(c.get("name", c["id"])), "grade": str(c.get("grade", "?"))}
+        for c in catalog
+    }
+    national_routes = build_national_routes(art, route_grades, allowed_agency_ids=published_ids)
+    write("routes/index.html", _render_routes_page(national_routes.summary), f"{BASE_URL}/routes/")
+
+    _publish_public_api_and_equity(
+        web=web,
+        now=now,
+        index=index,
+        registry_by_id=registry_by_id,
+        catalog=catalog,
+        states=states,
+        dataset=dataset,
+        written=written,
+        write=write,
+    )
+    ridership_impact = _publish_ridership_impact(
+        web, root, ntd_artifacts, comparable_ids, _comparison_metadata, write
+    )
+
+    board = leaderboard(index, dataset, agencies=registry_by_id.values())
     write(
         "pulse/index.html",
         _render_pulse_page(
@@ -15543,52 +9390,17 @@ def render_site(now: dt.datetime | None = None) -> list[Path]:  # noqa: C901 - t
         f"{BASE_URL}/pulse/",
     )
     write("leaderboard/index.html", _redirect_page("/pulse/#changes", "Feed changes"))
-
-    # The focus-areas hub the primary nav points at.
     write(
         "focus/index.html",
         _render_focus_page(ntd_payload, rt_rollup, catalog),
         f"{BASE_URL}/focus/",
     )
-    # The same national table as Parquet, so a DuckDB or Athena consumer can query
-    # it directly (ADR 0013). Best-effort: skipped when the query extra is absent,
-    # so the core render never depends on DuckDB.
-    from .warehouse import duckdb_available, to_parquet
-
-    if duckdb_available():
-        to_parquet(dataset["rows"], str(web / "api" / "v1" / "agencies.parquet"))
-        written.append(web / "api" / "v1" / "agencies.parquet")
-
-    # The equity overlay page reads the published overlay (the equity workflow's
-    # ACS join, refreshed on its own schedule); a neutral note shows until then.
-    try:
-        overlay = json.loads((web / "api" / "v1" / "equity.json").read_text())
-    except (OSError, ValueError):
-        overlay = {}
-    # Committed, public-domain simplified state geometry for the equity
-    # choropleth (ADR 0022). Absent or unreadable just omits the map; the tables
-    # remain the conformant primary.
-    try:
-        states_geo = json.loads((web / "us-states.json").read_text())
-    except (OSError, ValueError):
-        states_geo = {}
-    write(
-        "equity/index.html",
-        _render_equity_page(overlay, states_geo),
-        f"{BASE_URL}/equity/",
-    )
-
+    _write_equity_page(web, write)
     _write_program_pages(art, write, directory["agencies"], program_offer, ntd_state_links)
 
     write("sitemap.xml", _sitemap(urls, sitemap_lastmods))
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {BASE_URL}/sitemap.xml\n")
 
-    # Manifest of the top-level web/ roots this render actually wrote, so the
-    # publish workflows can `git add` exactly what render-site produced instead of
-    # a hand-typed path list that silently drifts (a missing root broke a publish
-    # once). build/ is gitignored: the file is regenerated every run, never
-    # committed, and lists only generated paths (hand-authored web/src, the static
-    # *.html, web/app, and web/tiles are never written here, so stay excluded).
     roots = sorted({f"web/{p.relative_to(web).parts[0]}" for p in written})
     manifest = root / "build" / "render-manifest.txt"
     manifest.parent.mkdir(parents=True, exist_ok=True)

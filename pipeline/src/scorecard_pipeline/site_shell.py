@@ -963,11 +963,15 @@ HISTORY_SERVICE_NAME = "Scorecard history tables"
 _HISTORY_NOSCRIPT_CLOSING = (
     "Prices are in {currency} and are set on the server, not on this page. Paying and "
     "collecting the download link both need scripting enabled, so this list carries no "
-    "checkout. Every dated scorecard the tables are built from stays free at its own address."
+    "checkout. Each feed record's two newest dated scorecards stay free at their own addresses, "
+    "and the dated scorecards through 2026-08-07 are free in the project's public GitHub "
+    "repository."
 )
 _HISTORY_NOSCRIPT_EMPTY = (
-    "The history tables are not for sale from this page right now. Every dated scorecard they "
-    "are built from is free at its own address, and the export command is open source."
+    "The history tables are not for sale from this page right now. The two newest dated "
+    "scorecards for each feed record are free at their own addresses, the dated scorecards "
+    "through 2026-08-07 are free in the public GitHub repository, and the export command is "
+    "open source."
 )
 
 

@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from scorecard_pipeline import pages_tools, render_site, site_shell
+from scorecard_pipeline import pages_coverage, pages_tools, render_site, site_shell
 from scorecard_pipeline.render_site import _agency_map_script, _render_agency
 from scorecard_pipeline.site_shell import _page, json_for_script
 
@@ -188,11 +188,13 @@ def test_values_built_for_inline_scripts_come_from_the_helper() -> None:
     assigned from the helper in its module.
     """
     expected = {
-        pages_tools: ["labels = json_for_script("],
-        render_site: [
+        pages_coverage: [
             "country_labels_json = json_for_script(",
             "type_expr = json_for_script(",
             "grade_expr = json_for_script(",
+        ],
+        pages_tools: ["labels = json_for_script("],
+        render_site: [
             '.replace("__GEO_URL_JSON__", json_for_script(geo_url))',
         ],
     }

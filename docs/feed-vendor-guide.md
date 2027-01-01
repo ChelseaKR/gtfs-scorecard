@@ -29,7 +29,9 @@ private worklist names operators and is not for publication.
 The [history tables](history-tables.md) hold every dated check and every finding
 as two Parquet tables, rebuilt monthly and licensed to one organization. The
 price is on the [history tables page](https://gtfsscorecard.org/data/history/).
-The same data is free one feed at a time through the [read API](api.md).
+Each feed's latest check and its two newest dated scorecards are free one feed at
+a time through the [read API](api.md); the full checks before those, from
+2026-08-08 on, are only in the tables.
 
 ## Report on many feeds at once
 

@@ -93,6 +93,33 @@ complete the task without sighted, mouse-driven help.
 **Target size**
 - [ ] Interactive targets are at least 44×44 CSS px (the choropleth state paths are the one documented exception — the chip grid is the ≥44px equivalent).
 
+## 15-minute VoiceOver + Safari (macOS) walkthrough script
+
+Use this quick execution path when recording the quarterly human assistive-technology
+review-gate pass on macOS:
+
+1. **Start local preview or open production.** Build and serve `_site` locally (or open
+   `https://gtfsscorecard.org`), open Safari, and press `Cmd+F5` to start VoiceOver.
+2. **Home directory (`/`).** Press `Tab` once to confirm the skip link appears and lands
+   focus on `#main`. Open the rotor (`Ctrl+Option+U`) and check **Landmarks** (`banner`,
+   `navigation`, `main`, `contentinfo`) and **Headings** (single `<h1>`, logical `<h2>`
+   nesting). Use the agency combobox to search for `Unitrans` and confirm suggestions
+   and selection announce cleanly.
+3. **Agency scorecard (`/agency/unitrans/`).** Navigate by headings (`Ctrl+Option+Cmd+H`)
+   through the grade hero, **Top things to fix**, the four category cards, and the
+   **NTD readiness** block. Confirm every status carries spoken words (never color alone).
+4. **Local pre-publish check (`/check/`).** Tab through the **GTFS Schedule .zip file**
+   input, drop or choose a test `.zip` fixture (`pipeline/tests/fixtures/mini_gtfs.zip`),
+   and confirm the `#status` live region announces completion and keyboard focus moves
+   cleanly across the five pre-publish checks.
+5. **Side-by-side comparison (`/compare/?a=unitrans&b=yolobus`).** Confirm the agency
+   pickers have spoken labels, the comparison table exposes row and column headers, and
+   switching to High contrast theme from the header **Theme** menu announces the active
+   choice.
+6. **Sign off below.** Press `Cmd+F5` to turn off VoiceOver, file any barrier via the
+   accessibility issue template, and append a dated row with your name, browser/OS
+   version, tasks run, and verdict in the Results log.
+
 ## Filing what you find
 
 Use the in-product path: the **Report an accessibility barrier** button on

@@ -1,6 +1,7 @@
 """The scorecard history tables (ADR 0063): every dated check, as two tables.
 
-The free site publishes every dated artifact one file at a time, and
+The free site publishes each feed record's two newest dated artifacts one file
+at a time (the repository keeps the committed archive through 2026-08-07), and
 ``index.json`` keeps a compact trend per feed record. Nothing publishes the
 corpus's check-level and finding-level history as a table. This module builds
 that: ``checks`` (one row per feed record per dated check) and ``findings``
@@ -12,7 +13,7 @@ belong to later phases, and nothing here changes what the free site serves.
 Three rules shape the code:
 
 - **The free data stays free, and this reads it only.** Every row is derived
-  from a dated artifact the site already serves. The export never writes into
+  from a dated artifact the Daily scorecard wrote. The export never writes into
   ``data/artifacts`` and never changes what ``render_site`` publishes.
 - **Deterministic for a fixed input.** Rows are emitted in one order (feed
   record id, snapshot date, category, finding position), every table is written
@@ -331,10 +332,13 @@ They are licensed to the purchasing organization, not to the public.
    sublicense, or share the tables, in whole or in substantial part, outside
    its organization. Figures, charts, and findings derived from the tables may
    be published freely.
-3. The facts stay free. Every number in these tables is derived from a dated
-   scorecard artifact that gtfsscorecard.org publishes free of charge under
-   CC BY 4.0, and the export command that built them is open source. Nothing in
-   this license restricts the use of those free sources.
+3. The free sources stay free. Every number in these tables is derived from a
+   dated scorecard artifact produced by gtfsscorecard.org. Each feed record's
+   two newest dated scorecards on gtfsscorecard.org, and the dated scorecards
+   through 2026-08-07 in the project's public GitHub repository, are published
+   free of charge under CC BY 4.0, and the export command that built these
+   tables is open source. Nothing in this license restricts the use of those
+   free sources.
 4. Share-alike rows. A row whose license_notice names a share-alike license is
    licensed to the purchaser under that license, not under clauses 1 and 2, and
    may be redistributed on that license's terms.

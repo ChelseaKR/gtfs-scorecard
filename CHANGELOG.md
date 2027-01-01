@@ -37,6 +37,39 @@ the declared public surface).
   build. If the sample does not load, the status line says so and `agencies`
   still works. Date and timestamp columns now print as ISO dates rather than
   epoch numbers.
+- **Pre-publish draft-vs-published comparator on `/check/` and rider consequence
+  lead.** `/check/` gains an optional agency selector (`?agency=<id>`, linked as
+  "Check draft zip" on agency scorecards), Web Crypto SHA-256 duplicate-file
+  detection against the live `feed.sha256`, a side-by-side Draft vs. Published
+  comparison table, top-fix checks, and a copyable plain-text acceptance
+  summary. Agency scorecards lead above "Top things to fix" with concrete
+  trip-planner consequences (`_rider_reality_lead` / `riderRealityLead`) when a
+  feed has expired or `< 28`-day calendars, routability gaps, unreachable live
+  feeds, or `0%` stated wheelchair coverage.
+- **A guide to the five most common validator findings**
+  (`/fix/common-validator-findings/`, from `docs/common-validator-findings.md`).
+  It ranks the five gtfs-validator notices in the most comparable feed records
+  as of 2026-12-19, with counts, and gives the usual fix for each, adapted from
+  the gtfs-quality-workshop self-study guide (CC BY-SA 4.0). The guides index
+  links to it, and so do agency findings for those five codes.
+- **Reproducible empirical corpus study and `DISC-07` outreach packets.**
+  `pipeline/scripts/corpus_empirical_brief.py` reproduces the "Valid Spec,
+  Rider-Facing Gaps" analysis across the committed 2,174-feed snapshot
+  (`docs/research/2026-08-07-valid-spec-broken-for-riders.md`), and
+  `pipeline/scripts/prepare_pilot_outreach.py` builds and verifies
+  human-approval-gated remediation and upstream portal TLS drafts under
+  `docs/outreach/`.
+- **Portfolio standards `v3.0.1` capability and contract registers.** Added
+  `docs/capabilities.md` (`DOC-21`), `CONTRACTS.md` (`DOC-23`), the Discovery
+  and Adoption conformance declaration, a 15-minute VoiceOver + Safari protocol
+  in `docs/accessibility-testing.md`, and hardened `release-sign.yml`
+  (`REL-29`, `REL-30`, `REL-31`) to `workflow_dispatch`-only with trusted-main
+  annotated tag verification and checkout-free publication.
+- **Realtime health history publishes to S3 instead of committing to `main`.**
+  `rt-monitor.yml` now hydrates, unions, and syncs `data/rt-health/*.json` to
+  S3 via AWS OIDC (with `pages.yml`, `scorecard.yml`, and `refresh.yml`
+  hydrating from S3 and `compare/index.html`'s page-size budget tightened to
+  48 KiB).
 - **Errors hidden by a file the validator could not read keep counting
   (rubric 1.6).** When a new mistake stops the validator from reading a file,
   every check that reads that file is skipped, and its old errors used to stop
@@ -72,6 +105,13 @@ the declared public surface).
 
 ### Changed
 
+- **Decomposed `render_site.py` and `cli.py` and ratcheted `C901` debt from 14
+  to 8.** Extracted `pages_programs.py`, `pages_docs.py`, and
+  `pages_coverage.py` from `render_site.py`, and `cli_catalog.py`,
+  `cli_outputs.py`, and `cli_parser.py` from `cli.py`, with PEP 484 re-exports
+  preserving existing imports. Refactored `render_site`, `_render_brief`,
+  `_render_agency`, `_board_hero`, `_cmd_liveness`, and `run_agency` below
+  `max-complexity = 10` (`docs/lint-complexity-ratchet.md`).
 - **The validator is now MobilityData gtfs-validator 9.0.1 (was 8.0.1).**
   The jar is pinned by its published SHA-256 in `validate.py` and both
   Dockerfiles. A canary over the 100-agency sample (79 scored) moved the median
