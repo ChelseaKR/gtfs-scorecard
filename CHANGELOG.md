@@ -27,6 +27,31 @@ the declared public surface).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-31
+
+Everything merged since v1.6.1 (2026-11-21). It is a minor release because the
+declared public surface grows additively while existing Action inputs, CLI
+flags, and MCP tool signatures stay backward-compatible:
+
+- **Rubric 1.5 to 1.6, artifact schema 1.20 to 1.21, and MobilityData
+  gtfs-validator 8.0.1 to 9.0.1.** Errors hidden by a file the validator could
+  not read remain counted as `not_rechecked` until rechecked, and container CVE
+  exceptions drop from 12 to 1.
+- **Practitioner workflows and empirical evidence.** Browser-local Draft vs.
+  Published comparator and copyable acceptance summary on `/check/`, rider
+  consequence leads above "Top things to fix" on agency scorecards, a guide to
+  the five most common validator findings, and the reproducible 2,174-feed
+  empirical corpus study (`docs/research/2026-08-07-valid-spec-broken-for-riders.md`).
+- **Operational, standards, and code-quality hardening.** `rt-monitor.yml`
+  publishes realtime health history to S3 via AWS OIDC instead of committing to
+  `main`; `infra/submit` reads its GitHub token from SSM Parameter Store
+  (`SecureString`); `lighthouserc.routes.json` asserts performance budgets with
+  true `median` aggregation; portfolio standards `v3.0.1` capability
+  (`docs/capabilities.md`), contract (`CONTRACTS.md`), outreach
+  (`docs/outreach/`), and `release-sign.yml` (`REL-29` through `REL-31`)
+  controls are wired; and all refactorable `C901` complexity debt is retired
+  below `max-complexity = 10`.
+
 ### Added
 
 - **Pre-publish draft-vs-published comparator on `/check/` and rider consequence
@@ -3688,7 +3713,8 @@ from `git log` against current history. As of this tag, the repo shipped:
 - Realtime drift/plausibility checks, embeddable grade badges, and rollup
   views across agency cohorts.
 
-[Unreleased]: https://github.com/ChelseaKR/gtfs-scorecard/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/ChelseaKR/gtfs-scorecard/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/ChelseaKR/gtfs-scorecard/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/ChelseaKR/gtfs-scorecard/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/ChelseaKR/gtfs-scorecard/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/ChelseaKR/gtfs-scorecard/compare/v1.5.0...v1.5.1
