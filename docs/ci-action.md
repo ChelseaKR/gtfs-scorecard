@@ -52,6 +52,15 @@ of 821 commits made silently in every workflow that names it. On 2026-10-11 it
 moved again, to `v1.5.1`, and on 2026-11-21 to `v1.6.1`, and it moves with each
 release. Pin a release and upgrade on purpose.
 
+**What `1.7.0` changes from `v1.6.1` (once tagged).** Until the `1.7.0` tag is
+cut and published, keep pinning `v1.6.1` as shown above. The `1.7.0` release
+upgrades the bundled MobilityData `gtfs-validator` from `8.0.1` to `9.0.1`
+(pinned by SHA-256) and advances from rubric `1.5` and artifact schema `1.20`
+to rubric `1.6` and schema `1.21`, where errors hidden by a newly unreadable
+file continue counting as `not_rechecked` rather than silently disappearing.
+The Action's inputs and outputs are unchanged. The `1.7.0` section of
+`CHANGELOG.md` lists every change.
+
 **What `v1.6.1` changes from `v1.5.1`.** `v1.6.1` re-releases `v1.6.0`'s code
 unchanged. The `v1.6.0` GitHub release was published before its signature,
 SBOM and VEX could be attached, and 1.6.0 was never uploaded to PyPI, so pin
