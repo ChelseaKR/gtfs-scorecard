@@ -682,29 +682,12 @@ def _disposition(
     )
 
 
-def propose_agencies_with_dispositions(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
-    feeds: list[CatalogFeed],
-    *,
-    country: str | None = None,
-    subdivision: str | None = None,
-    providers: list[str] | None = None,
-    existing_ids: set[str] | None = None,
-    existing_mdb_ids: set[str] | None = None,
-    existing_feed_urls: set[str] | None = None,
-    existing_mdb_id_matches: dict[str, set[str]] | None = None,
-    existing_feed_url_matches: dict[str, set[str]] | None = None,
-) -> tuple[list[ProposedAgency], list[CandidateDisposition]]:
-    """Build proposals plus one decision for every Schedule catalog row.
-
-    Schedule feeds matching the filter become agencies; realtime feeds are
-    attached to the schedule feed they reference (static_reference). Key-gated
-    realtime feeds are recorded as a note, not a broken URL, so they show
-    neutrally rather than scoring zero. Key-gated Schedule feeds cannot produce
-    a registry-ready entry and are omitted. Existing agency ids, catalog ids,
-    and normalized feed URLs are skipped so a rerun never re-proposes a tracked
-    feed even when its display name or URL spelling differs.
-    """
-    existing = existing_ids or set()
+def _normalize_match_sets(
+    existing_mdb_ids: set[str] | None,
+    existing_feed_urls: set[str] | None,
+    existing_mdb_id_matches: dict[str, set[str]] | None,
+    existing_feed_url_matches: dict[str, set[str]] | None,
+) -> tuple[dict[str, set[str]], dict[str, set[str]], set[str], set[str]]:
     mdb_id_matches: dict[str, set[str]] = {}
     for raw_id, agency_ids in (existing_mdb_id_matches or {}).items():
         normalized = normalized_mdb_id(raw_id)
@@ -722,8 +705,10 @@ def propose_agencies_with_dispositions(  # noqa: C901 - tracked, see docs/lint-c
     tracked_feed_urls = {
         key for url in (existing_feed_urls or set()) if (key := _feed_url_key(url))
     } | set(feed_url_matches)
-    provider_filter = {p.lower() for p in providers} if providers else None
+    return mdb_id_matches, feed_url_matches, tracked_mdb_ids, tracked_feed_urls
 
+
+def _index_realtime_by_reference(feeds: list[CatalogFeed]) -> dict[str, list[CatalogFeed]]:
     rt_by_reference: dict[str, list[CatalogFeed]] = {}
     for feed in feeds:
         if (
@@ -735,10 +720,10 @@ def propose_agencies_with_dispositions(  # noqa: C901 - tracked, see docs/lint-c
         ):
             for reference in _pipe_values(feed.static_reference):
                 rt_by_reference.setdefault(normalized_mdb_id(reference), []).append(feed)
+    return rt_by_reference
 
-    # A catalog id is a global identity boundary. Detect conflicts across the
-    # complete Schedule snapshot before eligibility or user filters can hide
-    # one of its endpoints.
+
+def _ambiguous_schedule_source_ids(feeds: list[CatalogFeed]) -> set[str]:
     source_endpoints: dict[str, set[str]] = {}
     for feed in feeds:
         if feed.data_type != "gtfs":
@@ -747,13 +732,17 @@ def propose_agencies_with_dispositions(  # noqa: C901 - tracked, see docs/lint-c
         url_key = _feed_url_key(feed.direct_download)
         if source_id and url_key:
             source_endpoints.setdefault(source_id, set()).add(url_key)
-    ambiguous_source_ids = {
-        source_id for source_id, endpoints in source_endpoints.items() if len(endpoints) > 1
-    }
+    return {source_id for source_id, endpoints in source_endpoints.items() if len(endpoints) > 1}
 
-    # Group mechanically eligible, filter-matched catalog records by endpoint.
-    # Selecting the richest row from the complete group makes the result
-    # independent of source order while retaining the selected V2 row id.
+
+def _partition_schedule_candidates(
+    feeds: list[CatalogFeed],
+    *,
+    country: str | None,
+    subdivision: str | None,
+    provider_filter: set[str] | None,
+    ambiguous_source_ids: set[str],
+) -> tuple[dict[str, list[tuple[int, CatalogFeed]]], dict[int, CandidateDisposition]]:
     schedule_groups: dict[str, list[tuple[int, CatalogFeed]]] = {}
     dispositions: dict[int, CandidateDisposition] = {}
     for position, feed in enumerate(feeds):
@@ -795,8 +784,220 @@ def propose_agencies_with_dispositions(  # noqa: C901 - tracked, see docs/lint-c
                 filter_match=False,
             )
             continue
-        url_key = _feed_url_key(feed.direct_download)
-        schedule_groups.setdefault(url_key, []).append((position, feed))
+        schedule_groups.setdefault(_feed_url_key(feed.direct_download), []).append((position, feed))
+    return schedule_groups, dispositions
+
+
+def _record_group_dispositions(
+    dispositions: dict[int, CandidateDisposition],
+    indexed_duplicates: list[tuple[int, CatalogFeed]],
+    *,
+    decision: str,
+    reason_codes: tuple[str, ...],
+    matched_registry_ids: tuple[str, ...] = (),
+) -> None:
+    for position, candidate in indexed_duplicates:
+        dispositions[position] = _disposition(
+            candidate,
+            position=position,
+            decision=decision,
+            reason_codes=reason_codes,
+            matched_registry_ids=matched_registry_ids,
+        )
+
+
+def _record_tracked_group_if_any(
+    indexed_duplicates: list[tuple[int, CatalogFeed]],
+    *,
+    url_key: str,
+    duplicate_ids: set[str],
+    tracked_mdb_ids: set[str],
+    tracked_feed_urls: set[str],
+    mdb_id_matches: dict[str, set[str]],
+    feed_url_matches: dict[str, set[str]],
+    dispositions: dict[int, CandidateDisposition],
+) -> bool:
+    tracked_reasons: list[str] = []
+    if duplicate_ids & tracked_mdb_ids:
+        tracked_reasons.append("catalog_id_already_tracked")
+    if url_key in tracked_feed_urls:
+        tracked_reasons.append("endpoint_already_tracked")
+    if not tracked_reasons:
+        return False
+    matched_registry_ids: set[str] = set()
+    for source_id in duplicate_ids:
+        matched_registry_ids.update(mdb_id_matches.get(source_id, set()))
+    matched_registry_ids.update(feed_url_matches.get(url_key, set()))
+    _record_group_dispositions(
+        dispositions,
+        indexed_duplicates,
+        decision="already_tracked",
+        reason_codes=tuple(tracked_reasons),
+        matched_registry_ids=tuple(sorted(matched_registry_ids)),
+    )
+    return True
+
+
+def _resolve_proposal_id(feed: CatalogFeed, existing: set[str], used_ids: set[str]) -> str | None:
+    base_id = slugify(feed.provider, feed.mdb_id)
+    agency_id = base_id
+    if agency_id in used_ids:
+        suffix = _catalog_id_slug(feed.mdb_id, fallback_material=feed.direct_download)
+        agency_id = f"{base_id}-{suffix}"
+    if agency_id in existing or agency_id in used_ids:
+        return None
+    return agency_id
+
+
+def _record_selected_group_dispositions(
+    dispositions: dict[int, CandidateDisposition],
+    indexed_duplicates: list[tuple[int, CatalogFeed]],
+    *,
+    selected_position: int,
+    selected_feed: CatalogFeed,
+    agency_id: str,
+    flags: tuple[str, ...],
+) -> None:
+    for position, candidate in indexed_duplicates:
+        is_selected = position == selected_position
+        dispositions[position] = _disposition(
+            candidate,
+            position=position,
+            decision="proposed_for_review" if is_selected else "collapsed_duplicate",
+            reason_codes=(
+                "selected_group_representative" if is_selected else "same_normalized_endpoint",
+            ),
+            review_flags=flags,
+            proposal_id=agency_id,
+            selected=selected_feed,
+            selected_position=selected_position,
+        )
+
+
+def _propose_schedule_group(
+    indexed_duplicates: list[tuple[int, CatalogFeed]],
+    *,
+    url_key: str,
+    duplicate_ids: set[str],
+    existing: set[str],
+    used_ids: set[str],
+    proposed_sources: set[str],
+    proposed_urls: set[str],
+    rt_by_reference: dict[str, list[CatalogFeed]],
+    dispositions: dict[int, CandidateDisposition],
+) -> ProposedAgency | None:
+    duplicates = [feed for _position, feed in indexed_duplicates]
+    selected_position, feed = max(
+        indexed_duplicates,
+        key=lambda item: (
+            _schedule_metadata_richness(item[1]),
+            -(item[1].source_record_number or item[0] + 1),
+        ),
+    )
+    conflicting_source_ids = duplicate_ids & proposed_sources
+    if conflicting_source_ids or url_key in proposed_urls:
+        reasons = tuple(
+            code
+            for cond, code in (
+                (bool(conflicting_source_ids), "catalog_id_maps_to_multiple_endpoints"),
+                (url_key in proposed_urls, "endpoint_repeated_across_groups"),
+            )
+            if cond
+        )
+        _record_group_dispositions(
+            dispositions, indexed_duplicates, decision="blocked_conflict", reason_codes=reasons
+        )
+        return None
+
+    agency_id = _resolve_proposal_id(feed, existing, used_ids)
+    if agency_id is None:
+        _record_group_dispositions(
+            dispositions,
+            indexed_duplicates,
+            decision="blocked_conflict",
+            reason_codes=("proposal_id_collision",),
+        )
+        return None
+    used_ids.add(agency_id)
+
+    realtime_feeds = [
+        rt_feed
+        for duplicate_id in sorted(duplicate_ids)
+        for rt_feed in rt_by_reference.get(duplicate_id, [])
+    ]
+    rt_urls, rt_note, realtime_flags = _select_realtime_with_flags(realtime_feeds)
+    name = feed.provider if is_feed_descriptor(feed.name) else (feed.name or feed.provider)
+    location = normalize_location(
+        feed.country,
+        subdivision_code=feed.subdivision_code,
+        subdivision_name=feed.subdivision,
+    )
+    proposal = ProposedAgency(
+        id=agency_id,
+        name=name,
+        static_gtfs_url=_preferred_schedule_url(duplicates),
+        mdb_id=feed.mdb_id,
+        country=location.country_code or feed.country.strip().upper(),
+        subdivision_code=location.subdivision_code,
+        subdivision_name=location.subdivision_name or feed.subdivision,
+        rt_urls=rt_urls,
+        rt_note=rt_note,
+        license_note=_license_note(feed),
+        feed_status=feed.status or "active",
+        is_official=feed.is_official,
+    )
+    proposed_sources.update(duplicate_ids)
+    proposed_urls.add(url_key)
+    _record_selected_group_dispositions(
+        dispositions,
+        indexed_duplicates,
+        selected_position=selected_position,
+        selected_feed=feed,
+        agency_id=agency_id,
+        flags=_review_flags(feed, realtime_flags),
+    )
+    return proposal
+
+
+def propose_agencies_with_dispositions(
+    feeds: list[CatalogFeed],
+    *,
+    country: str | None = None,
+    subdivision: str | None = None,
+    providers: list[str] | None = None,
+    existing_ids: set[str] | None = None,
+    existing_mdb_ids: set[str] | None = None,
+    existing_feed_urls: set[str] | None = None,
+    existing_mdb_id_matches: dict[str, set[str]] | None = None,
+    existing_feed_url_matches: dict[str, set[str]] | None = None,
+) -> tuple[list[ProposedAgency], list[CandidateDisposition]]:
+    """Build proposals plus one decision for every Schedule catalog row.
+
+    Schedule feeds matching the filter become agencies; realtime feeds are
+    attached to the schedule feed they reference (static_reference). Key-gated
+    realtime feeds are recorded as a note, not a broken URL, so they show
+    neutrally rather than scoring zero. Key-gated Schedule feeds cannot produce
+    a registry-ready entry and are omitted. Existing agency ids, catalog ids,
+    and normalized feed URLs are skipped so a rerun never re-proposes a tracked
+    feed even when its display name or URL spelling differs.
+    """
+    existing = existing_ids or set()
+    mdb_id_matches, feed_url_matches, tracked_mdb_ids, tracked_feed_urls = _normalize_match_sets(
+        existing_mdb_ids,
+        existing_feed_urls,
+        existing_mdb_id_matches,
+        existing_feed_url_matches,
+    )
+    provider_filter = {p.lower() for p in providers} if providers else None
+    rt_by_reference = _index_realtime_by_reference(feeds)
+    ambiguous_source_ids = _ambiguous_schedule_source_ids(feeds)
+    schedule_groups, dispositions = _partition_schedule_candidates(
+        feeds,
+        country=country,
+        subdivision=subdivision,
+        provider_filter=provider_filter,
+        ambiguous_source_ids=ambiguous_source_ids,
+    )
 
     proposals: list[ProposedAgency] = []
     used_ids = set(existing)
@@ -804,132 +1005,35 @@ def propose_agencies_with_dispositions(  # noqa: C901 - tracked, see docs/lint-c
     proposed_urls: set[str] = set()
     for url_key in sorted(schedule_groups):
         indexed_duplicates = schedule_groups[url_key]
-        duplicates = [feed for _position, feed in indexed_duplicates]
         duplicate_ids = {
-            normalized_mdb_id(candidate.mdb_id) for candidate in duplicates if candidate.mdb_id
+            normalized_mdb_id(candidate.mdb_id)
+            for _position, candidate in indexed_duplicates
+            if candidate.mdb_id
         }
-        tracked_reasons: list[str] = []
-        if duplicate_ids & tracked_mdb_ids:
-            tracked_reasons.append("catalog_id_already_tracked")
-        if url_key in tracked_feed_urls:
-            tracked_reasons.append("endpoint_already_tracked")
-        if tracked_reasons:
-            matched_registry_ids: set[str] = set()
-            for source_id in duplicate_ids:
-                matched_registry_ids.update(mdb_id_matches.get(source_id, set()))
-            matched_registry_ids.update(feed_url_matches.get(url_key, set()))
-            for position, candidate in indexed_duplicates:
-                dispositions[position] = _disposition(
-                    candidate,
-                    position=position,
-                    decision="already_tracked",
-                    reason_codes=tuple(tracked_reasons),
-                    matched_registry_ids=tuple(sorted(matched_registry_ids)),
-                )
-            continue
-        selected_position, feed = max(
+        if _record_tracked_group_if_any(
             indexed_duplicates,
-            key=lambda item: (
-                _schedule_metadata_richness(item[1]),
-                -(item[1].source_record_number or item[0] + 1),
-            ),
-        )
-        proposal_url = _preferred_schedule_url(duplicates)
-        conflicting_source_ids = duplicate_ids & proposed_sources
-        if conflicting_source_ids or url_key in proposed_urls:
-            reasons: list[str] = []
-            if conflicting_source_ids:
-                reasons.append("catalog_id_maps_to_multiple_endpoints")
-            if url_key in proposed_urls:
-                reasons.append("endpoint_repeated_across_groups")
-            for position, candidate in indexed_duplicates:
-                dispositions[position] = _disposition(
-                    candidate,
-                    position=position,
-                    decision="blocked_conflict",
-                    reason_codes=tuple(reasons),
-                )
+            url_key=url_key,
+            duplicate_ids=duplicate_ids,
+            tracked_mdb_ids=tracked_mdb_ids,
+            tracked_feed_urls=tracked_feed_urls,
+            mdb_id_matches=mdb_id_matches,
+            feed_url_matches=feed_url_matches,
+            dispositions=dispositions,
+        ):
             continue
-
-        base_id = slugify(feed.provider, feed.mdb_id)
-        agency_id = base_id
-        if agency_id in used_ids:
-            suffix = _catalog_id_slug(feed.mdb_id, fallback_material=feed.direct_download)
-            agency_id = f"{base_id}-{suffix}"
-        if agency_id in existing or agency_id in used_ids:
-            for position, candidate in indexed_duplicates:
-                dispositions[position] = _disposition(
-                    candidate,
-                    position=position,
-                    decision="blocked_conflict",
-                    reason_codes=("proposal_id_collision",),
-                )
-            continue
-        used_ids.add(agency_id)
-
-        # Any duplicate row can be the id referenced by a realtime source, so
-        # attach RT from the complete endpoint group to the selected proposal.
-        realtime_feeds: list[CatalogFeed] = []
-        for duplicate_id in sorted(duplicate_ids):
-            realtime_feeds.extend(rt_by_reference.get(duplicate_id, []))
-        rt_urls, rt_note, realtime_flags = _select_realtime_with_flags(realtime_feeds)
-
-        # The catalog's feed name is usually the agency's brand ("Yolobus"), but
-        # sometimes a feed descriptor ("Flex", "Bus", "Do not use - deprecated").
-        # In that case the provider is the real agency name (lint.py).
-        name = feed.provider if is_feed_descriptor(feed.name) else (feed.name or feed.provider)
-        location = normalize_location(
-            feed.country,
-            subdivision_code=feed.subdivision_code,
-            subdivision_name=feed.subdivision,
+        proposal = _propose_schedule_group(
+            indexed_duplicates,
+            url_key=url_key,
+            duplicate_ids=duplicate_ids,
+            existing=existing,
+            used_ids=used_ids,
+            proposed_sources=proposed_sources,
+            proposed_urls=proposed_urls,
+            rt_by_reference=rt_by_reference,
+            dispositions=dispositions,
         )
-        proposal = ProposedAgency(
-            id=agency_id,
-            name=name,
-            static_gtfs_url=proposal_url,
-            mdb_id=feed.mdb_id,
-            # Preserve an unassigned or malformed catalog country so the
-            # registry rejects it explicitly instead of a proposal silently
-            # falling back to the legacy US default.
-            country=location.country_code or feed.country.strip().upper(),
-            subdivision_code=location.subdivision_code,
-            # Keep catalog context even when it is not a recognized ISO
-            # subdivision. An unknown name is useful to a curator; it must
-            # not be promoted to a guessed code.
-            subdivision_name=location.subdivision_name or feed.subdivision,
-            rt_urls=rt_urls,
-            rt_note=rt_note,
-            license_note=_license_note(feed),
-            feed_status=feed.status or "active",
-            is_official=feed.is_official,
-        )
-        proposals.append(proposal)
-        proposed_sources.update(duplicate_ids)
-        proposed_urls.add(url_key)
-        flags = _review_flags(feed, realtime_flags)
-        for position, candidate in indexed_duplicates:
-            if position == selected_position:
-                dispositions[position] = _disposition(
-                    candidate,
-                    position=position,
-                    decision="proposed_for_review",
-                    reason_codes=("selected_group_representative",),
-                    review_flags=flags,
-                    proposal_id=agency_id,
-                    selected=feed,
-                    selected_position=selected_position,
-                )
-            else:
-                dispositions[position] = _disposition(
-                    candidate,
-                    position=position,
-                    decision="collapsed_duplicate",
-                    reason_codes=("same_normalized_endpoint",),
-                    review_flags=flags,
-                    proposal_id=agency_id,
-                    selected=feed,
-                    selected_position=selected_position,
-                )
+        if proposal is not None:
+            proposals.append(proposal)
 
     ordered_dispositions = [
         dispositions[position]

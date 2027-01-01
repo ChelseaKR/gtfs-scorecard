@@ -547,7 +547,59 @@ def _expiring_section_note(expiring: list[AlertItem]) -> list[str]:
     ]
 
 
-def render_digest(digest: Digest) -> str:  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _emit_alert_item(lines: list[str], item: AlertItem, heading: str = "###") -> None:
+    lines.append(f"{heading} {item.agency_name}")
+    lines.append(f"**{item.headline}.** {item.detail}")
+    lines.append("")
+    lines.append(f"Fix: {item.fix}")
+    if item.scorecard_url:
+        if "?finding=" in item.scorecard_url:
+            label = "Open the finding handoff"
+        else:
+            # Older artifacts without a safe finding code retain the
+            # ready-to-send note link.
+            label = (
+                "Copy a note to send the agency" if item.kind == "expiry" else "Open the scorecard"
+            )
+        lines.append("")
+        lines.append(f"[{label}]({item.scorecard_url})")
+    lines.append("")
+
+
+def _render_expiring_section(lines: list[str], expiring: list[AlertItem]) -> None:
+    if not expiring:
+        return
+    lines.append("## Feeds expiring soon")
+    lines.append("")
+    lines.extend(_expiring_section_note(expiring))
+    # Group by lead-time tier so the ramp is visible: expired, then a week
+    # out, two weeks, a month, two months. Items are already soonest-first.
+    tier_order = [_EXPIRED_LABEL] + [label for _, label in _EXPIRY_TIERS]
+    for tier in tier_order:
+        members = [i for i in expiring if _expiry_tier(i.days_until_expiry) == tier]
+        if not members:
+            continue
+        lines.append(f"### {tier}")
+        lines.append("")
+        for item in members:
+            _emit_alert_item(lines, item, "####")
+
+
+def _render_digest_section(
+    lines: list[str], title: str, items: list[AlertItem], *, intro: str = ""
+) -> None:
+    if not items:
+        return
+    lines.append(f"## {title}")
+    lines.append("")
+    if intro:
+        lines.append(intro)
+        lines.append("")
+    for item in items:
+        _emit_alert_item(lines, item)
+
+
+def render_digest(digest: Digest) -> str:
     """Render the digest as Markdown.
 
     Empty is a valid, good outcome: a digest with nothing in it says so plainly
@@ -561,82 +613,36 @@ def render_digest(digest: Digest) -> str:  # noqa: C901 - tracked, see docs/lint
         lines.append("")
         return "\n".join(lines)
 
-    expiring = [i for i in digest.items if i.kind == "expiry"]
-    lapse_risks = [i for i in digest.items if i.kind == "lapse_risk"]
-    regressions = [i for i in digest.items if i.kind == "regression"]
-    export_changes = [i for i in digest.items if i.kind == "export_change"]
-    anomalies = [i for i in digest.items if i.kind == "anomaly"]
+    by_kind: dict[str, list[AlertItem]] = {}
+    for item in digest.items:
+        by_kind.setdefault(item.kind, []).append(item)
+
     lines.append(f"{len(digest.items)} item(s) need attention.")
     lines.append("")
-
-    def _emit(item: AlertItem, heading: str = "###") -> None:
-        lines.append(f"{heading} {item.agency_name}")
-        lines.append(f"**{item.headline}.** {item.detail}")
-        lines.append("")
-        lines.append(f"Fix: {item.fix}")
-        if item.scorecard_url:
-            if "?finding=" in item.scorecard_url:
-                label = "Open the finding handoff"
-            else:
-                # Older artifacts without a safe finding code retain the
-                # ready-to-send note link.
-                label = (
-                    "Copy a note to send the agency"
-                    if item.kind == "expiry"
-                    else "Open the scorecard"
-                )
-            lines.append("")
-            lines.append(f"[{label}]({item.scorecard_url})")
-        lines.append("")
-
-    if expiring:
-        lines.append("## Feeds expiring soon")
-        lines.append("")
-        lines.extend(_expiring_section_note(expiring))
-        # Group by lead-time tier so the ramp is visible: expired, then a week
-        # out, two weeks, a month, two months. Items are already soonest-first.
-        tier_order = [_EXPIRED_LABEL] + [label for _, label in _EXPIRY_TIERS]
-        for tier in tier_order:
-            members = [i for i in expiring if _expiry_tier(i.days_until_expiry) == tier]
-            if not members:
-                continue
-            lines.append(f"### {tier}")
-            lines.append("")
-            for item in members:
-                _emit(item, "####")
-    if lapse_risks:
-        lines.append("## Feeds showing early lapse-risk signals")
-        lines.append("")
-        lines.append(
+    _render_expiring_section(lines, by_kind.get("expiry", []))
+    _render_digest_section(
+        lines,
+        "Feeds showing early lapse-risk signals",
+        by_kind.get("lapse_risk", []),
+        intro=(
             "Not yet close to expiring, but their renewal history suggests risk "
             "worth a proactive check — see the reasons below each one."
-        )
-        lines.append("")
-        for item in lapse_risks:
-            _emit(item)
-    if regressions:
-        lines.append("## Grade changes")
-        lines.append("")
-        for item in regressions:
-            _emit(item)
-    if export_changes:
-        lines.append("## What changed inside the export")
-        lines.append("")
-        # Deliberately does not say "without moving the grade": an export can
-        # change structurally on the same run a grade drops, and this section
-        # renders alongside the regression section when it does. Claiming the
-        # grade held would be false in exactly that case.
-        lines.append(
+        ),
+    )
+    _render_digest_section(lines, "Grade changes", by_kind.get("regression", []))
+    # Deliberately does not say "without moving the grade": an export can
+    # change structurally on the same run a grade drops, and this section
+    # renders alongside the regression section when it does. Claiming the
+    # grade held would be false in exactly that case.
+    _render_digest_section(
+        lines,
+        "What changed inside the export",
+        by_kind.get("export_change", []),
+        intro=(
             "The feed file changed shape since the last check. A structural "
             "change does not have to move the grade, so it can pass unnoticed. "
             "Worth confirming it was intended."
-        )
-        lines.append("")
-        for item in export_changes:
-            _emit(item)
-    if anomalies:
-        lines.append("## Unusual score changes")
-        lines.append("")
-        for item in anomalies:
-            _emit(item)
+        ),
+    )
+    _render_digest_section(lines, "Unusual score changes", by_kind.get("anomaly", []))
     return "\n".join(lines)

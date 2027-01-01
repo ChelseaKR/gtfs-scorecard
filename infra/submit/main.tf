@@ -62,10 +62,15 @@ variable "github_repo" {
   type        = string
 }
 
-variable "github_token" {
-  description = "Fine-scoped token with contents + pull_requests write."
+variable "github_token_ssm_parameter" {
+  description = "SSM Parameter Store SecureString name holding the fine-scoped token (contents + pull_requests write)."
   type        = string
-  sensitive   = true
+  default     = "/gtfs-scorecard/submit/github-token"
+
+  validation {
+    condition     = startswith(var.github_token_ssm_parameter, "/") && length(trimspace(var.github_token_ssm_parameter)) > 1
+    error_message = "github_token_ssm_parameter must be a non-empty SSM parameter path starting with '/'."
+  }
 }
 
 variable "allow_origin" {
@@ -109,6 +114,8 @@ variable "global_daily_cap" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
 data "aws_dynamodb_table" "ratelimit" {
   name = var.ratelimit_table
 }
@@ -136,7 +143,8 @@ resource "aws_iam_role_policy_attachment" "logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# The daily limits are one conditional counter update per request, nothing else.
+# The daily limits are one conditional counter update per request, and the
+# GitHub token is read once per cold start from one SSM SecureString parameter.
 resource "aws_iam_role_policy" "submit" {
   name = "${var.project}-submit"
   role = aws_iam_role.submit.id
@@ -148,6 +156,12 @@ resource "aws_iam_role_policy" "submit" {
         Effect   = "Allow"
         Action   = ["dynamodb:UpdateItem"]
         Resource = data.aws_dynamodb_table.ratelimit.arn
+      },
+      {
+        Sid      = "GitHubTokenParameter"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${var.github_token_ssm_parameter}"
       }
     ]
   })
@@ -165,14 +179,14 @@ resource "aws_lambda_function" "submit" {
 
   environment {
     variables = {
-      GITHUB_REPO             = var.github_repo
-      GITHUB_TOKEN            = var.github_token
-      ALLOW_ORIGIN            = var.allow_origin
-      BASE_BRANCH             = "main"
-      SUBMIT_SHARED_SECRET    = var.submit_shared_secret
-      RATELIMIT_TABLE         = var.ratelimit_table
-      SUBMIT_CLIENT_DAILY_CAP = tostring(var.client_daily_cap)
-      SUBMIT_GLOBAL_DAILY_CAP = tostring(var.global_daily_cap)
+      GITHUB_REPO                = var.github_repo
+      GITHUB_TOKEN_SSM_PARAMETER = var.github_token_ssm_parameter
+      ALLOW_ORIGIN               = var.allow_origin
+      BASE_BRANCH                = "main"
+      SUBMIT_SHARED_SECRET       = var.submit_shared_secret
+      RATELIMIT_TABLE            = var.ratelimit_table
+      SUBMIT_CLIENT_DAILY_CAP    = tostring(var.client_daily_cap)
+      SUBMIT_GLOBAL_DAILY_CAP    = tostring(var.global_daily_cap)
     }
   }
 }

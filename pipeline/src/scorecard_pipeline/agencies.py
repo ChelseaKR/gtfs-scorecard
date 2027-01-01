@@ -17,7 +17,7 @@ import yaml
 from .config import AGENCIES, Agency, FetchAuth, LicenseBlock, ReuseEvidence, repo_root, utc_today
 from .feed_auth import FETCH_AUTH_KEYS, FETCH_AUTH_KINDS, name_problem
 from .license_ledger import check_block
-from .location import SUPPORTED_COUNTRY_CODES, normalize_location
+from .location import SUPPORTED_COUNTRY_CODES, NormalizedLocation, normalize_location
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 NTD_ID_PATTERN = re.compile(r"^\d{4,5}$")
@@ -273,236 +273,241 @@ def _parse_license_block(
     return block
 
 
-def parse_agencies(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
-    raw: object,
+_AGENCY_ENTRY_KEYS = frozenset(
+    {
+        "id",
+        "name",
+        "static_gtfs_url",
+        "rt_urls",
+        "rt_note",
+        "license_note",
+        "operating_note",
+        "ntd_note",
+        "mdb_id",
+        "organization_id",
+        "alias_of",
+        "feed_variant",
+        "feed_status",
+        "is_official",
+        "ntd_id",
+        "country",
+        "subdivision_code",
+        "subdivision_name",
+        "state",
+        "service_type",
+        "fare_free",
+        "large_feed",
+        "own_shard",
+        "reuse_evidence",
+        "fetch_auth",
+        "license",
+    }
+)
+
+_LOCATION_ISSUE_MESSAGES = {
+    "malformed_subdivision_code": (
+        "subdivision_code must be an ISO 3166-2 code such as US-CA or CA-ON"
+    ),
+    "subdivision_country_mismatch": "subdivision_code country prefix must match country",
+    "unknown_subdivision_code": "subdivision_code is not recognized for this country",
+    "subdivision_name_mismatch": "subdivision_code and subdivision_name disagree",
+    "ambiguous_subdivision_name": (
+        "subdivision_name matches more than one ISO subdivision; provide subdivision_code"
+    ),
+}
+
+
+def _parse_rt_urls(entry: dict[str, object], *, label: str, source: str) -> dict[str, str]:
+    rt_urls_raw = entry.get("rt_urls") or {}
+    if not isinstance(rt_urls_raw, dict):
+        _fail(label, "rt_urls must be a mapping of feed kind to URL", source)
+    rt_urls: dict[str, str] = {}
+    for kind, url in rt_urls_raw.items():
+        if kind not in RT_KINDS:
+            _fail(
+                label,
+                f"unknown rt_urls kind {kind!r}; expected one of {RT_KINDS}",
+                source,
+            )
+        rt_urls[str(kind)] = _require_url(label, f"rt_urls.{kind}", url, source)
+    return rt_urls
+
+
+def _parse_optional_slug(
+    entry: dict[str, object],
+    field: str,
     *,
-    source: str = "agencies.yaml",
-    entry_sources: list[str] | None = None,
-) -> list[Agency]:
-    """Validate parsed YAML into Agency records."""
-    if not isinstance(raw, dict) or not isinstance(raw.get("agencies"), list):
-        raise AgencyConfigError(f"{source} must contain a top-level 'agencies:' list")
+    expected_label: str,
+    label: str,
+    source: str,
+) -> str:
+    value = str(entry.get(field) or "").strip()
+    if value and not ID_PATTERN.match(value):
+        _fail(label, f"{field} must be {expected_label}, got {value!r}", source)
+    return value
 
-    entries = raw["agencies"]
-    if entry_sources is not None and len(entry_sources) != len(entries):
-        raise ValueError("entry_sources must match the number of agency entries")
 
-    agencies: list[Agency] = []
-    seen: set[str] = set()
-    agency_sources: dict[str, str] = {}
-    for i, entry in enumerate(entries):
-        entry_source = entry_sources[i] if entry_sources is not None else source
-        label = f"entry {i + 1}"
-        if not isinstance(entry, dict):
-            _fail(label, "each agency must be a mapping of fields", entry_source)
-        agency_id = entry.get("id")
-        if not isinstance(agency_id, str) or not ID_PATTERN.match(agency_id):
-            _fail(
-                label,
-                f"id must be a lowercase slug (letters/digits/-/_), got {agency_id!r}",
-                entry_source,
-            )
-        label = f"agency '{agency_id}'"
-        if agency_id in seen:
-            _fail(label, "duplicate id", entry_source)
-        seen.add(str(agency_id))
-        agency_sources[str(agency_id)] = entry_source
-
-        name = entry.get("name")
-        if not isinstance(name, str) or not name.strip():
-            _fail(label, "name is required", entry_source)
-        _require_display_text(label, "name", name.strip(), entry_source)
-
-        static_url = _require_url(
-            label, "static_gtfs_url", entry.get("static_gtfs_url"), entry_source
+def _parse_ntd_and_status(
+    entry: dict[str, object], *, label: str, source: str
+) -> tuple[str, str, str, bool | None]:
+    # NTD IDs are FTA-assigned digit strings (five digits today, four on
+    # older records). Validate the shape when set so a typo is caught before
+    # it shows on a real agency's page; empty is fine and means "unknown".
+    ntd_id = str(entry.get("ntd_id") or "").strip()
+    if ntd_id and not NTD_ID_PATTERN.match(ntd_id):
+        _fail(
+            label,
+            f"ntd_id must be a 4- or 5-digit NTD number, got {ntd_id!r}",
+            source,
         )
+    service_type = str(entry.get("service_type") or "fixed").strip()
+    if service_type not in ("fixed", "seasonal", "demand_response"):
+        _fail(
+            label,
+            f"service_type must be fixed, seasonal, or demand_response, got {service_type!r}",
+            source,
+        )
+    feed_status = str(entry.get("feed_status") or "active").strip().lower()
+    if feed_status not in FEED_STATUSES:
+        _fail(
+            label,
+            f"feed_status must be one of {sorted(FEED_STATUSES)}, got {feed_status!r}",
+            source,
+        )
+    official_raw = entry.get("is_official")
+    if official_raw is not None and not isinstance(official_raw, bool):
+        _fail(label, f"is_official must be true or false, got {official_raw!r}", source)
+    return ntd_id, service_type, feed_status, official_raw
 
-        rt_urls_raw = entry.get("rt_urls") or {}
-        if not isinstance(rt_urls_raw, dict):
-            _fail(label, "rt_urls must be a mapping of feed kind to URL", entry_source)
-        rt_urls: dict[str, str] = {}
-        for kind, url in rt_urls_raw.items():
-            if kind not in RT_KINDS:
-                _fail(
-                    label,
-                    f"unknown rt_urls kind {kind!r}; expected one of {RT_KINDS}",
-                    entry_source,
-                )
-            rt_urls[str(kind)] = _require_url(label, f"rt_urls.{kind}", url, entry_source)
 
-        unknown = set(entry) - {
-            "id",
-            "name",
-            "static_gtfs_url",
-            "rt_urls",
-            "rt_note",
-            "license_note",
-            "operating_note",
-            "ntd_note",
-            "mdb_id",
-            "organization_id",
-            "alias_of",
-            "feed_variant",
-            "feed_status",
-            "is_official",
-            "ntd_id",
-            "country",
-            "subdivision_code",
-            "subdivision_name",
-            "state",
-            "service_type",
-            "fare_free",
-            "large_feed",
-            "own_shard",
-            "reuse_evidence",
-            "fetch_auth",
-            "license",
-        }
-        if unknown:
-            _fail(label, f"unknown field(s): {', '.join(sorted(unknown))}", entry_source)
+def _parse_location_fields(
+    entry: dict[str, object], *, label: str, source: str
+) -> tuple[NormalizedLocation, str]:
+    country = str(entry.get("country") or "US").strip().upper()
+    subdivision_code = str(entry.get("subdivision_code") or "").strip().upper()
+    subdivision_name = str(entry.get("subdivision_name") or "").strip()
+    state = str(entry.get("state") or "").strip()
+    if country != "US" and state:
+        _fail(label, "state is a deprecated US-only field; use subdivision_code/name", source)
+    if country not in SUPPORTED_COUNTRY_CODES:
+        _fail(
+            label,
+            f"country must be an assigned ISO 3166-1 alpha-2 code, got {country!r}",
+            source,
+        )
+    location = normalize_location(country, subdivision_code, subdivision_name)
+    blocking_issues = [issue for issue in location.issues if issue in _LOCATION_ISSUE_MESSAGES]
+    if blocking_issues:
+        _fail(label, _LOCATION_ISSUE_MESSAGES[blocking_issues[0]], source)
+    if state:
+        legacy_location = normalize_location(country, "", state)
+        if legacy_location.issues:
+            _fail(label, "state must be a recognized US state or territory name", source)
+        if location.subdivision_name and (
+            location.subdivision_code != legacy_location.subdivision_code
+            or location.subdivision_name != legacy_location.subdivision_name
+        ):
+            _fail(label, "state conflicts with subdivision_code/name", source)
+        location = legacy_location
+    return location, state
 
-        # NTD IDs are FTA-assigned digit strings (five digits today, four on
-        # older records). Validate the shape when set so a typo is caught before
-        # it shows on a real agency's page; empty is fine and means "unknown".
-        ntd_id = str(entry.get("ntd_id") or "").strip()
-        if ntd_id and not NTD_ID_PATTERN.match(ntd_id):
-            _fail(
-                label,
-                f"ntd_id must be a 4- or 5-digit NTD number, got {ntd_id!r}",
-                entry_source,
-            )
 
-        service_type = str(entry.get("service_type") or "fixed").strip()
-        if service_type not in ("fixed", "seasonal", "demand_response"):
-            _fail(
-                label,
-                f"service_type must be fixed, seasonal, or demand_response, got {service_type!r}",
-                entry_source,
-            )
+def _parse_agency_entry(
+    entry: object,
+    *,
+    index: int,
+    entry_source: str,
+    seen: set[str],
+    agency_sources: dict[str, str],
+) -> Agency:
+    label = f"entry {index + 1}"
+    if not isinstance(entry, dict):
+        _fail(label, "each agency must be a mapping of fields", entry_source)
+    agency_id = entry.get("id")
+    if not isinstance(agency_id, str) or not ID_PATTERN.match(agency_id):
+        _fail(
+            label,
+            f"id must be a lowercase slug (letters/digits/-/_), got {agency_id!r}",
+            entry_source,
+        )
+    label = f"agency '{agency_id}'"
+    if agency_id in seen:
+        _fail(label, "duplicate id", entry_source)
+    seen.add(agency_id)
+    agency_sources[agency_id] = entry_source
 
-        fare_free = entry.get("fare_free", False)
-        if not isinstance(fare_free, bool):
-            _fail(label, f"fare_free must be true or false, got {fare_free!r}", entry_source)
+    name = entry.get("name")
+    if not isinstance(name, str) or not name.strip():
+        _fail(label, "name is required", entry_source)
+    _require_display_text(label, "name", name.strip(), entry_source)
 
-        large_feed = entry.get("large_feed", False)
-        if not isinstance(large_feed, bool):
-            _fail(label, f"large_feed must be true or false, got {large_feed!r}", entry_source)
+    static_url = _require_url(label, "static_gtfs_url", entry.get("static_gtfs_url"), entry_source)
+    rt_urls = _parse_rt_urls(entry, label=label, source=entry_source)
 
-        own_shard = _bool_field(entry, "own_shard", label, entry_source)
+    unknown = set(entry) - _AGENCY_ENTRY_KEYS
+    if unknown:
+        _fail(label, f"unknown field(s): {', '.join(sorted(map(str, unknown)))}", entry_source)
 
-        organization_id = str(entry.get("organization_id") or "").strip()
-        if organization_id and not ID_PATTERN.match(organization_id):
-            _fail(
-                label,
-                f"organization_id must be a lowercase slug, got {organization_id!r}",
-                entry_source,
-            )
-        alias_of = str(entry.get("alias_of") or "").strip()
-        if alias_of and not ID_PATTERN.match(alias_of):
-            _fail(
-                label,
-                f"alias_of must be a lowercase agency id, got {alias_of!r}",
-                entry_source,
-            )
-        if alias_of == agency_id:
-            _fail(label, "alias_of cannot point to the same entry", entry_source)
-        feed_status = str(entry.get("feed_status") or "active").strip().lower()
-        if feed_status not in FEED_STATUSES:
-            _fail(
-                label,
-                f"feed_status must be one of {sorted(FEED_STATUSES)}, got {feed_status!r}",
-                entry_source,
-            )
-        official_raw = entry.get("is_official")
-        if official_raw is not None and not isinstance(official_raw, bool):
-            _fail(label, f"is_official must be true or false, got {official_raw!r}", entry_source)
+    ntd_id, service_type, feed_status, official_raw = _parse_ntd_and_status(
+        entry, label=label, source=entry_source
+    )
+    organization_id = _parse_optional_slug(
+        entry,
+        "organization_id",
+        expected_label="a lowercase slug",
+        label=label,
+        source=entry_source,
+    )
+    alias_of = _parse_optional_slug(
+        entry,
+        "alias_of",
+        expected_label="a lowercase agency id",
+        label=label,
+        source=entry_source,
+    )
+    if alias_of == agency_id:
+        _fail(label, "alias_of cannot point to the same entry", entry_source)
 
-        fetch_auth = _parse_fetch_auth(
+    reuse_evidence = (
+        _parse_reuse_evidence(entry["reuse_evidence"], entry_label=label, source=entry_source)
+        if "reuse_evidence" in entry
+        else None
+    )
+    location, state = _parse_location_fields(entry, label=label, source=entry_source)
+
+    return Agency(
+        id=agency_id,
+        name=name.strip(),
+        static_gtfs_url=static_url,
+        rt_urls=rt_urls,
+        rt_note=str(entry.get("rt_note") or "").strip(),
+        license_note=str(entry.get("license_note") or "").strip(),
+        operating_note=str(entry.get("operating_note") or "").strip(),
+        ntd_note=str(entry.get("ntd_note") or "").strip(),
+        mdb_id=str(entry.get("mdb_id") or "").strip(),
+        organization_id=organization_id,
+        alias_of=alias_of,
+        feed_variant=str(entry.get("feed_variant") or "").strip(),
+        feed_status=feed_status,
+        is_official=official_raw,
+        ntd_id=ntd_id,
+        country=location.country,
+        subdivision_code=location.subdivision_code,
+        subdivision_name=location.subdivision_name,
+        state=state,
+        service_type=service_type,
+        fare_free=_bool_field(entry, "fare_free", label, entry_source),
+        large_feed=_bool_field(entry, "large_feed", label, entry_source),
+        own_shard=_bool_field(entry, "own_shard", label, entry_source),
+        reuse_evidence=reuse_evidence,
+        fetch_auth=_parse_fetch_auth(
             entry, entry_label=label, static_url=static_url, source=entry_source
-        )
+        ),
+        license_block=_parse_license_block(entry, entry_label=label, source=entry_source),
+    )
 
-        reuse_evidence = None
-        if "reuse_evidence" in entry:
-            reuse_evidence = _parse_reuse_evidence(
-                entry["reuse_evidence"], entry_label=label, source=entry_source
-            )
 
-        license_block = _parse_license_block(entry, entry_label=label, source=entry_source)
-
-        country = str(entry.get("country") or "US").strip().upper()
-        subdivision_code = str(entry.get("subdivision_code") or "").strip().upper()
-        subdivision_name = str(entry.get("subdivision_name") or "").strip()
-        state = str(entry.get("state") or "").strip()
-        if country != "US" and state:
-            _fail(
-                label,
-                "state is a deprecated US-only field; use subdivision_code/name",
-                entry_source,
-            )
-        if country not in SUPPORTED_COUNTRY_CODES:
-            _fail(
-                label,
-                f"country must be an assigned ISO 3166-1 alpha-2 code, got {country!r}",
-                entry_source,
-            )
-        location = normalize_location(country, subdivision_code, subdivision_name)
-        issue_messages = {
-            "malformed_subdivision_code": (
-                "subdivision_code must be an ISO 3166-2 code such as US-CA or CA-ON"
-            ),
-            "subdivision_country_mismatch": "subdivision_code country prefix must match country",
-            "unknown_subdivision_code": "subdivision_code is not recognized for this country",
-            "subdivision_name_mismatch": "subdivision_code and subdivision_name disagree",
-            "ambiguous_subdivision_name": (
-                "subdivision_name matches more than one ISO subdivision; provide subdivision_code"
-            ),
-        }
-        blocking_issues = [issue for issue in location.issues if issue in issue_messages]
-        if blocking_issues:
-            _fail(label, issue_messages[blocking_issues[0]], entry_source)
-        if state:
-            legacy_location = normalize_location(country, "", state)
-            if legacy_location.issues:
-                _fail(label, "state must be a recognized US state or territory name", entry_source)
-            if location.subdivision_name and (
-                location.subdivision_code != legacy_location.subdivision_code
-                or location.subdivision_name != legacy_location.subdivision_name
-            ):
-                _fail(label, "state conflicts with subdivision_code/name", entry_source)
-            location = legacy_location
-
-        agencies.append(
-            Agency(
-                id=str(agency_id),
-                name=str(name).strip(),
-                static_gtfs_url=static_url,
-                rt_urls=rt_urls,
-                rt_note=str(entry.get("rt_note") or "").strip(),
-                license_note=str(entry.get("license_note") or "").strip(),
-                operating_note=str(entry.get("operating_note") or "").strip(),
-                ntd_note=str(entry.get("ntd_note") or "").strip(),
-                mdb_id=str(entry.get("mdb_id") or "").strip(),
-                organization_id=organization_id,
-                alias_of=alias_of,
-                feed_variant=str(entry.get("feed_variant") or "").strip(),
-                feed_status=feed_status,
-                is_official=official_raw,
-                ntd_id=ntd_id,
-                country=location.country,
-                subdivision_code=location.subdivision_code,
-                subdivision_name=location.subdivision_name,
-                state=state,
-                service_type=service_type,
-                fare_free=fare_free,
-                large_feed=large_feed,
-                own_shard=own_shard,
-                reuse_evidence=reuse_evidence,
-                fetch_auth=fetch_auth,
-                license_block=license_block,
-            )
-        )
-    if not agencies:
-        raise AgencyConfigError(f"{source} lists no agencies")
+def _validate_alias_chains(agencies: list[Agency], agency_sources: dict[str, str]) -> None:
     by_id = {agency.id: agency for agency in agencies}
     for agency in agencies:
         if agency.alias_of and agency.alias_of not in by_id:
@@ -517,27 +522,60 @@ def parse_agencies(  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
     # at one active, canonical record; otherwise a syntactically valid chain can
     # redirect readers and current-corpus jobs to another retired endpoint.
     for agency in agencies:
-        seen_aliases = {agency.id}
-        target = agency.alias_of
-        while target:
-            if target in seen_aliases:
+        _validate_single_alias_chain(agency, by_id, agency_sources[agency.id])
+
+
+def _validate_single_alias_chain(
+    agency: Agency, by_id: dict[str, Agency], entry_source: str
+) -> None:
+    seen_aliases = {agency.id}
+    target = agency.alias_of
+    while target:
+        if target in seen_aliases:
+            _fail(f"agency '{agency.id}'", "alias_of contains a cycle", entry_source)
+        seen_aliases.add(target)
+        target_agency = by_id[target]
+        if not target_agency.alias_of:
+            if not target_agency.is_canonical_feed:
                 _fail(
                     f"agency '{agency.id}'",
-                    "alias_of contains a cycle",
-                    agency_sources[agency.id],
+                    "alias_of chain must terminate at an active canonical feed; "
+                    f"target {target!r} has feed_status {target_agency.feed_status!r}",
+                    entry_source,
                 )
-            seen_aliases.add(target)
-            target_agency = by_id[target]
-            if not target_agency.alias_of:
-                if not target_agency.is_canonical_feed:
-                    _fail(
-                        f"agency '{agency.id}'",
-                        "alias_of chain must terminate at an active canonical feed; "
-                        f"target {target!r} has feed_status {target_agency.feed_status!r}",
-                        agency_sources[agency.id],
-                    )
-                break
-            target = target_agency.alias_of
+            break
+        target = target_agency.alias_of
+
+
+def parse_agencies(
+    raw: object,
+    *,
+    source: str = "agencies.yaml",
+    entry_sources: list[str] | None = None,
+) -> list[Agency]:
+    """Validate parsed YAML into Agency records."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("agencies"), list):
+        raise AgencyConfigError(f"{source} must contain a top-level 'agencies:' list")
+
+    entries = raw["agencies"]
+    if entry_sources is not None and len(entry_sources) != len(entries):
+        raise ValueError("entry_sources must match the number of agency entries")
+
+    seen: set[str] = set()
+    agency_sources: dict[str, str] = {}
+    agencies = [
+        _parse_agency_entry(
+            entry,
+            index=i,
+            entry_source=entry_sources[i] if entry_sources is not None else source,
+            seen=seen,
+            agency_sources=agency_sources,
+        )
+        for i, entry in enumerate(entries)
+    ]
+    if not agencies:
+        raise AgencyConfigError(f"{source} lists no agencies")
+    _validate_alias_chains(agencies, agency_sources)
     return agencies
 
 

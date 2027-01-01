@@ -1,6 +1,6 @@
 # ADR 0045: The core Lighthouse LCP budget moves to 2750 ms, with a new first-contentful-paint gate
 
-**Status:** Accepted (2026-08-10)
+**Status:** Accepted (2026-08-10; routes aggregation tightened to `median` on 2026-12-31)
 
 ## Context
 
@@ -176,6 +176,25 @@ of work is to reduce `/compare/`, then tighten the routes aggregation to
 - **Edit the vendored standard to say 2750 ms.** `docs/standards/` is vendored
   and byte-checked by the `standards-pin` required check. A local budget change
   is declared as a divergence, not backfilled into the standard.
+
+## Addendum (2026-12-31): representative routes move to `median`
+
+On 2026-12-30, `/compare/` was reworked to hydrate lazily instead of carrying
+the corpus payload inline, and its HTML ceiling in `site-budgets.json` was
+tightened from 128 KiB to 48 KiB. With that payload bottleneck removed,
+`lighthouserc.routes.json` now asserts `categories:performance` (`minScore`
+0.80), `largest-contentful-paint` (4250 ms), `cumulative-layout-shift` (0.1),
+and `total-blocking-time` (500 ms) using `aggregationMethod: "median"` across
+its 3 post-warmup runs per URL. `categories:accessibility` remains byte-identical
+across `lighthouserc.json` and `lighthouserc.routes.json` (`minScore` 0.95,
+`aggregationMethod: "median-run"`).
+
+The separate follow-up asking whether `/bundle/` should join
+`lighthouserc.routes.json` once `median` landed is closed without adding a fifth
+URL: the paid report bundle was retired in
+[ADR 0086](0086-close-the-program-report-bundle.md), and `/bundle/` now serves a
+small static retirement notice already covered by `.pa11yci.json` and
+`site-budgets.json`.
 
 [OBS-23]: ../standards/OBSERVABILITY-STANDARD.md
 [PERF-02]: ../standards/PERFORMANCE-STANDARD.md

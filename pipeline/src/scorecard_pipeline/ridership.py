@@ -55,7 +55,45 @@ def _norm(header: str) -> str:
     return "".join(ch for ch in header.lower() if ch.isalnum())
 
 
-def parse_ridership_csv(text: str) -> dict[str, int]:  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _find_ridership_column(
+    norm: list[str], *needles: str, exclude: tuple[str, ...] = ()
+) -> int | None:
+    # Prefer an exact normalized match before falling back to contains, so
+    # "State/Parent NTD ID" (stateparentntdid) does not shadow "NTD ID"
+    # (ntdid) when both columns are present.
+    for i, h in enumerate(norm):
+        if h in needles and not any(x in h for x in exclude):
+            return i
+    for i, h in enumerate(norm):
+        if any(n in h for n in needles) and not any(x in h for x in exclude):
+            return i
+    return None
+
+
+def _parse_ridership_row(row: list[str], id_col: int, upt_col: int) -> tuple[str, int] | None:
+    if len(row) <= max(id_col, upt_col):
+        return None
+    # Strip stray ".0" decimal suffixes from spreadsheet exports before taking
+    # digits, then drop zero-padding so "0090001" joins to the registry's
+    # unpadded id ("90001"). float() handles both "90001.0" and plain ints.
+    raw_id = row[id_col].strip()
+    try:
+        raw_id = str(int(float(raw_id)))
+    except ValueError:
+        raw_id = "".join(ch for ch in raw_id if ch.isdigit())
+    ntd = raw_id.lstrip("0")
+    if not ntd:
+        return None
+    raw = row[upt_col].strip().replace(",", "")
+    if not raw:
+        return None
+    try:
+        return ntd, round(float(raw))
+    except ValueError:
+        return None
+
+
+def parse_ridership_csv(text: str) -> dict[str, int]:
     """Parse an NTD ridership CSV into annual trips (UPT) per NTD ID.
 
     The NTD publishes ridership in several layouts, so the columns are found by
@@ -67,53 +105,23 @@ def parse_ridership_csv(text: str) -> dict[str, int]:  # noqa: C901 - tracked, s
     decimals from spreadsheet exports are stripped) so they join to the registry's
     five-digit ids.
     """
-    reader = csv.reader(io.StringIO(text))
-    rows = list(reader)
+    rows = list(csv.reader(io.StringIO(text)))
     if not rows:
         return {}
-    header = rows[0]
-    norm = [_norm(h) for h in header]
-
-    def _find(*needles: str, exclude: tuple[str, ...] = ()) -> int | None:
-        # Prefer an exact normalized match before falling back to contains, so
-        # "State/Parent NTD ID" (stateparentntdid) does not shadow "NTD ID"
-        # (ntdid) when both columns are present.
-        for i, h in enumerate(norm):
-            if h in needles and not any(x in h for x in exclude):
-                return i
-        for i, h in enumerate(norm):
-            if any(n in h for n in needles) and not any(x in h for x in exclude):
-                return i
-        return None
-
-    id_col = _find("ntdid", exclude=("parent", "state"))
-    upt_col = _find("upt", "unlinkedpassengertrips", "ridership", "passengertrips")
+    norm = [_norm(h) for h in rows[0]]
+    id_col = _find_ridership_column(norm, "ntdid", exclude=("parent", "state"))
+    upt_col = _find_ridership_column(
+        norm, "upt", "unlinkedpassengertrips", "ridership", "passengertrips"
+    )
     if id_col is None or upt_col is None:
         return {}
 
     out: dict[str, int] = {}
     for row in rows[1:]:
-        if len(row) <= max(id_col, upt_col):
-            continue
-        # Strip stray ".0" decimal suffixes from spreadsheet exports before taking
-        # digits, then drop zero-padding so "0090001" joins to the registry's
-        # unpadded id ("90001"). float() handles both "90001.0" and plain ints.
-        raw_id = row[id_col].strip()
-        try:
-            raw_id = str(int(float(raw_id)))
-        except ValueError:
-            raw_id = "".join(ch for ch in raw_id if ch.isdigit())
-        ntd = raw_id.lstrip("0")
-        if not ntd:
-            continue
-        raw = row[upt_col].strip().replace(",", "")
-        if not raw:
-            continue
-        try:
-            trips = round(float(raw))
-        except ValueError:
-            continue
-        out[ntd] = out.get(ntd, 0) + trips
+        parsed = _parse_ridership_row(row, id_col, upt_col)
+        if parsed is not None:
+            ntd, trips = parsed
+            out[ntd] = out.get(ntd, 0) + trips
     return out
 
 

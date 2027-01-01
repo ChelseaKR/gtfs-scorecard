@@ -94,72 +94,81 @@ class Email:
     unsubscribe_url: str = ""
 
 
-def parse_subscribers(raw: object) -> list[Subscriber]:  # noqa: C901 - tracked, see docs/lint-complexity-ratchet.md
+def _parse_subscriber_agencies(entry: dict[str, object], label: str) -> frozenset[str] | None:
+    if entry.get("all") is True:
+        return None
+    agencies = entry.get("agencies")
+    if not isinstance(agencies, list) or not agencies:
+        raise SubscriptionError(f"{label}: needs 'agencies: [...]' or 'all: true'")
+    return frozenset(str(a) for a in agencies)
+
+
+def _parse_subscriber_kinds(entry: dict[str, object], label: str) -> frozenset[str] | None:
+    kinds_raw = entry.get("kinds")
+    if kinds_raw is None:
+        return None
+    if isinstance(kinds_raw, list) and kinds_raw:
+        unknown = {str(k) for k in kinds_raw} - ALERT_KINDS
+        if unknown:
+            raise SubscriptionError(
+                f"{label}: unknown alert kind(s) {sorted(unknown)}; "
+                f"expected from {sorted(ALERT_KINDS)}"
+            )
+        return frozenset(str(k) for k in kinds_raw)
+    raise SubscriptionError(f"{label}: 'kinds' must be a non-empty list if present")
+
+
+def _parse_subscriber_rollups(entry: dict[str, object], label: str) -> frozenset[str] | None:
+    rollups_raw = entry.get("rollups")
+    if rollups_raw is None:
+        return None
+    if isinstance(rollups_raw, list) and rollups_raw:
+        return frozenset(str(r) for r in rollups_raw)
+    raise SubscriptionError(f"{label}: 'rollups' must be a non-empty list if present")
+
+
+def _parse_subscriber_webhook(entry: dict[str, object], label: str) -> str:
+    webhook_raw = entry.get("webhook_url", "") or ""
+    if not isinstance(webhook_raw, str):
+        raise SubscriptionError(f"{label}: webhook_url must be a string")
+    webhook_url = webhook_raw.strip()
+    # Shape only, checked here so parsing stays pure and network-free (the
+    # module's testability guarantee); reachability and SSRF safety are
+    # checked again at send time in send_webhooks.
+    if webhook_url and not webhook_url.startswith("https://"):
+        raise SubscriptionError(f"{label}: webhook_url must be an https:// URL")
+    return webhook_url
+
+
+def _parse_subscriber_entry(entry: object, *, index: int, seen: set[str]) -> Subscriber:
+    label = f"subscriber {index + 1}"
+    if not isinstance(entry, dict):
+        raise SubscriptionError(f"{label}: must be a mapping of fields")
+    email = entry.get("email")
+    if not isinstance(email, str) or not EMAIL_RE.match(email):
+        raise SubscriptionError(f"{label}: a valid email is required, got {email!r}")
+    if email in seen:
+        raise SubscriptionError(f"{label}: duplicate email {email!r}")
+    seen.add(email)
+    return Subscriber(
+        email=email,
+        agency_ids=_parse_subscriber_agencies(entry, label),
+        verified=bool(entry.get("verified", False)),
+        kinds=_parse_subscriber_kinds(entry, label),
+        rollup_ids=_parse_subscriber_rollups(entry, label),
+        webhook_url=_parse_subscriber_webhook(entry, label),
+    )
+
+
+def parse_subscribers(raw: object) -> list[Subscriber]:
     """Validate parsed YAML into Subscriber records."""
     if not isinstance(raw, dict) or not isinstance(raw.get("subscribers"), list):
         raise SubscriptionError("subscriptions.yaml must have a top-level 'subscribers:' list")
-    subscribers: list[Subscriber] = []
     seen: set[str] = set()
-    for i, entry in enumerate(raw["subscribers"]):
-        label = f"subscriber {i + 1}"
-        if not isinstance(entry, dict):
-            raise SubscriptionError(f"{label}: must be a mapping of fields")
-        email = entry.get("email")
-        if not isinstance(email, str) or not EMAIL_RE.match(email):
-            raise SubscriptionError(f"{label}: a valid email is required, got {email!r}")
-        if email in seen:
-            raise SubscriptionError(f"{label}: duplicate email {email!r}")
-        seen.add(email)
-        if entry.get("all") is True:
-            agency_ids: frozenset[str] | None = None
-        else:
-            agencies = entry.get("agencies")
-            if not isinstance(agencies, list) or not agencies:
-                raise SubscriptionError(f"{label}: needs 'agencies: [...]' or 'all: true'")
-            agency_ids = frozenset(str(a) for a in agencies)
-
-        kinds_raw = entry.get("kinds")
-        if kinds_raw is None:
-            kinds: frozenset[str] | None = None
-        elif isinstance(kinds_raw, list) and kinds_raw:
-            unknown = {str(k) for k in kinds_raw} - ALERT_KINDS
-            if unknown:
-                raise SubscriptionError(
-                    f"{label}: unknown alert kind(s) {sorted(unknown)}; "
-                    f"expected from {sorted(ALERT_KINDS)}"
-                )
-            kinds = frozenset(str(k) for k in kinds_raw)
-        else:
-            raise SubscriptionError(f"{label}: 'kinds' must be a non-empty list if present")
-
-        rollups_raw = entry.get("rollups")
-        if rollups_raw is None:
-            rollup_ids: frozenset[str] | None = None
-        elif isinstance(rollups_raw, list) and rollups_raw:
-            rollup_ids = frozenset(str(r) for r in rollups_raw)
-        else:
-            raise SubscriptionError(f"{label}: 'rollups' must be a non-empty list if present")
-        webhook_url = entry.get("webhook_url", "") or ""
-        if not isinstance(webhook_url, str):
-            raise SubscriptionError(f"{label}: webhook_url must be a string")
-        webhook_url = webhook_url.strip()
-        # Shape only, checked here so parsing stays pure and network-free (the
-        # module's testability guarantee); reachability and SSRF safety are
-        # checked again at send time in send_webhooks.
-        if webhook_url and not webhook_url.startswith("https://"):
-            raise SubscriptionError(f"{label}: webhook_url must be an https:// URL")
-
-        subscribers.append(
-            Subscriber(
-                email=email,
-                agency_ids=agency_ids,
-                verified=bool(entry.get("verified", False)),
-                kinds=kinds,
-                rollup_ids=rollup_ids,
-                webhook_url=webhook_url,
-            )
-        )
-    return subscribers
+    return [
+        _parse_subscriber_entry(entry, index=i, seen=seen)
+        for i, entry in enumerate(raw["subscribers"])
+    ]
 
 
 def load_subscribers(path: Path | None = None) -> list[Subscriber]:
