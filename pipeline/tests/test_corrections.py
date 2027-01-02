@@ -594,6 +594,82 @@ def test_the_snapshot_readings_of_birmingham_max_are_not_the_withdrawn_record() 
     assert corrections.suppresses_current(entry, current) is False
 
 
+def test_a_deprecated_mirror_withdrawal_holds_against_a_later_recompute(
+    tmp_path: Path,
+) -> None:
+    """A freshness-sweep restamp of withdrawn mirror bytes must not lift the withdrawal.
+
+    On 2026-12-13, a freshness recompute re-dated Birmingham MAX's 2026-11-09
+    deprecated mirror bytes (`83765f26fd12`) without fetching anything new,
+    which previously escaped `entry.withdraws()` and blocked `dataset-2027-01`.
+    """
+    from scorecard_pipeline.cli import _current_artifact_for_sweep
+
+    record = read_corrections(REPO_ROOT)
+    entry = record.withdrawn[BIRMINGHAM_MAX]
+    recomputed = {
+        **BIRMINGHAM_MAX_PUBLISHED_2026_11_09,
+        "snapshot_date": "2026-12-13",
+        "recompute": {
+            "as_of": "2026-12-13",
+            "feed_fetched_date": "2026-08-06",
+            "kind": "freshness",
+        },
+    }
+    assert entry.withdraws(recomputed) is False
+    assert corrections.suppresses_current(entry, recomputed) is True
+
+    agency_dir = tmp_path / BIRMINGHAM_MAX
+    agency_dir.mkdir()
+    payload = json.dumps(recomputed)
+    (agency_dir / "2026-12-13.json").write_text(payload)
+    (agency_dir / "latest.json").write_text(payload)
+    assert withdrawn_now(record.withdrawn, tmp_path) == (BIRMINGHAM_MAX,)
+    assert _current_artifact_for_sweep(agency_dir, record.withdrawn) is None
+
+
+XPRESS_PUBLISHED_2026_11_09: dict[str, Any] = {
+    "agency": {"id": "xpress-2355"},
+    "snapshot_date": "2026-11-09",
+    "recompute": {"as_of": "2026-11-09", "feed_fetched_date": "2026-10-02", "kind": "freshness"},
+    "feed": {"sha256": "9116a4abc7d5f944c147f209b6f964011a227cb1bf3ea8621f57ebbdc8093c5a"},
+    "fetch": {
+        "source": "mirror",
+        "origin_error": "HTTPError",
+        "final_url": "https://files.mobilitydatabase.org/mdb-2355/latest.zip",
+    },
+    "overall": {"grade": "C", "score": 76.7},
+}
+
+
+def test_the_xpress_entry_withdraws_the_live_deprecated_mirror_record(tmp_path: Path) -> None:
+    record = read_corrections(REPO_ROOT)
+    entry = record.withdrawn["xpress-2355"]
+    assert entry.cause == corrections.DEPRECATED_CATALOG_MIRROR
+    assert entry.outcome == corrections.NOT_MEASURED
+    assert (entry.grade, entry.score) == ("C", 76.7)
+    assert entry.withdraws(XPRESS_PUBLISHED_2026_11_09) is True
+
+    agency_dir = tmp_path / "xpress-2355"
+    agency_dir.mkdir()
+    published = json.dumps(XPRESS_PUBLISHED_2026_11_09)
+    (agency_dir / "2026-11-09.json").write_text(published)
+    (agency_dir / "latest.json").write_text(published)
+    assert withdrawn_now(record.withdrawn, tmp_path) == ("xpress-2355",)
+
+    own_feed = {
+        **XPRESS_PUBLISHED_2026_11_09,
+        "snapshot_date": "2027-01-10",
+        "recompute": None,
+        "feed": {"sha256": "d" * 64},
+        "fetch": {"source": "origin"},
+    }
+    own_feed.pop("recompute")
+    (agency_dir / "2027-01-10.json").write_text(json.dumps(own_feed))
+    (agency_dir / "latest.json").write_text(json.dumps(own_feed))
+    assert withdrawn_now(record.withdrawn, tmp_path) == ()
+
+
 # --- the page a reader who saw the old grade lands on ------------------------
 
 

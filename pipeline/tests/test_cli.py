@@ -725,10 +725,12 @@ def test_backfill_state_applies_only_to_the_manifest_shard_with_a_match(
 
 
 def test_discover_applies_a_replacement_only_to_the_owning_manifest_shard(
-    tmp_path: Path, isolated_repo_root: Path
+    tmp_path: Path, isolated_repo_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from scorecard_pipeline import mobilitydb
     from scorecard_pipeline.cli import main
 
+    monkeypatch.setattr(mobilitydb, "probe_replacement_candidate", lambda _url: None)
     first, second = _write_manifest_registry(isolated_repo_root)
     untouched = second.read_bytes()
     catalog = tmp_path / "catalog.csv"
@@ -743,6 +745,33 @@ def test_discover_applies_a_replacement_only_to_the_owning_manifest_shard(
 
     assert "static_gtfs_url: https://new.example/first.zip" in first.read_text()
     assert second.read_bytes() == untouched
+
+
+def test_discover_refuses_to_apply_an_unreachable_replacement_candidate(
+    tmp_path: Path, isolated_repo_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scorecard_pipeline import mobilitydb
+    from scorecard_pipeline.cli import main
+
+    monkeypatch.setattr(mobilitydb, "probe_replacement_candidate", lambda _url: "HTTP 404")
+    first, second = _write_manifest_registry(isolated_repo_root)
+    before_first = first.read_bytes()
+    before_second = second.read_bytes()
+    catalog = tmp_path / "catalog.csv"
+    report = tmp_path / "feed-discovery.md"
+    catalog.write_text(
+        "mdb_source_id,data_type,location.country_code,location.subdivision_name,"
+        "provider,name,urls.direct_download\n"
+        "100,gtfs,US,California,First Transit,First Transit,"
+        "https://dead.example/first.zip\n"
+    )
+
+    assert main(["discover", "--catalog", str(catalog), "--apply", "--out", str(report)]) == 0
+
+    assert first.read_bytes() == before_first
+    assert second.read_bytes() == before_second
+    assert "Unreachable catalog candidates" in report.read_text()
+    assert "https://dead.example/first.zip (HTTP 404)" in report.read_text()
 
 
 def test_sync_only_emits_untracked_credential_free_schedule_feeds(

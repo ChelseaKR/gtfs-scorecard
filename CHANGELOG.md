@@ -27,7 +27,7 @@ the declared public surface).
 
 ## [Unreleased]
 
-## [1.7.0] - 2026-12-31
+## [1.7.0] - 2027-01-01
 
 Everything merged since v1.6.1 (2026-11-21). It is a minor release because the
 declared public surface grows additively while existing Action inputs, CLI
@@ -130,6 +130,12 @@ flags, and MCP tool signatures stay backward-compatible:
 
 ### Changed
 
+- **`scorecard discover` verifies candidate replacement URLs before proposing or
+  applying them.** `mobilitydb.probe_replacement_candidate` and
+  `mobilitydb.hold_unreachable_replacements` perform a robots-guarded `HEAD`
+  check (falling back to a 4-byte ranged `GET` on HTTP 405 or 501 and rejecting
+  `text/html` error pages) so dead catalog replacement links are reported under
+  "Unreachable catalog candidates" and never overwrite a working tracked feed.
 - **Retired all remaining `C901` complexity debt and decomposed `render_site.py`
   and `cli.py`.** Extracted `pages_programs.py`, `pages_docs.py`, and
   `pages_coverage.py` from `render_site.py`, and `cli_catalog.py`,
@@ -214,6 +220,15 @@ flags, and MCP tool signatures stay backward-compatible:
 
 ### Fixed
 
+- **Withdrawn deprecated-mirror grades stay suppressed across freshness
+  recomputes, unblocking the monthly dataset release.** `corrections.suppresses_current`
+  and `scorecard freshness-sweep` now keep `deprecated_catalog_mirror`
+  withdrawals in effect against post-withdrawal freshness recomputes of the same
+  bytes (closing the `2026-12-13` re-stamp of Birmingham MAX), `xpress-2355`'s
+  `2026-11-09` deprecated-mirror grade (`mdb-2355`) is withdrawn as
+  `not_measured` while its successor URL returns 404, and `dataset_release.py`
+  names every mismatching `agency_id` when `catalog.json` disagrees with the
+  registry.
 - Five Virginia records no longer cite `virginia-gtfs.com` for their data
   terms. That domain's current registration dates from October 2025, and it
   carries a copy of the state's page beside freight marketing. Four records now

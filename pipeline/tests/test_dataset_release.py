@@ -327,6 +327,31 @@ def test_release_rejects_catalog_geography_when_json_and_csv_agree_on_the_wrong_
         )
 
 
+def test_release_rejects_catalog_feed_url_mismatch_and_names_the_offending_agency_id(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+
+    artifacts, web, _repo, _current = _release_tree(tmp_path)
+    registry = _registry()
+    target_id = sorted(registry)[0]
+    mismatched_registry = {
+        **registry,
+        target_id: replace(registry[target_id], static_gtfs_url="https://moved.example/newer.zip"),
+    }
+
+    with pytest.raises(
+        DatasetReleaseError,
+        match=rf"catalog\.json feed URL disagrees with the registry for: {target_id}",
+    ):
+        validate_release_inputs(
+            artifacts_root=artifacts,
+            web_root=web,
+            current_registry=mismatched_registry,
+            retired_registry_ids={"retired-alias"},
+        )
+
+
 def test_release_rejects_json_value_with_csv_style_type_coercion(tmp_path: Path) -> None:
     artifacts, web, _repo, _current = _release_tree(tmp_path)
     catalog = json.loads((web / "catalog.json").read_text(encoding="utf-8"))
