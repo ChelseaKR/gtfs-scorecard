@@ -635,7 +635,11 @@ def _cmd_backfill_state(args: argparse.Namespace, parser: argparse.ArgumentParse
 
 
 def _report_discovery(
-    matches: list[FeedMatch], *, checked: int, out: str | None
+    matches: list[FeedMatch],
+    *,
+    checked: int,
+    out: str | None,
+    check_candidates: bool = True,
 ) -> list[FeedMatch]:
     """Write the discovery report and return the replacements safe to apply.
 
@@ -644,13 +648,31 @@ def _report_discovery(
     proposes the listing regardless. Those are held here rather than applied,
     and reported separately, so the report never counts an edit it did not make
     and never hides a proposal a curator might still want to take.
+
+    When ``check_candidates`` is True (the CLI default), each surviving
+    replacement candidate is also probed live before being listed under Likely
+    replaced or returned for ``--apply``.
     """
-    from .mobilitydb import hold_pinned_hosts, pinning_note, render_replacements_md
+    from .mobilitydb import (
+        hold_pinned_hosts,
+        hold_unreachable_replacements,
+        pinning_note,
+        render_replacements_md,
+    )
 
     appliable, held = hold_pinned_hosts(matches, _agencies())
+    unreachable: list[FeedMatch] = []
+    unreachable_reasons: dict[str, dict[str, str]] = {}
+    if check_candidates:
+        appliable, unreachable, unreachable_reasons = hold_unreachable_replacements(appliable)
     notes = {m.agency_id: pinning_note(_agencies()[m.agency_id], m.current_url) for m in held}
     report = render_replacements_md(
-        appliable, today=utc_today().isoformat(), held=held, pinning_notes=notes
+        appliable,
+        today=utc_today().isoformat(),
+        held=held,
+        pinning_notes=notes,
+        unreachable=unreachable,
+        unreachable_reasons=unreachable_reasons,
     )
     if out:
         Path(out).write_text(report)
@@ -658,11 +680,12 @@ def _report_discovery(
     else:
         print(report, end="")
     log.info(
-        "%d checked: %d replaced, %d missing, %d held by a pinning note.",
+        "%d checked: %d replaced, %d missing, %d held by a pinning note, %d unreachable.",
         checked,
         sum(1 for m in appliable if m.status == "replaced"),
         sum(1 for m in appliable if m.status == "missing"),
         len(held),
+        len(unreachable),
     )
     if held:
         log.warning(
@@ -738,7 +761,12 @@ def _cmd_discover(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         return 0
 
     matches = find_replacements(feeds, registry, mdb_ids)
-    appliable = _report_discovery(matches, checked=len(registry), out=args.out)
+    appliable = _report_discovery(
+        matches,
+        checked=len(registry),
+        out=args.out,
+        check_candidates=bool(getattr(args, "check_candidates", True)),
+    )
 
     if args.apply:
         from .agencies import registry_paths

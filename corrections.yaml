@@ -109,8 +109,8 @@ corrections:
       fetch scored the catalog's hosted copy of mdb-2263, a record the Mobility
       Database marks deprecated and redirects to mdb-3434 (ADR 0069). The same
       bytes (sha256 83765f26fd12, 1,343,509 bytes) were graded F 34.8 from
-      2026-06-19, and the freshness recompute of 2026-11-09 (feed fetched
-      2026-10-02) re-dated them F 46.4 with freshness not measured; ADR 0075
+      2026-06-19, and the freshness recomputes of 2026-11-09 and 2026-12-13
+      re-dated them F 46.4 with freshness not measured; ADR 0075
       found the copy's service had ended 523 days before 2026-11-05. On
       2026-10-19 the registry moved the record to MAX's 2026 URL (#524). On
       2026-12-10 UTC a targeted run downloaded that URL and refused it: the
@@ -449,19 +449,27 @@ corrections:
 
   - agency_id: xpress-2355
     agency_name: Xpress
-    snapshot_date: "2026-07-16"
+    snapshot_date: "2026-11-09"
     feed_sha256: 9116a4abc7d5f944c147f209b6f964011a227cb1bf3ea8621f57ebbdc8093c5a
-    grade: F
-    score: 26.2
+    grade: C
+    score: 76.7
     published_from: "2026-06-19"
-    published_until: "2026-09-05"
-    cause: tables_in_a_subfolder
+    cause: deprecated_catalog_mirror
     outcome: not_measured
     evidence: >-
-      The published artifact carries invalid_input_files_in_subfolder over a
-      2.8 MB archive, which is far too large to hold no service. The source URL
-      returns 404 as of 2026-09-05, so the archive could not be re-read and the
-      feed cannot be measured today.
+      These bytes (sha256 9116a4abc7d5, 2,760,246 bytes) were first graded F
+      26.2 from 2026-06-19 to 2026-09-05 because their tables sat in a subfolder
+      before single-root archive normalization (#353). On 2026-10-02, after the
+      reader learned to unwrap subfolders, the download from Xpress's 2024/07
+      gamobility.info URL failed with HTTPError and the fetch fell back to
+      files.mobilitydatabase.org/mdb-2355/latest.zip, the hosted copy of
+      Mobility Database record mdb-2355, which the catalog marks deprecated and
+      redirects to mdb-2426 (ADR 0069). The freshness recompute of 2026-11-09
+      re-dated that mirror score at C 76.7 with freshness not measured. On
+      2026-10-19 (#524) the registry moved xpress-2355 to mdb-2426's 2025/02 URL
+      (gamobility.info/wp-content/uploads/2025/02/Google_Transit.zip), which
+      returns HTTP 404 as of 2027-01-01. Until a run downloads and reads a live
+      Xpress feed from the agency's own endpoint, it is not measured.
 
 # Published grades known to carry the same defect and not withdrawn in this
 # change. Named here rather than left out of the check: a gate that is satisfied

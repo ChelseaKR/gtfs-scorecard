@@ -42,6 +42,7 @@ import sys
 import time
 import urllib.parse
 from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -2705,13 +2706,18 @@ def _cmd_onboard(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
     return 0
 
 
-def _current_artifact_for_sweep(agency_dir: Path) -> dict[str, Any] | None:
+def _current_artifact_for_sweep(
+    agency_dir: Path, withdrawn: Mapping[str, Any] | None = None
+) -> dict[str, Any] | None:
     """This agency's current artifact, or None when there is nothing to sweep.
 
-    A directory with no ``latest.json``, or one that cannot be read as JSON, is
-    not a sweep candidate. Kept out of the command so its loop stays a sequence
-    of decisions about the artifact rather than about the file.
+    A directory with no ``latest.json``, one that cannot be read as JSON, or one
+    whose current artifact is withdrawn in ``corrections.yaml`` is not a sweep
+    candidate. Kept out of the command so its loop stays a sequence of decisions
+    about the artifact rather than about the file.
     """
+    from .corrections import suppresses_current
+
     latest = agency_dir / "latest.json"
     if not latest.exists():
         return None
@@ -2719,7 +2725,11 @@ def _current_artifact_for_sweep(agency_dir: Path) -> dict[str, Any] | None:
         artifact = json.loads(latest.read_text())
     except (OSError, ValueError):
         return None
-    return artifact if isinstance(artifact, dict) else None
+    if not isinstance(artifact, dict):
+        return None
+    if withdrawn and suppresses_current(withdrawn.get(agency_dir.name), artifact):
+        return None
+    return artifact
 
 
 def _warn_held_back_from_sweep(held_back: list[str], corrections_filename: str) -> None:
@@ -2759,10 +2769,12 @@ def _sweep_agencies(
 
     ``deadline`` is a ``time.monotonic()`` reading; None means no budget.
     """
+    from .corrections import load_corrections
     from .publish import flush_index, publish, registered_agency_dirs
     from .sweep import carries_a_grade_the_scorer_would_refuse, needs_sweep, resweep
 
     outcome = _SweepOutcome()
+    withdrawn = load_corrections()
     # index.json is written once, after the loop, instead of once per agency:
     # every publish re-serialized the whole file, which holds every agency's
     # full history (148 MB on 2026-10-22), and that alone made a first-of-day
@@ -2771,7 +2783,7 @@ def _sweep_agencies(
     # Bounded to the registry: re-stamping an unlisted S3-hydrated directory
     # keeps a delisted feed looking alive (docs/listing-policy.md).
     for agency_dir in registered_agency_dirs(root):
-        artifact = _current_artifact_for_sweep(agency_dir)
+        artifact = _current_artifact_for_sweep(agency_dir, withdrawn)
         if artifact is None:
             continue
         # Named, never skipped quietly: this record publishes a letter over an

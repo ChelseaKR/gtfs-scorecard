@@ -395,6 +395,51 @@ def _require_no_retired_references(web_root: Path, retired_ids: set[str]) -> Non
                 raise DatasetReleaseError(f"{relative} cites a retired registry identifier")
 
 
+def _validate_catalog_against_registry(
+    catalog: Mapping[str, Mapping[str, Any]],
+    current_registry: Mapping[str, Agency],
+) -> None:
+    url_mismatches: list[str] = []
+    geo_mismatches: list[str] = []
+    for agency_id, agency in sorted(current_registry.items()):
+        if agency_id not in catalog:
+            continue
+        row = catalog[agency_id]
+        # The catalog publishes the configured URL through the redaction rule
+        # (ADR 0066), so compare against the registry URL in that same form.
+        if row.get("feed_url") != redact_url_text(agency.static_gtfs_url):
+            url_mismatches.append(agency_id)
+            continue
+        location = resolve_published_location(
+            registry_country=agency.country,
+            registry_subdivision_code=agency.subdivision_code,
+            registry_subdivision_name=agency.subdivision_name,
+            legacy_state=agency.state,
+        )
+        expected_state = agency.state.strip()
+        if not expected_state and location.country_code == "US":
+            expected_state = canonical_state(location.subdivision_name)
+        expected_geography = {
+            "country": location.country_code,
+            "state": expected_state,
+            "subdivision_code": location.subdivision_code,
+            "subdivision_name": location.subdivision_name,
+        }
+        if any(
+            str(row.get(field) or "") != expected for field, expected in expected_geography.items()
+        ):
+            geo_mismatches.append(agency_id)
+    if url_mismatches:
+        raise DatasetReleaseError(
+            "catalog.json feed URL disagrees with the registry for: " + ", ".join(url_mismatches)
+        )
+    if geo_mismatches:
+        raise DatasetReleaseError(
+            "catalog.json geography disagrees with the canonical registry for: "
+            + ", ".join(geo_mismatches)
+        )
+
+
 def _validate_catalog_surfaces(
     *,
     catalog_doc: Mapping[str, Any],
@@ -432,35 +477,7 @@ def _validate_catalog_surfaces(
         label="catalog.csv",
         fields=_CATALOG_CSV_FIELDS,
     )
-    for agency_id, agency in current_registry.items():
-        if agency_id not in catalog:
-            continue
-        row = catalog[agency_id]
-        # The catalog publishes the configured URL through the redaction rule
-        # (ADR 0066), so compare against the registry URL in that same form.
-        if row.get("feed_url") != redact_url_text(agency.static_gtfs_url):
-            raise DatasetReleaseError("catalog.json feed URL disagrees with the registry")
-        location = resolve_published_location(
-            registry_country=agency.country,
-            registry_subdivision_code=agency.subdivision_code,
-            registry_subdivision_name=agency.subdivision_name,
-            legacy_state=agency.state,
-        )
-        expected_state = agency.state.strip()
-        if not expected_state and location.country_code == "US":
-            expected_state = canonical_state(location.subdivision_name)
-        expected_geography = {
-            "country": location.country_code,
-            "state": expected_state,
-            "subdivision_code": location.subdivision_code,
-            "subdivision_name": location.subdivision_name,
-        }
-        if any(
-            str(row.get(field) or "") != expected for field, expected in expected_geography.items()
-        ):
-            raise DatasetReleaseError(
-                "catalog.json geography disagrees with the canonical registry"
-            )
+    _validate_catalog_against_registry(catalog, current_registry)
 
     rubric_versions = sorted(
         {str(row.get("rubric_version") or "").strip() or "unknown" for row in catalog.values()}

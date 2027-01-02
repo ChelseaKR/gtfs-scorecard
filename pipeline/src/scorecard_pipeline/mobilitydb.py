@@ -26,8 +26,12 @@ import csv
 import hashlib
 import io
 import re
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from http.client import HTTPException
+from typing import Any
 
 import yaml
 
@@ -35,7 +39,8 @@ from .config import Agency
 from .identity import normalized_mdb_id
 from .lint import is_feed_descriptor
 from .location import normalize_location
-from .net import safe_get
+from .net import UnsafeURLError, safe_get, validate_public_url
+from .robots_policy import RobotsRefusedError, guarded_urlopen
 from .supersession_review import (
     FLAG_REASONS,
     ReviewedRetirement,
@@ -44,6 +49,7 @@ from .supersession_review import (
     review_entry_yaml,
     review_flags,
 )
+from .user_agent import USER_AGENT
 
 # https://mobilitydatabase.org. The V2 CSV's address is kept only so code and
 # tests can name the host that is refused below; nothing requests it.
@@ -1959,12 +1965,212 @@ def _render_held_section(held: Sequence[FeedMatch], notes: Mapping[str, str]) ->
     return out
 
 
+CandidateProbe = Callable[[str], str | None]
+
+
+def _probe_request(
+    url: str,
+    *,
+    method: str,
+    headers: dict[str, str],
+    timeout: float,
+    opener: Callable[[urllib.request.Request, float], Any],
+) -> str | None:
+    req = urllib.request.Request(url, headers=headers, method=method)  # noqa: S310
+    with opener(req, timeout) as resp:
+        status = int(getattr(resp, "status", 200))
+        if not 200 <= status < 300:
+            return f"HTTP {status}"
+        resp_headers = getattr(resp, "headers", None)
+        content_type = str(resp_headers.get("Content-Type", "") if resp_headers else "").lower()
+        if "text/html" in content_type:
+            return "returned text/html instead of an archive"
+        if method == "GET":
+            resp.read(4)
+    return None
+
+
+def probe_replacement_candidate(
+    url: str,
+    *,
+    timeout: float = 15.0,
+    opener: Callable[[urllib.request.Request, float], Any] = guarded_urlopen,
+    validate_url: Callable[[str], None] = validate_public_url,
+) -> str | None:
+    """Return None when ``url`` answers live and non-HTML, or a short failure reason.
+
+    Runs a robots-guarded ``HEAD`` check first, falling back to a 4-byte ranged
+    ``GET`` when an origin refuses ``HEAD`` with 405 or 501. Prevents
+    ``scorecard discover`` from proposing or applying a dead catalog URL over a
+    working tracked feed.
+    """
+    try:
+        validate_url(url)
+    except UnsafeURLError:
+        return "unsafe or unresolvable URL"
+    base_headers = {"User-Agent": USER_AGENT}
+    try:
+        return _probe_request(
+            url, method="HEAD", headers=base_headers, timeout=timeout, opener=opener
+        )
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (405, 501):
+            return f"HTTP {exc.code}"
+    except RobotsRefusedError as exc:
+        return f"robots policy ({exc.detail})"
+    except (urllib.error.URLError, HTTPException, OSError, ValueError) as exc:
+        return f"unreachable ({type(exc).__name__})"
+
+    try:
+        return _probe_request(
+            url,
+            method="GET",
+            headers={**base_headers, "Range": "bytes=0-3"},
+            timeout=timeout,
+            opener=opener,
+        )
+    except urllib.error.HTTPError as exc:
+        return f"HTTP {exc.code}"
+    except RobotsRefusedError as exc:
+        return f"robots policy ({exc.detail})"
+    except (urllib.error.URLError, HTTPException, OSError, ValueError) as exc:
+        return f"unreachable ({type(exc).__name__})"
+
+
+def _partition_match_candidates(
+    match: FeedMatch,
+    *,
+    probe: CandidateProbe,
+    memo: dict[str, str | None],
+) -> tuple[list[CatalogFeed], dict[str, str]]:
+    current_slug = _url_slug(match.current_url)
+    live: list[CatalogFeed] = []
+    failed: dict[str, str] = {}
+    for candidate in match.candidates:
+        url = candidate.direct_download
+        if _url_slug(url) == current_slug:
+            continue
+        if is_frozen_archive(url):
+            failed[url] = "frozen archive host"
+            continue
+        if url not in memo:
+            memo[url] = probe(url)
+        reason = memo[url]
+        if reason is None:
+            live.append(candidate)
+        else:
+            failed[url] = reason
+    return live, failed
+
+
+def hold_unreachable_replacements(
+    matches: Sequence[FeedMatch],
+    probe: CandidateProbe | None = None,
+) -> tuple[list[FeedMatch], list[FeedMatch], dict[str, dict[str, str]]]:
+    """Filter dead replacement candidates out of ``replaced`` matches.
+
+    Returns ``(ready, unreachable, reasons)`` where ``ready`` narrows each
+    surviving ``replaced`` match's ``candidates`` to verified-live URLs and
+    ``unreachable`` holds matches whose every candidate URL was frozen or failed
+    ``probe``.
+    """
+    resolved_probe = probe if probe is not None else probe_replacement_candidate
+    memo: dict[str, str | None] = {}
+    ready: list[FeedMatch] = []
+    unreachable: list[FeedMatch] = []
+    reasons: dict[str, dict[str, str]] = {}
+    for match in matches:
+        if match.status != "replaced":
+            ready.append(match)
+            continue
+        live, failed = _partition_match_candidates(match, probe=resolved_probe, memo=memo)
+        if failed:
+            reasons[match.agency_id] = failed
+        if live:
+            ready.append(replace(match, candidates=live))
+        else:
+            unreachable.append(match)
+    return ready, unreachable, reasons
+
+
+def _render_replaced_section(replaced: Sequence[FeedMatch]) -> list[str]:
+    if not replaced:
+        return []
+    out = ["## Likely replaced — verify and update the registry", ""]
+    for m in replaced:
+        out.append(f"### {m.agency_name} (`{m.agency_id}`)")
+        out.append(f"- Tracked URL (not in catalog): {m.current_url}")
+        for f in m.candidates:
+            if _url_slug(f.direct_download) == _url_slug(m.current_url):
+                continue
+            lic = f" — license {f.license_url}" if f.license_url else ""
+            out.append(f"- Candidate (mdb {f.mdb_id}, {f.provider}): {f.direct_download}{lic}")
+        out.append("")
+    return out
+
+
+def _render_unreachable_section(
+    unreachable: Sequence[FeedMatch],
+    reasons: Mapping[str, Mapping[str, str]],
+) -> list[str]:
+    if not unreachable:
+        return []
+    out = [
+        "## Unreachable catalog candidates — not proposed",
+        "",
+        "The catalog lists a different URL for these agencies, but a live check on "
+        "every proposed candidate failed, so none is listed under Likely replaced "
+        "or applied.",
+        "",
+    ]
+    for m in unreachable:
+        out.append(f"### {m.agency_name} (`{m.agency_id}`)")
+        out.append(f"- Tracked URL (kept): {m.current_url}")
+        per_url = reasons.get(m.agency_id, {})
+        for f in m.candidates:
+            if _url_slug(f.direct_download) == _url_slug(m.current_url):
+                continue
+            why = per_url.get(f.direct_download, "failed live check")
+            out.append(
+                f"- Rejected candidate (mdb {f.mdb_id}, {f.provider}): {f.direct_download} ({why})"
+            )
+        out.append("")
+    return out
+
+
+def _render_missing_and_tracked_sections(
+    missing: Sequence[FeedMatch], tracked: Sequence[FeedMatch]
+) -> list[str]:
+    out: list[str] = []
+    if missing:
+        out += ["## No catalog match — confirm the agency still publishes GTFS", ""]
+        for m in missing:
+            out.append(f"- {m.agency_name} (`{m.agency_id}`): {m.current_url}")
+        out.append("")
+    if tracked:
+        out += [
+            "## Still on the listed URL — staleness is at the source",
+            "",
+            "The Mobility Database lists the same download URL we already track, so "
+            "there is no newer canonical feed to switch to. A feed here that is also "
+            "expired means the agency or its vendor stopped refreshing the export, "
+            "not that the link moved.",
+            "",
+        ]
+        for m in sorted(tracked, key=lambda x: x.agency_name.lower()):
+            out.append(f"- {m.agency_name} (`{m.agency_id}`): {m.current_url}")
+        out.append("")
+    return out
+
+
 def render_replacements_md(
     matches: list[FeedMatch],
     *,
     today: str,
     held: Sequence[FeedMatch] = (),
     pinning_notes: Mapping[str, str] | None = None,
+    unreachable: Sequence[FeedMatch] = (),
+    unreachable_reasons: Mapping[str, Mapping[str, str]] | None = None,
 ) -> str:
     """A reviewable Markdown report of how tracked feed URLs relate to the catalog.
 
@@ -1975,15 +2181,14 @@ def render_replacements_md(
     it is stated, not left as an empty report.
 
     ``held`` rows are replacements the job will not apply because the registry
-    notes pin the current host (see ``hold_pinned_hosts``). They get their own
-    section rather than being folded into the appliable count, so the report
-    never implies an edit was made that was not, and never hides a proposal a
-    curator might still want to take.
+    notes pin the current host (see ``hold_pinned_hosts``). ``unreachable`` rows
+    are replacements whose candidate URLs failed a live HTTP check.
     """
     replaced = [m for m in matches if m.status == "replaced"]
     missing = [m for m in matches if m.status == "missing"]
     tracked = [m for m in matches if m.status == "tracked"]
     notes = pinning_notes or {}
+    reasons = unreachable_reasons or {}
     out: list[str] = [
         "# Feed-discovery check against the Mobility Database",
         "",
@@ -2008,34 +2213,14 @@ def render_replacements_md(
             "does not overwrite that; the proposals are listed below to act on by hand.",
             "",
         ]
-    if replaced:
-        out += ["## Likely replaced — verify and update the registry", ""]
-        for m in replaced:
-            out.append(f"### {m.agency_name} (`{m.agency_id}`)")
-            out.append(f"- Tracked URL (not in catalog): {m.current_url}")
-            for f in m.candidates:
-                if _url_slug(f.direct_download) == _url_slug(m.current_url):
-                    continue
-                lic = f" — license {f.license_url}" if f.license_url else ""
-                out.append(f"- Candidate (mdb {f.mdb_id}, {f.provider}): {f.direct_download}{lic}")
-            out.append("")
-    out += _render_held_section(held, notes)
-    if missing:
-        out += ["## No catalog match — confirm the agency still publishes GTFS", ""]
-        for m in missing:
-            out.append(f"- {m.agency_name} (`{m.agency_id}`): {m.current_url}")
-        out.append("")
-    if tracked:
-        out += [
-            "## Still on the listed URL — staleness is at the source",
-            "",
-            "The Mobility Database lists the same download URL we already track, so "
-            "there is no newer canonical feed to switch to. A feed here that is also "
-            "expired means the agency or its vendor stopped refreshing the export, "
-            "not that the link moved.",
+    if unreachable:
+        out[-1:] = [
+            f"- **{len(unreachable)}** agencies have catalog candidates that **failed a "
+            "live check** and are not proposed.",
             "",
         ]
-        for m in sorted(tracked, key=lambda x: x.agency_name.lower()):
-            out.append(f"- {m.agency_name} (`{m.agency_id}`): {m.current_url}")
-        out.append("")
+    out += _render_replaced_section(replaced)
+    out += _render_held_section(held, notes)
+    out += _render_unreachable_section(unreachable, reasons)
+    out += _render_missing_and_tracked_sections(missing, tracked)
     return "\n".join(out)

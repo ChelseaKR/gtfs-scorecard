@@ -346,18 +346,18 @@ def suppresses_current(correction: Correction | None, artifact: Mapping[str, Any
 
     * the newest artifact is not the withdrawn record at all -- different bytes,
       so the feed changed and was read afresh; or
-    * it carries the same bytes but was actually read, which is what the reader
-      fix for a wrapped archive (#353) produces: the same ``feed_sha256``, a
-      later date, and stops and trips this time.
+    * it carries the same bytes but was actually read from the agency's feed,
+      which is what the reader fix for a wrapped archive (#353) produces: the
+      same ``feed_sha256``, a later date, and stops and trips this time.
 
-    What does not count is the same unread bytes re-scored under a later date.
-    ``withdraws`` alone treated that as new, and it is not: nothing was read
-    either time, so the second letter is the first fabrication with a fresher
-    stamp on it. Measured on the published store on 2026-09-13, that is how
-    ``beloit-transit`` (F 37.8) and ``massachusetts-area-express-max`` (F 31.3)
-    were still publicly graded a week after this file withdrew them -- each one
-    re-scored on 2026-08-10 from the very bytes the entry beside it names, at
-    ``2f047947b9b6`` and ``28e972b743f8``, with 0 stops and 0 trips both times.
+    What does not count is the same unread bytes re-scored under a later date,
+    or a freshness recompute / mirror restamp of withdrawn deprecated-mirror
+    bytes on or after the withdrawn snapshot date. ``freshness-sweep`` re-dates
+    an unreached feed without fetching, which allowed Birmingham MAX's
+    2026-12-13 sweep to outlive its 2026-11-09 withdrawal while still carrying
+    the exact ``83765f26fd12`` mirror hash. Earlier committed snapshots
+    (``snapshot_date < correction.snapshot_date``) stay untouched, and an origin
+    fetch or new bytes still lift the withdrawal automatically.
     """
     if correction is None or artifact is None:
         return False
@@ -365,7 +365,20 @@ def suppresses_current(correction: Correction | None, artifact: Mapping[str, Any
         return True
     feed = artifact.get("feed")
     sha = str(feed.get("sha256", "")) if isinstance(feed, Mapping) else ""
-    return sha == correction.feed_sha256 and grades_a_feed_with_nothing_in_it(artifact)
+    if sha != correction.feed_sha256:
+        return False
+    if grades_a_feed_with_nothing_in_it(artifact):
+        return True
+    if (
+        correction.cause == DEPRECATED_CATALOG_MIRROR
+        and str(artifact.get("snapshot_date", "")) >= correction.snapshot_date
+    ):
+        fetch = artifact.get("fetch")
+        is_mirror = isinstance(fetch, Mapping) and fetch.get("source") == "mirror"
+        is_recompute = isinstance(artifact.get("recompute"), Mapping)
+        if is_mirror or is_recompute:
+            return True
+    return False
 
 
 def _newest_artifact(agency_dir: Path) -> dict[str, Any] | None:

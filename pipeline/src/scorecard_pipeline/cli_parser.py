@@ -315,6 +315,12 @@ def build_parser(*, country_arg: Any, positive_int: Any) -> argparse.ArgumentPar
         action="store_true",
         help="rewrite static_gtfs_url in registry shards for agencies whose feed moved",
     )
+    discover.add_argument(
+        "--check-candidates",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="HEAD-check proposed replacement URLs before listing or applying them (default: true)",
+    )
 
     supersessions = sub.add_parser(
         "supersessions",

@@ -223,17 +223,14 @@ Do not resolve this by editing one side quietly to match the other.
 
 ## Teach `discover` to check its own replacement candidate
 
-**Status: open, opened 2026-09-01.** All five feeds that
-[`feed-discovery.md`](feed-discovery.md) lists under "Likely replaced" were
-re-checked on 2026-09-01: every tracked URL the repo uses is live and serving a
-zip, and two of the proposed replacements are not (MVV München's candidate
-returns 404, Rockford's refuses the connection). Applying that report
-unreviewed, or running `scorecard discover --apply` against it, would swap two
-working feeds for dead links.
-
-The report is already written as suggestions to verify by hand, which is what
-saved it. A HEAD check on the candidate before listing it under "Likely
-replaced" would stop a dead replacement being proposed at all.
+**Status: complete as of 2027-01-01 (opened 2026-09-01).** `scorecard discover`
+now probes each candidate replacement URL with a robots-guarded `HEAD` check
+(with a 4-byte ranged `GET` fallback for hosts returning 405 or 501, and
+rejecting `text/html` error pages) via `mobilitydb.probe_replacement_candidate`
+and `mobilitydb.hold_unreachable_replacements`. Dead or unreachable catalog
+candidates are reported under "Unreachable catalog candidates" rather than
+"Likely replaced", and `scorecard discover --apply` never overwrites a tracked
+URL with a dead link.
 
 ## Feed sources blocked by the pipeline's HTTP client, not by policy
 

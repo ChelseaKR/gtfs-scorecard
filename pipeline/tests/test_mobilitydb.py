@@ -1597,3 +1597,160 @@ def test_pinning_note_returns_the_note_that_named_the_host() -> None:
     assert pinning_note(agency, "http://www.gtfs.dds.dot.ca.gov/gtfs_files/x.zip")
     assert pinning_note(agency, CATALOG_WASCO_URL) == ""
     assert pinning_note(agency, "") == ""
+
+
+class _FakeProbeResp:
+    def __init__(self, status: int = 200, content_type: str = "application/zip") -> None:
+        self.status = status
+        self.headers = {"Content-Type": content_type}
+
+    def __enter__(self) -> _FakeProbeResp:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def read(self, _n: int = -1) -> bytes:
+        return b"PK\x03\x04"
+
+
+def test_probe_replacement_candidate_accepts_head_and_ranged_get_fallback() -> None:
+    import http.client
+    import io
+    import urllib.error
+    import urllib.request
+
+    from scorecard_pipeline.mobilitydb import probe_replacement_candidate
+
+    ok_url = "https://feeds.example.org/gtfs.zip"
+    assert (
+        probe_replacement_candidate(
+            ok_url,
+            opener=lambda _req, _t: _FakeProbeResp(200, "application/zip"),
+            validate_url=lambda _u: None,
+        )
+        is None
+    )
+    assert (
+        probe_replacement_candidate(
+            ok_url,
+            opener=lambda _req, _t: _FakeProbeResp(200, "text/html; charset=utf-8"),
+            validate_url=lambda _u: None,
+        )
+        == "returned text/html instead of an archive"
+    )
+
+    seen_methods: list[str] = []
+
+    def head_405_then_206(req: urllib.request.Request, _t: float) -> _FakeProbeResp:
+        method = req.get_method()
+        seen_methods.append(method)
+        if method == "HEAD":
+            raise urllib.error.HTTPError(
+                ok_url, 405, "Method Not Allowed", http.client.HTTPMessage(), io.BytesIO(b"")
+            )
+        assert req.get_header("Range") == "bytes=0-3"
+        return _FakeProbeResp(206, "application/octet-stream")
+
+    assert (
+        probe_replacement_candidate(ok_url, opener=head_405_then_206, validate_url=lambda _u: None)
+        is None
+    )
+    assert seen_methods == ["HEAD", "GET"]
+
+
+def test_probe_replacement_candidate_reports_http_robots_ssrf_and_network_errors() -> None:
+    import http.client
+    import io
+    import urllib.error
+    import urllib.request
+
+    from scorecard_pipeline.mobilitydb import probe_replacement_candidate
+    from scorecard_pipeline.net import UnsafeURLError
+    from scorecard_pipeline.robots_policy import (
+        DISALLOWED_BY_ROBOTS,
+        RobotsRefusedError,
+        RobotsVerdict,
+    )
+
+    ok_url = "https://feeds.example.org/gtfs.zip"
+
+    def head_404(_req: urllib.request.Request, _t: float) -> _FakeProbeResp:
+        raise urllib.error.HTTPError(
+            ok_url, 404, "Not Found", http.client.HTTPMessage(), io.BytesIO(b"")
+        )
+
+    assert (
+        probe_replacement_candidate(ok_url, opener=head_404, validate_url=lambda _u: None)
+        == "HTTP 404"
+    )
+
+    def fail_url(_u: str) -> None:
+        raise UnsafeURLError("private host")
+
+    assert (
+        probe_replacement_candidate(
+            "http://127.0.0.1/x.zip", opener=head_404, validate_url=fail_url
+        )
+        == "unsafe or unresolvable URL"
+    )
+
+    def refuse_robots(_req: urllib.request.Request, _t: float) -> _FakeProbeResp:
+        raise RobotsRefusedError(RobotsVerdict(False, DISALLOWED_BY_ROBOTS), "feeds.example.org")
+
+    assert "robots policy" in (
+        probe_replacement_candidate(ok_url, opener=refuse_robots, validate_url=lambda _u: None)
+        or ""
+    )
+
+    def drop_conn(_req: urllib.request.Request, _t: float) -> _FakeProbeResp:
+        raise urllib.error.URLError("connection refused")
+
+    assert (
+        probe_replacement_candidate(ok_url, opener=drop_conn, validate_url=lambda _u: None)
+        == "unreachable (URLError)"
+    )
+
+
+def test_hold_unreachable_replacements_filters_dead_candidates_and_renders_section() -> None:
+    from scorecard_pipeline.mobilitydb import hold_unreachable_replacements
+
+    catalog = (
+        "mdb_source_id,data_type,entity_type,location.country_code,"
+        "location.subdivision_name,provider,name,urls.direct_download,urls.license,"
+        "urls.authentication_type,static_reference\n"
+        "10,gtfs,,DE,Bavaria,MVV Muenchen,MVV,https://dead.example.org/mvv.zip,,,\n"
+        "20,gtfs,,US,Illinois,Rockford Mass Transit,RMTD,https://dead.example.org/rmtd.zip,,,\n"
+        "21,gtfs,,US,Illinois,Rockford Mass Transit,RMTD,https://live.example.org/rmtd.zip,,,\n"
+    )
+    registry = [
+        ("mvv", "MVV Muenchen", "https://tracked.example.org/mvv.zip"),
+        ("rmtd", "Rockford Mass Transit", "https://tracked.example.org/rmtd.zip"),
+    ]
+    matches = find_replacements(parse_catalog(catalog), registry, mdb_ids={"mvv": "10"})
+
+    dead_urls = {
+        "https://dead.example.org/mvv.zip",
+        "https://dead.example.org/rmtd.zip",
+    }
+
+    def fake_probe(url: str) -> str | None:
+        return "HTTP 404" if url in dead_urls else None
+
+    ready, unreachable, reasons = hold_unreachable_replacements(matches, probe=fake_probe)
+    assert [m.agency_id for m in ready] == ["rmtd"]
+    assert [f.direct_download for f in ready[0].candidates] == ["https://live.example.org/rmtd.zip"]
+    assert [m.agency_id for m in unreachable] == ["mvv"]
+    assert reasons["mvv"] == {"https://dead.example.org/mvv.zip": "HTTP 404"}
+
+    md = render_replacements_md(
+        ready,
+        today="2027-01-01",
+        unreachable=unreachable,
+        unreachable_reasons=reasons,
+    )
+    assert "**1** agencies look **replaced**" in md
+    assert "**1** agencies have catalog candidates that **failed a live check**" in md
+    assert "Unreachable catalog candidates" in md
+    assert "https://dead.example.org/mvv.zip (HTTP 404)" in md
+    assert "https://dead.example.org/rmtd.zip" not in md
