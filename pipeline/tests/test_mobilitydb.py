@@ -1729,8 +1729,13 @@ def test_hold_unreachable_replacements_filters_dead_candidates_and_renders_secti
     ]
     matches = find_replacements(parse_catalog(catalog), registry, mdb_ids={"mvv": "10"})
 
+    dead_urls = {
+        "https://dead.example.org/mvv.zip",
+        "https://dead.example.org/rmtd.zip",
+    }
+
     def fake_probe(url: str) -> str | None:
-        return "HTTP 404" if "dead.example.org" in url else None
+        return "HTTP 404" if url in dead_urls else None
 
     ready, unreachable, reasons = hold_unreachable_replacements(matches, probe=fake_probe)
     assert [m.agency_id for m in ready] == ["rmtd"]
